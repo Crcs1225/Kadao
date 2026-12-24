@@ -105,7 +105,7 @@ function OpenClaim({ c }: { c: Claim }) {
         <Button type="button" variant="outline" disabled={pending || note.trim().length < 3}
           onClick={() => void run(() => decide({ claimId: c._id, outcome: "close", note }))}>Close without refund</Button>
       </div>
-      <p className="text-xs text-muted">The decision is final and recorded in the Activity Log.</p>
+      <p className="text-xs text-muted">The decision is final and saved in the activity log.</p>
     </li>
   );
 }

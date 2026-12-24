@@ -8,6 +8,7 @@ import { useMemo } from "react";
 import type { FunctionReturnType } from "convex/server";
 
 import { Card, CardHeader } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { manilaToday } from "@/lib/format";
 
@@ -21,12 +22,14 @@ import { cn } from "@/lib/cn";
 
 type Guide = FunctionReturnType<typeof api.adminPartners.guidePage>["page"][number];
 const col = dataColumns<Guide>();
+const STATUS = { pending: "To verify", approved: "Approved", suspended: "Suspended", rejected: "Rejected" } as const;
 const TONE = { pending: "warning", approved: "success", suspended: "danger", rejected: "neutral" } as const;
 
 export function GuidesPanel() {
   const { results: rows, status, loadMore } = usePaginatedQuery(api.adminPartners.guidePage, { onDate: manilaToday() }, { initialNumItems: 10 });
   const setStatus = useMutation(api.adminPartners.setGuideStatus);
   const { error, pending, run } = useAction();
+  const confirm = useConfirm();
   const columns = useMemo(() => col.columns([
     col.accessor("name", {
       header: "Guide",
@@ -44,7 +47,7 @@ export function GuidesPanel() {
         </>
       ) : <span className="text-muted">No certificate</span>,
     }),
-    col.accessor("status", { header: "Status", cell: ({ getValue }) => <Pill tone={TONE[getValue()]}><span className="capitalize">{getValue()}</span></Pill> }),
+    col.accessor("status", { header: "Status", cell: ({ getValue }) => <Pill tone={TONE[getValue()]}>{STATUS[getValue()]}</Pill> }),
     col.accessor("rating", {
       header: "Rating", sortUndefined: "last",
       cell: ({ row: { original: guide } }) => (
@@ -72,7 +75,14 @@ export function GuidesPanel() {
           ) : null}
           {guide.status === "pending" || guide.status === "approved" ? (
             <Button type="button" disabled={pending} variant="outline"
-              onClick={() => void run(() => setStatus({ guideId: guide._id, status: guide.status === "pending" ? "rejected" : "suspended" }))}>
+              onClick={async () => {
+                const reject = guide.status === "pending";
+                if (await confirm({
+                  title: `${reject ? "Reject" : "Suspend"} ${guide.name}?`,
+                  body: reject ? "They are not shown to tourists and are told they were not approved." : "Tourists no longer see them, and nobody can book them, until you press Reinstate.",
+                  confirmLabel: reject ? "Reject" : "Suspend", danger: true,
+                })) void run(() => setStatus({ guideId: guide._id, status: reject ? "rejected" : "suspended" }));
+              }}>
               {guide.status === "pending" ? "Reject" : "Suspend"}
             </Button>
           ) : null}
@@ -80,15 +90,15 @@ export function GuidesPanel() {
         </div>
       ),
     }),
-  ]), [pending, run, setStatus]);
+  ]), [pending, run, confirm, setStatus]);
 
   return (
     <Card as="section" aria-labelledby="guide-directory" className="overflow-hidden rounded-[2.5rem]">
       <div className="space-y-2 border-b border-line px-5 py-6 sm:px-8">
         <CardHeader className="justify-between">
-          <h2 id="guide-directory" className="text-lg font-bold">Guide directory</h2>
+          <h2 id="guide-directory" className="text-lg font-bold">All guides</h2>
         </CardHeader>
-        <p className="text-sm text-muted">Approved guides appear to tourists, with or without an LGU certificate. If a guide sent one, check the number and expiry with the LGU tourism office: approving also confirms it. It counts toward the Kadao Trusted badge.</p>
+        <p className="text-sm text-muted">Tourists see approved guides, with or without an LGU certificate. If a guide sent a certificate, check its number and date with the tourism office first: approving the guide also confirms it.</p>
         {error ? <Alert>{error}</Alert> : null}
       </div>
 

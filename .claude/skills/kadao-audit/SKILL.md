@@ -50,6 +50,7 @@ Goal: a list of real bugs, each proven by a test that failed first, then fixed. 
 **Screens**
 - Look at them, at phone width: splash, loading, slow, offline, error, missing page, empty list. No template logo or colour may be left. To cut the connection in Playwright, close the WebSocket (`routeWebSocket`); `setOffline` leaves it open.
 - Measure `scrollWidth` against the window at 390 px: hidden (`sr-only`) text inside a scrolling box widens the page unless the box is `relative`.
+- Type a whole word into every field, also those inside a table row (they once lost focus after one letter), and press every button that opens a window, also after leaving the page with it open and coming back.
 - Move through the app by tapping links, not only by opening URLs: the phone menu once left the Sign in page untouchable until a reload.
 - Does any tourist screen show a raw date, a code instead of a name, "1 guests", or a label about what is missing?
 - Is every new status, error code and required argument handled on web and phone?

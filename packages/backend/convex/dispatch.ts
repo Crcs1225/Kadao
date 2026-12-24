@@ -827,7 +827,7 @@ export const declineForDriver = mutation({
 /**
  * A driver account without a driver record (for example one that accepted a beta invitation) adds
  * its license and vehicle details and accepts the private-charter terms. The record starts as
- * pending: the admin checks the papers and approves it in Driver Queue.
+ * pending: the admin checks the papers and approves it on the Drivers page.
  */
 export const registerDriver = mutation({
   args: { ...driverDetailsArgs, acceptTerms: v.literal(true) },
@@ -842,7 +842,7 @@ export const registerDriver = mutation({
       status: "pending", hasSmartphone: args.hasSmartphone, yearsActive: 0, rating: 0, ratingCount: 0, tripCount: 0,
     });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "driver.registered", entity: "drivers", entityId: driverId, detail: `${details.licenseNo} ${details.plate}` });
-    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "Driver to verify", `${me.name} (${details.plate}, license ${details.licenseNo}) added their driver details. Check the license and OR/CR, then verify them in Driver Queue.`);
+    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "Driver to verify", `${me.name} (${details.plate}, license ${details.licenseNo}) added their driver details. Check the license and OR/CR, then approve them on the Drivers page.`);
     return driverId;
   },
 });

@@ -6,6 +6,7 @@ import { useAction as useConvexAction, useMutation, usePaginatedQuery, useQuery 
 import { FileUp, QrCode } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Alert, Pill, Section } from "@/components/ui/console-ui";
 import { UserFacingError } from "@/lib/errors";
 import { manilaDateTime, pesoExact } from "@/lib/format";
@@ -39,6 +40,7 @@ export function ManualPaymentsPanel() {
   const reject = useMutation(api.manualPayments.reject);
   const sendBack = useMutation(api.manualPayments.sendBack);
   const { error, pending, run } = useAction();
+  const ask = useConfirm();
   const [rejecting, setRejecting] = useState<{ id: Id<"manualPayments">; how: "reject" | "return" } | null>(null);
   const [reason, setReason] = useState("");
   const columns = useMemo(() => col.columns([
@@ -75,7 +77,13 @@ export function ManualPaymentsPanel() {
           </form>
         ) : (
           <div className="flex flex-wrap gap-2">
-            <Button type="button" disabled={pending} onClick={() => void run(() => confirm({ paymentId: row._id }))}>Confirm</Button>
+            <Button type="button" disabled={pending} onClick={async () => {
+              if (await ask({
+                title: `Did ${pesoExact(row.amount)} arrive?`,
+                body: `Open Kadao's ${row.methodName} app and find reference ${row.reference}. Confirming pays for "${row.what}" and tells the customer. You cannot undo it here.`,
+                confirmLabel: "Yes, it arrived",
+              })) void run(() => confirm({ paymentId: row._id }));
+            }}>Confirm</Button>
             <Button type="button" variant="outline" disabled={pending} onClick={() => { setRejecting({ id: row._id, how: "reject" }); setReason(""); }}>Reject</Button>
             <Button type="button" variant="outline" disabled={pending} onClick={() => { setRejecting({ id: row._id, how: "return" }); setReason(""); }}>Send back</Button>
           </div>
@@ -87,13 +95,16 @@ export function ManualPaymentsPanel() {
         </span>
       ),
     }),
-  ]), [status, rejecting, reason, pending, run, confirm, reject, sendBack]);
+  ]), [status, rejecting, reason, pending, run, ask, confirm, reject, sendBack]);
 
   return (
-    <Section variant="admin" title="QR payments" count={status === "submitted" ? results.length : undefined}>
-      <p className="mb-4 text-sm text-muted">
-        Open Kadao&apos;s wallet app and find each payment by its reference number. Confirm only when the amount matches. Confirming pays the booking (the driver is dispatched, the place is told); <b>Reject</b> when the money is not there; <b>Send back</b> when it is there but the booking cannot be paid (it then waits under Refunds until you send it).
-      </p>
+    <Section variant="admin" title="Payments to check" count={status === "submitted" ? results.length : undefined}>
+      <p className="text-sm text-muted">Open Kadao&apos;s GCash or Maya app and find the payment by its reference number. Then press:</p>
+      <dl className="mt-2 mb-4 grid gap-x-3 gap-y-1 text-sm text-muted sm:grid-cols-[auto_1fr]">
+        <dt className="font-bold text-ink">Confirm</dt><dd>The money is there and the amount is the same.</dd>
+        <dt className="font-bold text-ink">Reject</dt><dd>The money is not there.</dd>
+        <dt className="font-bold text-ink">Send back</dt><dd>The money is there, but the booking cannot be paid. It then waits on Refunds until you send it.</dd>
+      </dl>
       <Tabs value={status} onValueChange={(next) => setStatus(next as typeof status)} className="mb-4">
         <TabsList aria-label="Payment status" className="h-auto flex-wrap rounded-2xl bg-cream p-1">
           {TABS.map((tab) => (
@@ -106,7 +117,7 @@ export function ManualPaymentsPanel() {
         <p className="text-sm text-muted">{status === "submitted" ? "Nothing to confirm." : "None yet."}</p>
       ) : (
         <DataTable label="QR payments" data={results} columns={columns} getRowId={(row) => row._id} complete={pageStatus === "Exhausted"}
-          empty="None yet." rowClassName={() => "align-top"} headClassName="text-xs uppercase tracking-wider text-muted" bodyClassName=""
+          empty="None yet." rowClassName={() => "align-top"} bodyClassName=""
           className="w-full min-w-[760px] [&_td]:py-3 [&_td]:pr-3 [&_th]:py-2 [&_th]:pr-3" />
       )}
       {pageStatus === "CanLoadMore" ? <Button type="button" variant="outline" className="mt-4" onClick={() => loadMore(25)}>Load more</Button> : null}
@@ -126,7 +137,7 @@ function QrAccounts() {
   if (!accounts) return null;
   return (
     <Section variant="admin" title="Kadao QR codes">
-      <p className="mb-4 text-sm text-muted">Customers scan these at checkout and pay Kadao directly. Only the Super Admin changes them; every change is in the activity log.</p>
+      <p className="mb-4 text-sm text-muted">Customers scan these at checkout and pay Kadao directly. Only a Super Admin can change them.</p>
       <div className="grid gap-4 lg:grid-cols-2">
         {accounts.map((a) => <QrAccountCard key={a.method} method={a.method} name={a.name} account={a.account} />)}
       </div>
@@ -143,6 +154,7 @@ function QrAccountCard({ method, name, account }: {
   const save = useMutation(api.manualPayments.setAccount);
   const remove = useMutation(api.manualPayments.removeAccount);
   const { error, pending, run } = useAction();
+  const ask = useConfirm();
   const [accountName, setAccountName] = useState(account?.accountName ?? "");
   const [accountNumber, setAccountNumber] = useState(account?.accountNumber ?? "");
   const [file, setFile] = useState<File | null>(null);
@@ -181,7 +193,9 @@ function QrAccountCard({ method, name, account }: {
               <FileUp size={16} aria-hidden />{file ? file.name.slice(0, 24) : account ? "Replace QR image" : "Choose QR image"}
             </Button>
             <Button type="submit" disabled={pending || accountName.trim().length < 2 || accountNumber.trim().length < 7 || (!account && !file)}>{pending ? "Saving…" : "Save"}</Button>
-            {account ? <Button type="button" variant="outline" disabled={pending} onClick={() => void run(() => remove({ method }))}>Turn off</Button> : null}
+            {account ? <Button type="button" variant="outline" disabled={pending} onClick={async () => {
+              if (await ask({ title: `Turn off ${name}?`, body: `Customers can no longer pay with ${name}, and the QR is taken off. Add it again to turn it back on.`, confirmLabel: "Turn off", danger: true })) void run(() => remove({ method }));
+            }}>Turn off</Button> : null}
           </div>
         </form>
       </div>

@@ -12,9 +12,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Alert } from "@/components/ui/console-ui";
 import { DialogClose } from "@/components/ui/dialog";
 import { Modal as KadaoModal } from "@/components/ui/modal";
-import { manilaDateTime, peso } from "@/lib/format";
 
 import { fareCentavos } from "./money-input";
+import { fieldLabel, valueText } from "./record-words";
 import { useAction } from "./use-action";
 import { Loading } from "@/components/ui/loading";
 import { Textarea } from "@/components/ui/textarea";
@@ -48,16 +48,6 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
 }
 
 const titleIdOf = (title: string) => `record-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-
-/** How a stored value reads in the grid and the record view. */
-export function formatValue(key: string, value: unknown): string {
-  if (value === null || value === undefined) return "—";
-  if (key === "_creationTime" && typeof value === "number") return manilaDateTime(value);
-  if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (typeof value === "string") return value;
-  if (typeof value === "number") return String(value);
-  return JSON.stringify(value);
-}
 
 // ───────────── form values <-> stored values ─────────────
 
@@ -180,7 +170,7 @@ export function RecordForm({ table, row, onDone }: { table: TableInfo; row?: Rec
       ) : null}
       <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
         <Button type="button" variant="outline" onClick={() => onDone()} disabled={pending}>Cancel</Button>
-        <Button type="submit" disabled={pending}>{pending ? "Saving…" : row ? "Save changes" : "Create"}</Button>
+        <Button type="submit" disabled={pending}>{pending ? "Saving…" : row ? "Save changes" : "Add"}</Button>
       </div>
     </form>
   );
@@ -206,9 +196,9 @@ export function RecordView({ table, id, onClose }: { table: TableInfo; id: strin
     <div className="space-y-4">
       {error ? <Alert>{error}</Alert> : null}
       <dl className="divide-y divide-line rounded-2xl border border-line">
-        {Object.entries(row).filter(([k]) => k !== "_hidden").map(([key, value]) => (
+        {Object.entries(row).filter(([k]) => k !== "_hidden" && k !== "tenantId").map(([key, value]) => (
           <div key={key} className="grid gap-1 px-4 py-2.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
-            <dt className="font-semibold text-muted">{key}</dt>
+            <dt className="font-semibold text-muted">{table.fields?.find((f) => f.name === key)?.label ?? fieldLabel(key)}</dt>
             <dd className="min-w-0 break-words text-ink">
               {hidden.has(key) && !(key in revealed) ? (
                 <Button type="button" variant="soft" className="inline-flex items-center gap-1.5" disabled={pending}
@@ -216,15 +206,11 @@ export function RecordView({ table, id, onClose }: { table: TableInfo; id: strin
                     const r = await reveal({ table: table.name, id, field: key });
                     setRevealed((cur) => ({ ...cur, [key]: r.value }));
                   })}>
-                  <Eye size={14} aria-hidden /> Hidden · reveal (logged)
+                  <Eye size={14} aria-hidden /> Show (Kadao writes down who looked)
                 </Button>
               ) : (
                 <>
-                  <span className={typeof value === "object" && value !== null ? "font-mono text-xs" : undefined}>
-                    {formatValue(key, key in revealed ? revealed[key] : value)}
-                  </span>
-                  {names[key] ? <span className="ml-2 text-muted">({names[key]})</span> : null}
-                  {/(fare|price|rate|fee|amount)/i.test(key) && typeof value === "number" && key !== "_creationTime" ? <span className="ml-2 text-muted">= {peso(value)}</span> : null}
+                  {names[key] ?? valueText(key, key in revealed ? revealed[key] : value)}
                 </>
               )}
             </dd>
@@ -235,7 +221,7 @@ export function RecordView({ table, id, onClose }: { table: TableInfo; id: strin
       {editable ? (
         mode === "confirmDelete" ? (
           <div className="rounded-2xl bg-danger-soft p-4 text-sm text-danger">
-            <p className="font-semibold">Delete this record? This cannot be undone. Its values stay in the activity log.</p>
+            <p className="font-semibold">Delete this record? This cannot be undone. The activity log keeps a copy.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={() => setMode("view")} disabled={pending}>Keep it</Button>
               <Button type="button" variant="destructive" disabled={pending} onClick={() => void run(async () => {
@@ -256,7 +242,7 @@ export function RecordView({ table, id, onClose }: { table: TableInfo; id: strin
         )
       ) : (
         <p className="text-sm text-muted">
-          Read-only here.{table.manageAt ? <> Changes go through <Link className="font-semibold text-primary underline" href={table.manageAt}>its admin page</Link>, where the rules are checked.</> : " It is changed only by the app's own rules."}
+          You can only look here.{table.manageAt ? <> Change it on <Link className="font-semibold text-primary underline" href={table.manageAt}>its own page</Link>.</> : " Kadao changes it by itself."}
         </p>
       )}
     </div>

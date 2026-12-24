@@ -31,8 +31,8 @@ export function PayoutsPanel() {
     <div className="space-y-6">
       <Section variant="admin" title="Business payouts" count={rows.length}>
         <p className="mb-4 text-sm text-muted">
-          Waiting to be paid in total: <b className="tabular-nums text-ink">{pesoExact(owed)}</b>. The payout schedule is still to agree with the restaurants and resorts;
-          until then, send payouts here. Withholding tax is not applied yet (Q18).
+          Waiting to be paid in total: <b className="tabular-nums text-ink">{pesoExact(owed)}</b>. Open a business, send the money from Kadao&apos;s wallet or bank, then record it here.
+          No tax is taken off.
         </p>
         {rows.length === 0 ? <p className="text-sm text-muted">No restaurant, resort or guide has money on Kadao yet.</p> : (
           <PayoutTable rows={rows} open={open} setOpen={setOpen} />
@@ -45,6 +45,7 @@ export function PayoutsPanel() {
 
 type Business = NonNullable<FunctionReturnType<typeof api.payouts.overview>>[number];
 const payoutCol = dataColumns<Business>();
+const KIND_LABEL: Record<string, string> = { restaurant: "Restaurant", resort: "Stay", guide: "Guide" };
 const money = (className = "tabular-nums") => ({ align: "right" as const, className });
 
 function PayoutTable({ rows, open, setOpen }: { rows: Business[]; open: string | null; setOpen: (id: string | null) => void }) {
@@ -53,7 +54,7 @@ function PayoutTable({ rows, open, setOpen }: { rows: Business[]; open: string |
       header: "Business",
       cell: ({ row: { original: r } }) => (
         <>
-          <span className="font-semibold">{r.name}</span> <span className="text-xs capitalize text-muted">{r.kind}</span>
+          <span className="font-semibold">{r.name}</span> <span className="text-xs text-muted">{KIND_LABEL[r.kind] ?? r.kind}</span>
           <span className="mt-1 flex flex-wrap gap-1">
             {r.paused ? <Pill tone="danger">Paused</Pill> : null}
             {r.openDisputes ? <Pill tone="warning">{r.openDisputes} open dispute{r.openDisputes === 1 ? "" : "s"}</Pill> : null}
@@ -80,7 +81,7 @@ function PayoutTable({ rows, open, setOpen }: { rows: Business[]; open: string |
   ]), [open, setOpen]);
   return (
     <DataTable label="Business payouts" data={rows} columns={columns} getRowId={(r) => r._id} empty="No businesses."
-      className="w-full min-w-[48rem] [&_td]:py-2" headClassName="text-xs uppercase text-muted" bodyClassName="divide-y divide-line" rowClassName={() => "align-top"} />
+      className="w-full min-w-[48rem] [&_td]:py-2" bodyClassName="divide-y divide-line" rowClassName={() => "align-top"} />
   );
 }
 
@@ -103,7 +104,7 @@ function BusinessPayout({ row }: { row: NonNullable<ReturnType<typeof useQuery<t
       <Section variant="admin" title={`${s.business.name}: payout`}>
         <div className="space-y-3">
           <p className="text-sm">{s.sendTo ? `Payout account: ${s.sendTo.method.toUpperCase()} · ${s.sendTo.accountName} · ${s.sendTo.accountNumber}` : "The business has not set a payout account yet."}</p>
-          {row.openDisputes ? <Alert>{`${row.openDisputes} claim${row.openDisputes === 1 ? " is" : "s are"} waiting for a decision on Disputes. Consider pausing payouts until it is decided.`}</Alert> : null}
+          {row.openDisputes ? <Alert>{`${row.openDisputes} claim${row.openDisputes === 1 ? " is" : "s are"} waiting for a decision on Complaints. Consider pausing payouts until it is decided.`}</Alert> : null}
           {error ? <Alert>{error}</Alert> : null}
           {sent ? <p role="status" className="text-sm font-semibold text-success">{sent}</p> : null}
           {canSend ? (

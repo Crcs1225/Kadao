@@ -30,7 +30,7 @@ export function AdminAnalytics() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">Activity by creation date, Manila time. Verification reflects current status.</p>
+        <p className="text-sm text-muted">Counted by the day it was made. Drivers, guides and permits show how things are now.</p>
         <Choices value={String(days)} aria-label="Reporting period" className="flex flex-wrap gap-2">
           {ranges.map((range) => (
             <Choice key={range} value={String(range)}
@@ -60,24 +60,24 @@ export function AdminAnalytics() {
             <ChartCard title="Trip outcomes" hint="Current status of bookings created in this period.">
               <DonutChart items={segments(data.trip)} />
             </ChartCard>
-            <ChartCard title="Dispatch performance" hint="Acceptance uses accepted and declined responses. Completion excludes unpaid cancellations.">
-              <ProgressRate label="Offer acceptance" value={data.acceptance} />
-              <ProgressRate label="Trip completion" value={data.completion} />
+            <ChartCard title="How well rides go" hint="Rides drivers accepted, and trips that were finished. Unpaid bookings are not counted.">
+              <ProgressRate label="Rides accepted" value={data.acceptance} />
+              <ProgressRate label="Trips finished" value={data.completion} />
               <BarChart items={segments(data.responses)} />
             </ChartCard>
-            <ChartCard title="Driver verification" hint="Current status across registered drivers.">
+            <ChartCard title="Driver verification" hint="All drivers, as they are now.">
               <BarChart items={segments(data.driverStatus)} />
             </ChartCard>
             <ChartCard title="Safety reports" hint="Reports filed in this period. Urgent reports are included in the open count.">
               <BarChart items={segments(data.safety)} />
             </ChartCard>
-            <ChartCard title="Resort permit status" hint="Current verification across listed resorts.">
+            <ChartCard title="Stay permits" hint="All stays, as they are now.">
               <DonutChart items={segments(data.permit)} />
             </ChartCard>
             <ChartCard title="Guide verification" hint={`${count.format(data.validGuides)} approved guides have a valid certificate.`}>
               <BarChart items={segments(data.guideStatus)} />
             </ChartCard>
-            <ChartCard title="Resort requests" hint="Reservation requests and inquiries created in this period.">
+            <ChartCard title="Stay requests" hint="Bookings and questions sent in this period.">
               <BarChart items={segments(data.resortRequests)} />
             </ChartCard>
             <ChartCard title="Guide requests" hint="Guide bookings requested in this period, by current status.">

@@ -14,6 +14,7 @@ import { manilaToday } from "@/lib/format";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Card } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { dialogActions } from "@/components/ui/dialog-styles";
 
@@ -61,23 +62,23 @@ export function UsersPanel({ inviteRole, inviteClaim }: { inviteRole?: Role; inv
     <AccountRequestsPanel />
     <Card as="section" aria-labelledby="user-directory" className="overflow-hidden">
       <div className="border-b border-line px-5 py-6 sm:px-8">
-        <h2 id="user-directory" className="text-lg font-bold">User directory</h2>
+        <h2 id="user-directory" className="text-lg font-bold">All accounts</h2>
         <div className="mt-4 flex flex-wrap items-end gap-3">
-          <label className="min-w-48 flex-1 text-sm font-semibold">Search users
+          <label className="min-w-48 flex-1 text-sm font-semibold">Search
             <Input type="search" placeholder="Name or username" maxLength={160} value={search} onChange={(event) => setSearch(event.target.value)} />
           </label>
-          <label className="text-sm font-semibold">Active role
+          <label className="text-sm font-semibold">Role
             <Select value={role} onValueChange={(v) => setRole(v as typeof role)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>
               <SelectItem value="all">All roles</SelectItem>
               {Object.entries(roleLabel).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
             </SelectContent></Select>
           </label>
-          <label className="text-sm font-semibold">Access
+          <label className="text-sm font-semibold">Status
             <Select value={access} onValueChange={(v) => setAccess(v as typeof access)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>
               <SelectItem value="all">All statuses</SelectItem>
               <SelectItem value="active">Active</SelectItem>
               <SelectItem value="suspended">Suspended</SelectItem>
-              <SelectItem value="unlinked">Unlinked</SelectItem>
+              <SelectItem value="unlinked">No sign-in yet</SelectItem>
             </SelectContent></Select>
           </label>
           {filtered && <Button type="button" variant="outline" onClick={() => { setSearch(""); setRole("all"); setAccess("all"); }}>Clear filters</Button>}
@@ -96,9 +97,9 @@ type DirectoryUser = FunctionReturnType<typeof api.adminUsers.list>["page"][numb
 const userCol = dataColumns<DirectoryUser>();
 const USER_COLUMNS = userCol.columns([
   userCol.accessor("name", { header: "Account", cell: ({ row: { original: user } }) => <><p className="font-semibold">{user.name}</p><p className="break-all text-xs text-muted">{user.username}</p></> }),
-  userCol.accessor((user) => roleLabel[user.activeRole], { id: "role", header: "Active role" }),
-  userCol.accessor((user) => user.suspended ? "Suspended" : user.linked ? "Active" : "Unlinked", {
-    id: "access", header: "Access",
+  userCol.accessor((user) => roleLabel[user.activeRole], { id: "role", header: "Role" }),
+  userCol.accessor((user) => user.suspended ? "Suspended" : user.linked ? "Active" : "No sign-in yet", {
+    id: "access", header: "Status",
     cell: ({ row: { original: user }, getValue }) => <Pill tone={user.suspended ? "danger" : user.linked ? "success" : "neutral"}>{getValue()}</Pill>,
   }),
   userCol.display({
@@ -108,18 +109,23 @@ const USER_COLUMNS = userCol.columns([
 ]);
 type Invite = FunctionReturnType<typeof api.adminUsers.listInvites>["page"][number];
 const inviteCol = dataColumns<Invite>();
+const INVITE_STATE: Record<string, string> = {
+  sending: "Sending", pending: "Waiting for them", accepted: "Joined", expired: "Expired", revoked: "Cancelled", failed: "Not sent",
+  delivery_unknown: "Not sure it arrived", access_removed: "Access removed",
+};
 
 function UserInvitations({ initialRole, initialClaim }: { initialRole?: Role; initialClaim?: string }) {
   const [open, setOpen] = useState(Boolean(initialRole));
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>(initialRole ?? "tourist");
   const [business, setBusiness] = useState<InviteBusiness>(initialClaim ? { ...NO_BUSINESS, claimId: initialClaim } : NO_BUSINESS);
-  const [now, setNow] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   const send = useConvexAction(api.adminUsers.sendInvite);
   const revoke = useMutation(api.adminUsers.revokeInvite);
   const remove = useMutation(api.adminUsers.removeInvitedRole);
   const checkDelivery = useConvexAction(api.adminUsers.checkInviteDelivery);
   const [removal, setRemoval] = useState<{ id: Parameters<typeof remove>[0]["inviteId"]; name: string; role: Role } | null>(null);
+  const confirm = useConfirm();
   const delivery = useAction();
   const revocation = useAction();
   const { pending: revoking, run: runRevocation } = revocation;
@@ -136,11 +142,11 @@ function UserInvitations({ initialRole, initialClaim }: { initialRole?: Role; in
         id: "status", header: "Status",
         cell: ({ row: { original: invite } }) => {
           const state = stateOf(invite);
-          const label = state === "delivery_unknown" ? "Delivery unconfirmed" : state === "access_removed" ? "Access removed" : state[0].toUpperCase() + state.slice(1);
+          const label = INVITE_STATE[state] ?? state;
           return (
             <>
               <Pill tone={state === "accepted" ? "success" : state === "failed" ? "danger" : "neutral"}>{label}</Pill>
-              {invite.clerkRevocation === "failed" && <p className="mt-1 text-xs text-muted">Clerk link revocation unconfirmed</p>}
+              {invite.clerkRevocation === "failed" && <p className="mt-1 text-xs text-muted">The link in the email may still open, but it no longer gives access.</p>}
             </>
           );
         },
@@ -155,8 +161,10 @@ function UserInvitations({ initialRole, initialClaim }: { initialRole?: Role; in
               {state === "delivery_unknown" && <Button type="button" variant="outline" disabled={revoking}
                 onClick={() => void runRevocation(() => checkDelivery({ inviteId: invite._id }))}>Check delivery</Button>}
               {(state === "pending" || state === "delivery_unknown") && <Button type="button" variant="outline" disabled={revoking}
-                aria-label={`Revoke invitation for ${recipient}`}
-                onClick={() => void runRevocation(() => revoke({ inviteId: invite._id }))}>Revoke</Button>}
+                aria-label={`Cancel invitation for ${recipient}`}
+                onClick={async () => {
+                  if (await confirm({ title: `Cancel the invitation for ${recipient}?`, body: "The link in their email stops working. You can invite them again.", confirmLabel: "Cancel invitation", cancelLabel: "Keep it", danger: true })) void runRevocation(() => revoke({ inviteId: invite._id }));
+                }}>Cancel</Button>}
               {invite.removable && <Button type="button" variant="outline" disabled={revoking}
                 onClick={() => setRemoval({ id: invite._id, name: recipient, role: invite.role })}>Remove access</Button>}
             </div>
@@ -164,11 +172,11 @@ function UserInvitations({ initialRole, initialClaim }: { initialRole?: Role; in
         },
       }),
     ]);
-  }, [now, revoking, runRevocation, checkDelivery, revoke]);
+  }, [now, revoking, confirm, runRevocation, checkDelivery, revoke]);
   const { results, status, loadMore } = usePaginatedQuery(api.adminUsers.listInvites, {}, { initialNumItems: 10 });
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -176,7 +184,7 @@ function UserInvitations({ initialRole, initialClaim }: { initialRole?: Role; in
     <Card as="section" aria-labelledby="user-invites" className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
         <h2 id="user-invites" className="text-lg font-bold">Invitations</h2>
-        <Button type="button" onClick={() => setOpen(true)}>Invite user</Button>
+        <Button type="button" onClick={() => setOpen(true)}>Invite someone</Button>
       </div>
       {revocation.error && <p role="alert" className="px-5 py-2 text-sm text-danger">{revocation.error}</p>}
       <DataTable label="Invitations" data={status === "LoadingFirstPage" ? undefined : results} columns={inviteColumns} getRowId={(invite) => invite._id}
@@ -192,7 +200,7 @@ function UserInvitations({ initialRole, initialClaim }: { initialRole?: Role; in
           }}>Remove access</Button>
         </div>
       </AdminDialog>}
-      {open && <AdminDialog title="Invite user" pending={delivery.pending} onClose={() => setOpen(false)}>
+      {open && <AdminDialog title="Invite someone" pending={delivery.pending} onClose={() => setOpen(false)}>
         <form className="space-y-4" onSubmit={async (event) => {
           event.preventDefault();
           if (await delivery.run(() => send({ email, role, ...inviteBusinessArgs(role, business) }))) {
@@ -210,9 +218,9 @@ function UserInvitations({ initialRole, initialClaim }: { initialRole?: Role; in
               {Object.entries(roleLabel).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
             </SelectContent></Select>
           </label>
-          {role !== "tourist" && <p className="text-sm text-muted">This person will be able to use the selected role in production.</p>}
+          {role !== "tourist" && <p className="text-sm text-muted">They can use this role on the live app as soon as they accept.</p>}
           <InviteBusinessField role={role} value={business} onChange={setBusiness} />
-          {(role === "driver" || role === "guide") && <p className="text-sm text-muted">After acceptance, they send their papers from their {role} dashboard before they can take jobs.</p>}
+          {(role === "driver" || role === "guide") && <p className="text-sm text-muted">After they accept, they send their papers from the app before they can take jobs.</p>}
           {delivery.error && <p role="alert" className="text-sm text-danger">{delivery.error}</p>}
           <div className={dialogActions}>
             <Button type="button" variant="outline" disabled={delivery.pending} onClick={() => setOpen(false)}>Cancel</Button>
@@ -252,7 +260,7 @@ function UserDetailRecord({ profileId }: { profileId: string }) {
           <Card as="section" className="space-y-4 p-5 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h2 className="text-xl font-bold">{user.name}</h2><p className="break-all text-sm text-muted">{user.username}</p></div>
-              <Pill tone={user.suspended ? "danger" : user.linked ? "success" : "neutral"}>{user.suspended ? "Suspended" : user.linked ? "Active" : "Unlinked"}</Pill>
+              <Pill tone={user.suspended ? "danger" : user.linked ? "success" : "neutral"}>{user.suspended ? "Suspended" : user.linked ? "Active" : "No sign-in yet"}</Pill>
             </div>
             <p className="text-sm"><span className="font-semibold">Roles</span> · {user.roles.map((role) => roleLabel[role]).join(", ")}</p>
             <div className="flex flex-wrap gap-2">
@@ -269,7 +277,7 @@ function UserDetailRecord({ profileId }: { profileId: string }) {
             {revealError && <Alert>{revealError}</Alert>}
           </Card>
           {user.roles.includes("driver") ? (
-            <LinkedRecord title="Driver" href="/admin/drivers" action="Open Driver Queue">
+            <LinkedRecord title="Driver" href="/admin/drivers" action="Open Drivers">
               {user.driver ? <p>{user.driver.licenseNo} · {user.driver.plate} · <span className="capitalize">{user.driver.status}</span></p> : <p>No driver record linked.</p>}
             </LinkedRecord>
           ) : null}
@@ -279,9 +287,9 @@ function UserDetailRecord({ profileId }: { profileId: string }) {
             </LinkedRecord>
           ) : null}
           {user.roles.includes("resort") ? (
-            <LinkedRecord title="Resort listings" href="/admin/resorts" action="Open Resorts">
-              {user.resorts.length ? <ul className="space-y-1">{user.resorts.map((resort) => <li key={resort.id}>{resort.name} · <span className="capitalize">{resort.status}</span></li>)}</ul> : <p>No resort listings linked.</p>}
-              {user.moreResorts ? <p>More listings are available on the Resorts page.</p> : null}
+            <LinkedRecord title="Stays" href="/admin/resorts" action="Open Stays">
+              {user.resorts.length ? <ul className="space-y-1">{user.resorts.map((resort) => <li key={resort.id}>{resort.name} · <span className="capitalize">{resort.status}</span></li>)}</ul> : <p>No stays linked.</p>}
+              {user.moreResorts ? <p>More are on the Stays page.</p> : null}
             </LinkedRecord>
           ) : null}
           {resetting && <ResetPassword user={user} onClose={() => setResetting(false)} />}

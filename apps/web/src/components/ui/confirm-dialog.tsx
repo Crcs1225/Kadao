@@ -3,7 +3,6 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./alert-dialog";
-import { btn } from "./button-styles";
 
 export type ConfirmOptions = {
   title: string;
@@ -58,8 +57,8 @@ function ConfirmDialog({ request, done }: { request: ConfirmOptions; done: (ok: 
           {request.body ? <AlertDialogDescription className="text-sm text-muted">{request.body}</AlertDialogDescription> : null}
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2">
-          {request.cancelLabel === null ? null : <AlertDialogCancel className={btn.outline} onClick={() => answer(false)}>{request.cancelLabel ?? "Cancel"}</AlertDialogCancel>}
-          <AlertDialogAction autoFocus className={request.danger ? btn.danger : btn.primary} onClick={() => answer(true)}>{request.confirmLabel ?? "Confirm"}</AlertDialogAction>
+          {request.cancelLabel === null ? null : <AlertDialogCancel onClick={() => answer(false)}>{request.cancelLabel ?? "Cancel"}</AlertDialogCancel>}
+          <AlertDialogAction autoFocus variant={request.danger ? "destructive" : "default"} onClick={() => answer(true)}>{request.confirmLabel ?? "Confirm"}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

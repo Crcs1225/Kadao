@@ -5,6 +5,7 @@ import { rateCardProblems, VEHICLE_LABEL, VEHICLE_TYPES, type LandVehicle, type 
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Alert, Pill, Section } from "@/components/ui/console-ui";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
@@ -36,8 +37,8 @@ export function RideRatesPanel() {
 
 function RateSummary({ version, card }: { version: number; card: RateCard }) {
   return (
-    <Section variant="admin" title={version ? `Ride rates · version ${version}, in use` : "Ride rates · suggested prices, not published yet"}>
-      <p className="mb-4 text-sm text-muted">Only the Super Admin changes these. Book at least {card.minLeadMinutes} minutes ahead, up to {card.bookAheadDays} days; road distance = straight line × {card.roadFactor}.</p>
+    <Section variant="admin" title={version ? "Ride prices in use" : "Suggested ride prices, not published yet"}>
+      <p className="mb-4 text-sm text-muted">Only a Super Admin can change these. Tourists book at least {card.minLeadMinutes} minutes and at most {card.bookAheadDays} days ahead.</p>
       <div className="grid gap-4 lg:grid-cols-3">
         {VEHICLE_TYPES.map((type) => {
           const r = card.vehicles[type];
@@ -60,19 +61,30 @@ function RateSummary({ version, card }: { version: number; card: RateCard }) {
 type MoneyKey = "baseFare" | "perKm" | "minimumFare" | "waitingPerHour" | "overtimePerHour" | "extraKm";
 const MONEY: { key: MoneyKey; label: string }[] = [
   { key: "baseFare", label: "Base fare (₱)" },
-  { key: "perKm", label: "Per km after base (₱)" },
+  { key: "perKm", label: "Each km after that (₱)" },
   { key: "minimumFare", label: "Minimum fare (₱)" },
-  { key: "waitingPerHour", label: "Two-way waiting, per hour (₱)" },
-  { key: "overtimePerHour", label: "Overtime, per hour (₱)" },
+  { key: "waitingPerHour", label: "Waiting, per hour (₱)" },
+  { key: "overtimePerHour", label: "Extra hour (₱)" },
   { key: "extraKm", label: "Extra km (₱)" },
 ];
 
-const toPesos = (c: number) => String(c / 100);
-const toCentavos = (p: string) => Math.round(Number(p) * 100);
+/**
+ * A number field that keeps what you type. The form holds numbers, so a half-typed "12." or an emptied field would
+ * otherwise jump to another number (an emptied price became ₱0).
+ */
+export function NumberField({ value, onValue, ...props }: Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type"> & { value: number; onValue: (value: number) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const typed = text === null || text.trim() === "" ? Number.NaN : Number(text);
+  // "Undo changes" and a new version set the number from outside: then the typed text no longer counts.
+  const mine = text !== null && (typed === value || (Number.isNaN(typed) && Number.isNaN(value)));
+  return <Input {...props} type="number" inputMode="decimal" value={mine ? text : Number.isNaN(value) ? "" : String(value)}
+    onChange={(event) => { const next = event.target.value; setText(next); onValue(next.trim() === "" ? Number.NaN : Number(next)); }} />;
+}
 
 function RateEditor({ version, card: initial }: { version: number; card: RateCard }) {
   const publish = useMutation(api.rideRates.publish);
   const { error, pending, run } = useAction();
+  const confirm = useConfirm();
   const [card, setCard] = useState<RateCard>(initial);
   const [done, setDone] = useState<string | null>(null);
   const problems = rateCardProblems(card);
@@ -81,25 +93,32 @@ function RateEditor({ version, card: initial }: { version: number; card: RateCar
   const ready = (changed || version === 0) && problems.length === 0;
   const setVehicle = (type: LandVehicle, patch: Partial<VehicleRates>) =>
     setCard((c) => ({ ...c, vehicles: { ...c.vehicles, [type]: { ...c.vehicles[type], ...patch } } }));
-  const num = (value: string) => (value === "" ? Number.NaN : Number(value));
 
   return (
-    <Section variant="admin" title={version ? `Ride rates · version ${version}, in use` : "Ride rates · suggested prices, not published yet"}>
-      {version ? null : <p role="status" className="mb-4 rounded-input bg-warning-soft p-3 text-sm text-ink"><strong>Tourists cannot book rides yet.</strong> Check the prices below, change what you need, then press “Publish these rates” at the bottom.</p>}
-      <p className="mb-4 text-sm text-muted">Kadao&apos;s own prices for private rides. Publishing makes a new version: new bookings use it at once, booked rides keep their price. Every version is in the activity log.</p>
+    <Section variant="admin" title={version ? "Ride prices in use" : "Suggested ride prices, not published yet"}>
+      {version ? null : <p role="status" className="mb-4 rounded-input bg-warning-soft p-3 text-sm text-ink"><strong>Tourists cannot book rides yet.</strong> Check the prices below, change what you need, then press “Publish these prices” at the bottom.</p>}
+      <p className="mb-4 text-sm text-muted">New bookings use a new price at once. Rides already booked keep their price.</p>
       <form className="space-y-6" onSubmit={(e) => {
         e.preventDefault();
         setDone(null);
-        void run(async () => {
-          const next = await publish({ card, expectedVersion: version });
-          setDone(`Published version ${next}.`);
-        });
+        void (async () => {
+          const open = VEHICLE_TYPES.filter((type) => card.vehicles[type].enabled).map((type) => VEHICLE_LABEL[type]);
+          if (!await confirm({
+            title: "Publish these ride prices?",
+            body: `New bookings use them at once. Tourists can book: ${open.join(", ") || "nothing (every vehicle is off)"}.`,
+            confirmLabel: "Publish prices",
+          })) return;
+          await run(async () => {
+            await publish({ card, expectedVersion: version });
+            setDone("Published. New bookings use these prices now.");
+          });
+        })();
       }}>
         <fieldset disabled={pending} className="grid gap-3 sm:grid-cols-3">
-          <label className="grid gap-1 text-sm font-semibold">Book at least (minutes ahead)<Input type="number" min={0} max={1440} value={card.minLeadMinutes} onChange={(e) => setCard({ ...card, minLeadMinutes: num(e.target.value) })} /></label>
-          <label className="grid gap-1 text-sm font-semibold">Book up to (days ahead)<Input type="number" min={1} max={90} value={card.bookAheadDays} onChange={(e) => setCard({ ...card, bookAheadDays: num(e.target.value) })} /></label>
-          <label className="grid gap-1 text-sm font-semibold">Road factor (1–2)<Input type="number" step="0.05" min={1} max={2} value={card.roadFactor} onChange={(e) => setCard({ ...card, roadFactor: num(e.target.value) })} />
-            <span className="text-xs font-normal text-muted">Road km = straight-line km × this.</span></label>
+          <label className="grid gap-1 text-sm font-semibold">Book at least this many minutes ahead<NumberField min={0} max={1440} value={card.minLeadMinutes} onValue={(minLeadMinutes) => setCard({ ...card, minLeadMinutes })} /></label>
+          <label className="grid gap-1 text-sm font-semibold">Book at most this many days ahead<NumberField min={1} max={90} value={card.bookAheadDays} onValue={(bookAheadDays) => setCard({ ...card, bookAheadDays })} /></label>
+          <label className="grid gap-1 text-sm font-semibold">Road factor (1 to 2)<NumberField step="0.05" min={1} max={2} value={card.roadFactor} onValue={(roadFactor) => setCard({ ...card, roadFactor })} />
+            <span className="text-xs font-normal text-muted">Roads are longer than a straight line. 1.3 adds 30% to the distance.</span></label>
         </fieldset>
         <div className="grid gap-4 xl:grid-cols-3">
           {VEHICLE_TYPES.map((type) => {
@@ -107,20 +126,20 @@ function RateEditor({ version, card: initial }: { version: number; card: RateCar
             return (
               <fieldset key={type} disabled={pending} className="grid gap-3 rounded-2xl border border-line bg-white p-4">
                 <legend className="px-1 font-bold text-ink">{VEHICLE_LABEL[type]}</legend>
-                <label className="flex items-center gap-2 text-sm font-semibold"><Checkbox checked={r.enabled} onCheckedChange={(checked) => setVehicle(type, { enabled: checked === true })} /> Bookable (off = &quot;coming soon&quot;)</label>
+                <label className="flex items-center gap-2 text-sm font-semibold"><Checkbox checked={r.enabled} onCheckedChange={(checked) => setVehicle(type, { enabled: checked === true })} /> Tourists can book it</label>
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="grid gap-1 text-sm font-semibold">Seats<Input type="number" min={1} max={20} value={r.seats} onChange={(e) => setVehicle(type, { seats: num(e.target.value) })} /></label>
-                  <label className="grid gap-1 text-sm font-semibold">Base covers (km)<Input type="number" step="0.5" min={0} value={r.baseKm} onChange={(e) => setVehicle(type, { baseKm: num(e.target.value) })} /></label>
-                  <label className="grid gap-1 text-sm font-semibold">Free waiting (min)<Input type="number" min={0} value={r.waitingFreeMinutes} onChange={(e) => setVehicle(type, { waitingFreeMinutes: num(e.target.value) })} /></label>
+                  <label className="grid gap-1 text-sm font-semibold">Seats<NumberField min={1} max={20} value={r.seats} onValue={(seats) => setVehicle(type, { seats })} /></label>
+                  <label className="grid gap-1 text-sm font-semibold">Km in the base fare<NumberField step="0.5" min={0} value={r.baseKm} onValue={(baseKm) => setVehicle(type, { baseKm })} /></label>
+                  <label className="grid gap-1 text-sm font-semibold">Free waiting (min)<NumberField min={0} value={r.waitingFreeMinutes} onValue={(waitingFreeMinutes) => setVehicle(type, { waitingFreeMinutes })} /></label>
                   {MONEY.map(({ key, label }) => (
-                    <label key={key} className="grid gap-1 text-sm font-semibold">{label}<Input type="number" min={0} step="1" value={toPesos(r[key])} onChange={(e) => setVehicle(type, { [key]: toCentavos(e.target.value) })} /></label>
+                    <label key={key} className="grid gap-1 text-sm font-semibold">{label}<NumberField min={0} step="0.01" value={r[key] / 100} onValue={(pesos) => setVehicle(type, { [key]: Math.round(pesos * 100) })} /></label>
                   ))}
                 </div>
                 {(["halfDay", "wholeDay"] as const).map((pkg) => (
                   <div key={pkg} className="grid grid-cols-3 gap-2">
-                    <label className="grid gap-1 text-xs font-semibold">{pkg === "halfDay" ? "Half day" : "Whole day"} (₱)<Input type="number" min={0} value={toPesos(r[pkg].price)} onChange={(e) => setVehicle(type, { [pkg]: { ...r[pkg], price: toCentavos(e.target.value) } })} /></label>
-                    <label className="grid gap-1 text-xs font-semibold">Hours<Input type="number" min={1} max={24} value={r[pkg].hours} onChange={(e) => setVehicle(type, { [pkg]: { ...r[pkg], hours: num(e.target.value) } })} /></label>
-                    <label className="grid gap-1 text-xs font-semibold">Km included<Input type="number" min={0} value={r[pkg].includedKm} onChange={(e) => setVehicle(type, { [pkg]: { ...r[pkg], includedKm: num(e.target.value) } })} /></label>
+                    <label className="grid gap-1 text-xs font-semibold">{pkg === "halfDay" ? "Half day" : "Whole day"} (₱)<NumberField min={0} step="0.01" value={r[pkg].price / 100} onValue={(pesos) => setVehicle(type, { [pkg]: { ...r[pkg], price: Math.round(pesos * 100) } })} /></label>
+                    <label className="grid gap-1 text-xs font-semibold">Hours<NumberField min={1} max={24} value={r[pkg].hours} onValue={(hours) => setVehicle(type, { [pkg]: { ...r[pkg], hours } })} /></label>
+                    <label className="grid gap-1 text-xs font-semibold">Km included<NumberField min={0} value={r[pkg].includedKm} onValue={(includedKm) => setVehicle(type, { [pkg]: { ...r[pkg], includedKm } })} /></label>
                   </div>
                 ))}
               </fieldset>
@@ -131,7 +150,7 @@ function RateEditor({ version, card: initial }: { version: number; card: RateCar
         {error ? <Alert>{error}</Alert> : null}
         {done ? <p role="status" className="text-sm font-semibold text-success">{done}</p> : null}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={pending || !ready}>{pending ? "Publishing…" : version ? "Publish new rates" : "Publish these rates"}</Button>
+          <Button type="submit" disabled={pending || !ready}>{pending ? "Publishing…" : version ? "Publish new prices" : "Publish these prices"}</Button>
           <Button type="button" variant="outline" disabled={pending || !changed} onClick={() => setCard(initial)}>Undo changes</Button>
         </div>
       </form>
@@ -143,9 +162,9 @@ function RateVersions() {
   const versions = useQuery(api.rideRates.versions, {});
   if (!versions?.length) return null;
   return (
-    <Section variant="admin" title="Published versions">
+    <Section variant="admin" title="Older prices">
       <ul className="space-y-1 text-sm">
-        {versions.map((v) => <li key={v.version}>Version {v.version} · {manilaDateTime(v.publishedAt)} · {v.publishedBy}</li>)}
+        {versions.map((v) => <li key={v.version}>Version {v.version}, published {manilaDateTime(v.publishedAt)} by {v.publishedBy}</li>)}
       </ul>
     </Section>
   );

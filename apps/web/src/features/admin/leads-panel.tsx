@@ -70,7 +70,7 @@ function WeekendGuideMetrics() {
         <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
           <div><dt>Guide requests</dt><dd className="font-bold">{metrics.leads}</dd></div>
           <div><dt>Confirmed updates</dt><dd className="font-bold">{metrics.confirmed}</dd></div>
-          {metrics.clicks.map(({ destination, count }) => <div key={destination}><dt className="capitalize">{destination} clicks</dt><dd className="font-bold">{count}</dd></div>)}
+          {metrics.clicks.map(({ destination, count }) => <div key={destination}><dt className="first-letter:uppercase">{destination} clicks</dt><dd className="font-bold">{count}</dd></div>)}
         </dl>
         {metrics.sources.length ? <ul className="space-y-1 border-t border-line pt-3 text-sm text-muted">
           {metrics.sources.map(({ label, count }) => <li key={label}>{label} · {count}</li>)}
@@ -129,11 +129,11 @@ function UpdateDialog({ lead, next, superAdmin, onClose }: { lead: Lead; next: S
       <div className="space-y-4">
         {next === "invited" ? (
           <>
-            <p className="text-sm text-ink">Kadao emails an invite to <b className="break-all">{lead.email}</b>. They make a password and their {role === "driver" ? "driver" : role} dashboard opens.{lead.kind === "boat" ? " Then set their vehicle to Boat on the Driver Queue page." : ""}</p>
+            <p className="text-sm text-ink">Kadao emails an invite to <b className="break-all">{lead.email}</b>. They make a password and their {role === "driver" ? "driver" : role} dashboard opens.{lead.kind === "boat" ? " Then set their vehicle to Boat on the Drivers page." : ""}</p>
             {role ? <InviteBusinessField role={role} value={business} onChange={setBusiness} /> : null}
           </>
         ) : next === "account_created" ? (
-          <p className="text-sm text-ink">Make the account first: <Link href={CREATE_AT[lead.kind]} className="font-bold text-primary underline">open {CREATE_AT[lead.kind] === "/admin/drivers" ? "Driver Queue" : CREATE_AT[lead.kind] === "/admin/users" ? "Users" : "Applications"}</Link>{lead.kind === "boat" ? " and choose Boat as the vehicle" : ""}. Then mark the request here.</p>
+          <p className="text-sm text-ink">Make the account first: <Link href={CREATE_AT[lead.kind]} className="font-bold text-primary underline">open {CREATE_AT[lead.kind] === "/admin/drivers" ? "Drivers" : CREATE_AT[lead.kind] === "/admin/users" ? "Users" : "Applications"}</Link>{lead.kind === "boat" ? " and choose Boat as the vehicle" : ""}. Then mark the request here.</p>
         ) : next === "declined" ? (
           <p className="text-sm text-ink">Say why in the note. Tell them yourself by phone or text: Kadao does not message them.</p>
         ) : next === "spam" ? (

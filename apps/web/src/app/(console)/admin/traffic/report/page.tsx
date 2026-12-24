@@ -13,7 +13,7 @@ function Report() {
   const fallback = periodFor(30);
   const from = DATE.test(params.get("from") ?? "") ? params.get("from")! : fallback.from;
   const to = DATE.test(params.get("to") ?? "") ? params.get("to")! : fallback.to;
-  if (!listing) return <p className="p-8 text-sm text-muted">Choose a business on the Traffic We Send page.</p>;
+  if (!listing) return <p className="p-8 text-sm text-muted">Choose a business on the Visits we send page.</p>;
   return <TrafficReportPage listingId={listing} from={from} to={to} />;
 }
 

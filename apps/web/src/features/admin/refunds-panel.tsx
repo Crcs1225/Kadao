@@ -13,7 +13,7 @@ import { DashboardHeading, DashboardMetric } from "@/components/ui/dashboard";
 import { downloadText, toCsv } from "@/lib/csv";
 import { errorText } from "@/lib/errors";
 import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
-import { manilaDateTime, pesoExact } from "@/lib/format";
+import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 
 import { AdminDialog } from "./admin-dialog";
 import { StayRefunds } from "./stay-refunds";
@@ -407,7 +407,7 @@ function History() {
     setExporting(true);
     try {
       const all = await convex.query(api.refunds.exportHistory, {});
-      downloadText(`kadao-cashouts-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(
+      downloadText(`kadao-cashouts-${manilaToday()}.csv`, toCsv(
         ["Requested (Manila)", "Customer", "Phone", "Email", "Amount (PHP)", "Status", "Source", "Method", "Account name", "Account number", "Transfer reference", "Handled by", "Handled (Manila)", "Reason / note", "Flagged"],
         all.map((r) => [manilaDateTime(r.at), r.name, r.phone ?? "", r.email ?? "", (r.amount / 100).toFixed(2), r.status, r.source, METHOD[r.payout.method], r.payout.accountName, r.payout.accountNumber, r.paymentRef ?? "", r.decidedBy ?? "", r.decidedAt ? manilaDateTime(r.decidedAt) : "", r.note ?? r.reason, r.flagged ? "yes" : ""]),
       ));

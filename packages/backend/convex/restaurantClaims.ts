@@ -174,7 +174,7 @@ export const escalate = mutation({
     const r = await ctx.db.get("restaurants", c.restaurantId);
     const order = await ctx.db.get("restaurantOrders", c.orderId);
     await notifyBooking(ctx, c.tenantId, r?.ownerId, "Claim taken to Kadao", `The customer asked Kadao to decide the claim on order ${order?.code ?? ""}. Kadao may contact you.`);
-    await notifyAdmins(ctx, c.tenantId, "Restaurant claim to decide", `Order ${order?.code ?? ""} at ${r?.name ?? "a restaurant"}: ${formatPesoExact(c.amount)}. See Disputes.`);
+    await notifyAdmins(ctx, c.tenantId, "Restaurant claim to decide", `Order ${order?.code ?? ""} at ${r?.name ?? "a restaurant"}: ${formatPesoExact(c.amount)}. See Complaints.`);
     return null;
   },
 });

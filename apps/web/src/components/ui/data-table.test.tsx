@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useMemo, useState } from "react";
 import { describe, expect, it } from "vitest";
 
 import { DataTable, dataColumns } from "./data-table";
@@ -51,5 +52,17 @@ describe("DataTable", () => {
     expect(screen.getByRole("cell").getAttribute("colspan")).toBe("3");
     rerender(<DataTable label="Guides" data={[]} columns={columns} getRowId={(g) => g.id} empty="No guides" />);
     expect(screen.getByRole("cell").textContent).toBe("No guides");
+  });
+
+  it("keeps the focus in a cell's field while you type, also when the columns depend on what is typed", async () => {
+    function Form() {
+      const [text, setText] = useState("");
+      const cols = useMemo(() => col.columns([col.display({ id: "ref", header: "Reference", cell: () => <input aria-label="Reference" value={text} onChange={(e) => setText(e.target.value)} /> })]), [text]);
+      return <DataTable label="Pay" data={data.slice(0, 1)} columns={cols} getRowId={(g) => g.id} empty="None" />;
+    }
+    render(<Form />);
+    await userEvent.type(screen.getByLabelText("Reference"), "REF123");
+    expect((screen.getByLabelText("Reference") as HTMLInputElement).value).toBe("REF123");
+    expect(document.activeElement).toBe(screen.getByLabelText("Reference"));
   });
 });

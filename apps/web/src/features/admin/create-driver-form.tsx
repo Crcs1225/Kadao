@@ -17,7 +17,7 @@ export function CreateDriverForm() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>Add driver account</Button>
+      <Button type="button" variant="outline" aria-haspopup="dialog" onClick={() => setOpen(true)}>Add driver account</Button>
       {open ? <DriverAccountDialog onClose={() => setOpen(false)} /> : null}
     </>
   );

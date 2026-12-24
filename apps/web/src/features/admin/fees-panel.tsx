@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { api } from "@kadao/backend/api";
-import { FEE_SETTINGS, SHOWN_FEES, feeProblems, formatFee, type FeeSetting, type FeeValues } from "@kadao/core";
+import { dayText, FEE_SETTINGS, SHOWN_FEES, feeProblems, formatFee, type FeeSetting, type FeeValues } from "@kadao/core";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { useState } from "react";
 
@@ -52,8 +52,7 @@ function FeeList({ fees }: { fees: FeeValues }) {
   );
 }
 
-/** "2026-12-14" as "Dec 14, 2026". */
-const dayLabel = (day: string) => new Date(day).toLocaleDateString("en-PH", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
+const dayLabel = (day: string) => dayText(day, true);
 
 type FeeVersion = { version: number; status: "pending" | "approved" | "rejected"; effectiveFrom: string; note: string | null };
 
@@ -88,8 +87,8 @@ export function FeesPanel() {
         action={canDraft && !editing ? <Button type="button" variant="outline" onClick={() => setEditing(true)}>Change fees</Button> : undefined}>
         <p className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted">
           <Pill tone={inForce ? "success" : "warning"}>{inForce ? "In use" : "Not in use yet"}</Pill>
-          {inForce ? <>{inForce.version !== null ? `Version ${inForce.version}.` : "Saved with the first settings."} New bookings use these. Bookings already made keep the fee they were quoted.</>
-            : <>Version {published!.version} is saved and published. Nothing is wrong with it: bookings start using it as soon as Operations settings are published. <Link href="/admin/settings" className="font-bold text-primary underline underline-offset-4">Publish settings</Link></>}
+          {inForce ? <>{inForce.version !== null ? `Version ${inForce.version}.` : "Saved with the first booking rules."} New bookings use these. Bookings already made keep the fee they were quoted.</>
+            : <>Version {published!.version} is published. Bookings start using it as soon as the booking rules are published too. <Link href="/admin/settings" className="font-bold text-primary underline underline-offset-4">Publish the rules</Link></>}
         </p>
         <FeeList fees={now} />
       </Section>}
@@ -111,7 +110,7 @@ export function FeesPanel() {
                     <span className="text-sm text-muted">From {dayLabel(v.effectiveFrom)} · by {v.proposedBy}</span>
                   </div>
                   <p className="mt-1 text-sm text-muted">Reason: {v.reason}</p>
-                  {v.note && v.note !== "Withdrawn by Kadao" ? <p className="mt-1 text-sm text-muted">{v.status === "approved" ? "Reference" : "Note"}: {v.note}</p> : null}
+                  {v.note && v.note !== "Withdrawn by Kadao" ? <p className="mt-1 text-sm text-muted">{v.status === "approved" ? "Published with" : "Note"}: {v.note}</p> : null}
                   <details className="mt-2 text-sm">
                     <summary className="min-h-8 cursor-pointer font-semibold text-primary">Show the amounts</summary>
                     <div className="mt-3"><FeeList fees={v.fees} /></div>
@@ -138,14 +137,14 @@ function PendingDraft({ version, canPublish, draft }: { version: number; canPubl
       <p className="mb-4 text-sm text-muted">{canPublish ? "Check the amounts, then publish. Nothing changes for customers until you do." : "A Super Admin still has to publish this draft. Nothing changes for customers until then."}{draft ? ` Planned start: ${dayLabel(draft.effectiveFrom)}.` : ""}</p>
       {draft && <FeeList fees={draft.fees} />}
       {canPublish && draft && <Button className="mt-4 mr-2" type="button" disabled={pending} onClick={async () => {
-        if (await confirm({ title: "Publish fee schedule?", body: `Applies to new bookings from ${draft.effectiveFrom}, or today if that date has passed.`, confirmLabel: "Publish fees" })) {
+        if (await confirm({ title: "Publish these fees?", body: `New bookings use them from ${dayLabel(draft.effectiveFrom)}, or from today if that day has passed.`, confirmLabel: "Publish fees" })) {
           void run(() => publish({ version }));
         }
       }}>Publish fees</Button>}
       {error ? <div className="mt-3"><Alert>{error}</Alert></div> : null}
       <Button type="button" variant="outline" className="mt-4" disabled={pending} onClick={async () => {
-        if (await confirm({ title: "Withdraw this fee draft?", confirmLabel: "Withdraw draft" })) void run(() => withdraw({ version }));
-      }}>{pending ? "Withdrawing…" : "Withdraw draft"}</Button>
+        if (await confirm({ title: "Delete this draft?", body: "The fees in use now stay the same.", confirmLabel: "Delete draft" })) void run(() => withdraw({ version }));
+      }}>{pending ? "Deleting…" : "Delete draft"}</Button>
     </Section>
   );
 }
@@ -192,12 +191,12 @@ function DraftForm({ current, onClose }: { current: FeeValues | null; onClose?: 
         ))}
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1 text-sm font-semibold text-ink">
-            Effective from
+            Start date
             <DatePicker min={manilaToday()} value={effectiveFrom} onChange={(day) => setEffectiveFrom(day)} />
-            <span className="text-xs font-normal text-muted">If published later, it applies from the day of publication.</span>
+            <span className="text-xs font-normal text-muted">If you publish after this day, it starts on the day you publish.</span>
           </label>
           <label className="grid gap-1 text-sm font-semibold text-ink">
-            Reason for the pricing change
+            Why
             <Input placeholder="e.g. Separate fees per service after the pilot review" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
           </label>
         </div>

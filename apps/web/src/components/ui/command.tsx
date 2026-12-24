@@ -12,7 +12,7 @@ function Command({ className, ...props }: React.ComponentProps<typeof CommandPri
   return <CommandPrimitive data-slot="command" className={cn("flex h-full w-full flex-col overflow-hidden rounded-card bg-popover text-popover-foreground", className)} {...props} />
 }
 
-function CommandDialog({ title = "Search", description = "Type to search.", children, className, ...props }: React.ComponentProps<typeof Dialog> & { title?: string; description?: string; className?: string }) {
+function CommandDialog({ title = "Search", description = "Type to search.", children, className, filter, ...props }: React.ComponentProps<typeof Dialog> & Pick<React.ComponentProps<typeof Command>, "filter"> & { title?: string; description?: string; className?: string }) {
   return (
     <Dialog {...props}>
       <DialogHeader className="sr-only">
@@ -20,7 +20,7 @@ function CommandDialog({ title = "Search", description = "Type to search.", chil
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <DialogContent className={cn("overflow-hidden p-0", className)} showCloseButton={false}>
-        <Command className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted">
+        <Command filter={filter} className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted">
           {children}
         </Command>
       </DialogContent>
