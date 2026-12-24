@@ -31,7 +31,7 @@ test.describe("public pages", () => {
   });
 
   test("signed-in areas send visitors to sign in", async ({ page }) => {
-    for (const area of ["/dashboard", "/admin", "/driver", "/resort"]) {
+    for (const area of ["/dashboard", "/admin", "/driver", "/resort", "/report-bug"]) {
       await page.goto(area);
       await page.waitForURL(/\/sign-in/);
     }

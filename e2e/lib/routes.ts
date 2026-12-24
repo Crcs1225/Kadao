@@ -49,6 +49,7 @@ const AREAS: { prefix: string; username: string }[] = [
   { prefix: "/resort", username: "resort" },
   { prefix: "/restaurant", username: "restaurant" },
   { prefix: "/dashboard", username: "tourist" },
+  { prefix: "/report-bug", username: "tourist" },
   { prefix: "/driver", username: "driver01" },
   { prefix: "/guide", username: "guide01" },
 ];
