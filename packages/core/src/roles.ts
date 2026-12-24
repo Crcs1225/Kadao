@@ -7,7 +7,7 @@ export const ROLES = [
   "restaurant",
   "toda_dispatcher",
   "admin",
-  /** All admin rights plus the data console (browse every table, edit reference data). Granted only by a server command. */
+  /** All admin rights plus the data console (browse every table, edit reference data). Granted by another super admin or a server command. */
   "super_admin",
   "lgu_viewer",
   "accountant",
