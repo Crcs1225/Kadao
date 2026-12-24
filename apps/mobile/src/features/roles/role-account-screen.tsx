@@ -2,17 +2,18 @@ import { api } from '@kadao/backend/api';
 import { colors } from '@kadao/ui';
 import { useSession } from '@/lib/auth';
 import { forgetThisPhone } from '@/lib/push';
-import { useMutation, useQuery } from 'convex/react';
+import { useQuery } from 'convex/react';
 import Constants from 'expo-constants';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { FileText, Globe, HelpCircle, KeyRound, LogOut, MessageCircle, Repeat, Trash2, UserRound, type LucideIcon } from 'lucide-react-native';
+import { FileText, Globe, HelpCircle, KeyRound, LogOut, MessageCircle, Trash2, UserRound, type LucideIcon } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Linking, StyleSheet } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
 
 import { Avatar, Button, ConfirmDialog, enterStep, InfoNote, LargeTitleScreen, MenuGroup, MenuRow, MotionView, Text } from '@/components/ui';
+import { RoleSwitch } from '@/features/account/role-switch';
 import { errorMessage } from '@/lib/format';
 import { useProfile } from '@/lib/session';
 
@@ -37,12 +38,10 @@ export function RoleAccountScreen({ extra, webPath, beforeSignOut, onDuty, signO
 }) {
   const profile = useProfile();
   const details = useQuery(api.me.details, {});
-  const switchRole = useMutation(api.me.switchRole);
   const { signOut } = useSession();
   const [confirm, setConfirm] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const others = (profile?.roles ?? []).filter((r) => r !== profile?.activeRole && ROLE_LABEL[r]);
   const site = process.env.EXPO_PUBLIC_WEB_URL?.trim() || 'https://kadao.app';
 
   return (
@@ -66,26 +65,7 @@ export function RoleAccountScreen({ extra, webPath, beforeSignOut, onDuty, signO
 
       <Box className="mt-6 gap-6 px-6">
         {extra}
-        {others.length ? (
-          <MotionView entering={enterStep(1)}>
-            <MenuGroup title="Switch role">
-              {others.map((r) => (
-                <MenuRow
-                  key={r}
-                  Icon={Repeat}
-                  tone="accent"
-                  label={`Use Kadao as ${ROLE_LABEL[r]}`}
-                  onPress={() => {
-                    setError(null);
-                    switchRole({ role: r as never })
-                      .then(() => router.replace('/'))
-                      .catch((e: unknown) => setError(errorMessage(e)));
-                  }}
-                />
-              ))}
-            </MenuGroup>
-          </MotionView>
-        ) : null}
+        <RoleSwitch title="Switch role" />
         <MotionView entering={enterStep(2)}>
           <MenuGroup title="Settings">
             <MenuRow Icon={UserRound} tone="primary" label="Account details" onPress={() => router.push('/account-details')} />

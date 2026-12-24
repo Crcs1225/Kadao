@@ -58,6 +58,19 @@ describe("app store reviewer accounts", () => {
     expect((await driver.query(api.me.profile, {}))?.suspended).toBe(false);
   });
 
+  it("one account can hold several roles and switch between them, until setup runs without them", async () => {
+    const t = await seededBackend();
+    const again = (alsoRoles?: ("tourist" | "restaurant")[]) => t.mutation(internal.reviewAccounts.setup, { accounts: [{ role: "resort", password: password("resort"), alsoRoles }] });
+    await again(["tourist", "restaurant"]);
+    const owner = await signInAs(t, "google_review_resort", password("resort"));
+    for (const role of ["tourist", "restaurant", "resort"] as const) {
+      await owner.mutation(api.me.switchRole, { role });
+      expect(await owner.query(api.me.profile, {})).toMatchObject({ activeRole: role, roles: ["resort", "tourist", "restaurant"] });
+    }
+    await again();
+    expect((await (await signInAs(t, "google_review_resort", password("resort"))).query(api.me.profile, {}))?.roles).toEqual(["resort"]);
+  });
+
   it("never takes over an account of that name in the real town", async () => {
     const t = await seededBackend();
     await t.run(async (ctx) => {

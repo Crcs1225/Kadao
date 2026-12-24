@@ -131,6 +131,7 @@ const ACTION_LABELS: Record<string, string> = {
   // Safety and complaints
   "sos.acknowledge": "SOS answered",
   "report.resolve": "Report resolved",
+  "bug_report.update": "Bug report updated",
   "report.serious_filed": "Serious report sent",
   "chat.report": "Chat reported",
   "chat.read_reported": "Reported chat read",

@@ -1,0 +1,69 @@
+# The signed store app, built on GitHub instead of Expo's servers: the free Expo plan has few builds a month
+# and a long queue. It uses the same build profiles, version numbers and signing key as `eas build`.
+# Start it from the Actions tab, or by pushing to the android-release branch.
+#
+# This repository is public, so the files are encrypted before they are saved. To open one:
+#   openssl enc -d -aes-256-cbc -pbkdf2 -in kadao.aab.enc -out kadao.aab -pass env:APP_FILE_PASSWORD
+# Secrets: EXPO_TOKEN (expo.dev, access tokens) and APP_FILE_PASSWORD.
+name: Android store app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [android-release]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.file }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      # One at a time: both count up the same version number.
+      max-parallel: 1
+      matrix:
+        include:
+          - profile: production
+            file: kadao.aab
+          - profile: production-apk
+            file: kadao.apk
+    env:
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Make room for the native build
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+      - run: npm install -g npm@11.6.1 eas-cli@27.11.0
+      - run: npm ci
+      - name: Build and sign
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas build --local --platform android --profile ${{ matrix.profile }} --non-interactive --output "$RUNNER_TEMP/${{ matrix.file }}"
+      - name: Encrypt
+        env:
+          APP_FILE_PASSWORD: ${{ secrets.APP_FILE_PASSWORD }}
+        run: |
+          [[ -n "$APP_FILE_PASSWORD" ]] || { echo "::error::Set the APP_FILE_PASSWORD secret."; exit 1; }
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in "$RUNNER_TEMP/${{ matrix.file }}" -out "$RUNNER_TEMP/${{ matrix.file }}.enc" -pass env:APP_FILE_PASSWORD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.file }}
+          path: ${{ runner.temp }}/${{ matrix.file }}.enc
+          if-no-files-found: error
+          retention-days: 7

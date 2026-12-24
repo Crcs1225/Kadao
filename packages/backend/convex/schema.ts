@@ -21,8 +21,10 @@ export const mediaPurpose = v.union(
   v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"),
   v.literal("restaurant_claim"), v.literal("payment_proof"), v.literal("payment_qr"), v.literal("partner_paper"),
   v.literal("restaurant_permit"), v.literal("trust_paper"), v.literal("blog_cover"), v.literal("blog_image"),
-  v.literal("listing_photo"),
+  v.literal("listing_photo"), v.literal("bug_report"),
 );
+export const bugSeverity = v.union(v.literal("blocked"), v.literal("annoying"), v.literal("small"));
+export const bugStatus = v.union(v.literal("new"), v.literal("checking"), v.literal("fixed"), v.literal("wont_fix"));
 export const travelInterest = v.union(
   spotCategory,
   v.literal("festivals"), v.literal("food"), v.literal("markets"), v.literal("museums"),
@@ -810,6 +812,31 @@ export default defineSchema({
     .index("by_tenantId_and_status_and_serious", ["tenantId", "status", "serious"])
     .index("by_bookingId_and_reporterId", ["bookingId", "reporterId"])
     .index("by_reporterId_and_driverId_and_serious", ["reporterId", "driverId", "serious"]),
+
+  /** Problems testers find in Kadao itself (bugReports.ts). Trip complaints are `reports`. */
+  bugReports: defineTable({
+    tenantId: v.id("tenants"),
+    reporterId: v.id("profiles"),
+    whatHappened: v.string(),
+    steps: v.string(),
+    expected: v.string(),
+    severity: bugSeverity,
+    phoneModel: v.string(),
+    /** Empty when the problem is on the website. */
+    appVersion: v.string(),
+    photoIds: v.array(v.id("_storage")),
+    status: bugStatus,
+    /** What the admin told the tester. */
+    reply: v.optional(v.string()),
+    /** Since when it is Fixed or Won't fix: deleted 180 days later. */
+    closedAt: v.optional(v.number()),
+  })
+    .index("by_tenantId", ["tenantId"])
+    .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_tenantId_and_severity", ["tenantId", "severity"])
+    .index("by_tenantId_and_status_and_severity", ["tenantId", "status", "severity"])
+    .index("by_reporterId", ["reporterId"])
+    .index("by_closedAt", ["closedAt"]),
 
   /** Booking-fee payments. Demo uses a mock provider; Phase 1 uses the GCash/Maya aggregator (webhook). */
   payments: defineTable({

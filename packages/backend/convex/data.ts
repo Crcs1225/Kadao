@@ -164,6 +164,7 @@ const TABLES = {
   reviews: { label: "Driver reviews", group: "Feedback & safety", description: "Tourist ratings of completed trips." },
   guideReviews: { label: "Guide reviews", group: "Feedback & safety", description: "Tourist ratings of guided tours." },
   reports: { label: "Reports", group: "Feedback & safety", description: "Incident and dispute reports.", manageAt: "/admin/incidents", masked: ["photoIds"] },
+  bugReports: { label: "Bug reports", group: "Feedback & safety", description: "Problems testers found in Kadao. Deleted 180 days after they are closed.", manageAt: "/admin/bug-reports", masked: ["photoIds"] },
   sosEvents: { label: "SOS events", group: "Feedback & safety", description: "SOS presses. Locations are removed after 30 days.", masked: ["lat", "lng"] },
   payments: { label: "Payments", group: "Money", description: "Booking-fee payments. Never edited.", masked: ["reference"] },
   gatewayCharges: { label: "Gateway charges", group: "Money", description: "Split payments for stays and restaurant orders. Never edited.", masked: ["reference"] },

@@ -1,0 +1,40 @@
+# What an app build does not need (EAS uploads at most 2 GB). This file replaces every .gitignore for the
+# upload, so secrets and generated folders are listed again here.
+.git
+node_modules/
+/docs/
+/e2e/
+
+# Secrets and local settings: a build takes its settings from its EAS environment
+.env
+.env.*
+!.env.example
+*.pem
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Generated
+.turbo/
+.expo/
+.convex/
+.next/
+.next-*/
+.netlify/
+.vercel/
+.kotlin/
+dist/
+web-build/
+coverage/
+/apps/web/out/
+/apps/web/build/
+/apps/mobile/ios/
+/apps/mobile/android/
+/apps/mobile/example/
+*.tsbuildinfo
+*.log
+.DS_Store
+.claude/
+.agents/

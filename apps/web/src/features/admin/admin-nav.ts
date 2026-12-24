@@ -1,4 +1,4 @@
-import { Activity, Award, Banknote, Bell, Building2, ChartNoAxesColumn, ClipboardList, Database, Handshake, History, Image as ImageIcon, Inbox, Landmark, LayoutDashboard, Megaphone, MessageSquare, Newspaper, Percent, QrCode, Send, Settings, ShieldAlert, Table2, TrendingUp, Undo2, UserCheck, Users, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
+import { Activity, Award, Banknote, Bell, Bug, Building2, ChartNoAxesColumn, ClipboardList, Database, Handshake, History, Image as ImageIcon, Inbox, Landmark, LayoutDashboard, Megaphone, MessageSquare, Newspaper, Percent, QrCode, Send, Settings, ShieldAlert, Table2, TrendingUp, Undo2, UserCheck, Users, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
 
 export type AdminLink = {
   label: string;
@@ -63,6 +63,7 @@ export const ADMIN_NAV = [
     links: [
       { label: "Analytics", href: "/admin/analytics", icon: ChartNoAxesColumn, about: "Bookings, trips, drivers and listings over time.", words: "charts statistics numbers" },
       { label: "Weekly report", href: "/admin/weekly-report", icon: ClipboardList, about: "One week on one page.", words: "summary print" },
+      { label: "Bug reports", href: "/admin/bug-reports", icon: Bug, about: "Problems testers found in the app or website. Answer them and mark what is fixed.", words: "problems testers feedback screenshots errors" },
     ],
   },
   {
