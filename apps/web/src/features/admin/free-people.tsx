@@ -17,10 +17,10 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { manilaToday } from "@/lib/format";
+import { preparePhoto } from "@/lib/photo";
 
 import { AdminDialog } from "./admin-dialog";
 import { ListingCard, useIsSuperAdmin } from "./listing-admin";
-import { preparePhoto } from "@/lib/photo";
 import { useAction } from "./use-action";
 
 type Kind = "guide" | "driver";

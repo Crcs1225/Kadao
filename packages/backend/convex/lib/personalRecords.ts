@@ -1,7 +1,11 @@
+import { RETENTION_DAYS } from "@kadao/core";
+
 import type { Doc, TableNames } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { deleteApplicationsOf } from "../partners";
 import { deleteBugReportsOf } from "./bugReports";
+import { VEHICLE_DESCRIPTION } from "./driverDetails";
+import { deletePaperFile } from "./papers";
 import { deleteSpotPhotosOf } from "./spotPhotos";
 import { TABLE_RULES } from "./tableRules";
 
@@ -30,6 +34,8 @@ const HIDDEN = new Set([
   "notDriverIds", "riderLocation", "noShowLocation",
   // Which reminders the jobs already sent, and failed code attempts.
   "permitNotice", "papersReminder", "expiryNotifiedOn", "notice", "terminalCodeAttempts",
+  // What staff marked for themselves.
+  "flagged", "confirmed",
   // Files are counted instead (see `photoCount`).
   "photoId", "photoIds", "photos", "proofId", "fileId", "files", "gallery", "profilePhotoId", "permitFileId",
 ]);
@@ -79,7 +85,7 @@ async function myBusinesses(ctx: QueryCtx, me: Me) {
 }
 const each = async <I, T>(ids: I[], read: (id: I) => Promise<T[]>) => (await Promise.all(ids.map(read))).flat();
 
-const STAFF_CLOSE = "Partners' accounts are closed by staff, after bookings and pay are settled.";
+const STAFF_CLOSE = "A place with an owner is closed by staff first: the role stays, and with it the account, until it is handed over (adminUsers.setRoles).";
 const MONEY = "A payment record: kept, without the name, for tax and accounting.";
 
 export const PERSONAL_RECORDS: Partial<Record<TableNames, PersonalRecord>> = {
@@ -128,7 +134,7 @@ export const PERSONAL_RECORDS: Partial<Record<TableNames, PersonalRecord>> = {
   },
   shareVisits: {
     download: "Visits by other people: sharers never see who opened their link.",
-    erase: "Only the id of the deleted account, and the row goes after 180 days.",
+    erase: `Only the id of the deleted account, and the row goes after ${RETENTION_DAYS.shareVisits} days.`,
   },
   mediaUploads: { download: "A file on its way to a record, for a day at most.", erase: "The file is deleted within a day." },
 
@@ -154,7 +160,7 @@ export const PERSONAL_RECORDS: Partial<Record<TableNames, PersonalRecord>> = {
   },
   sosEvents: {
     download: section("sosEvents", "sosAlerts", (ctx, me) => ctx.db.query("sosEvents").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(ROWS)),
-    erase: "A safety record: the place is deleted after 30 days.",
+    erase: `A safety record: the place is deleted after ${RETENTION_DAYS.sosLocations} days.`,
   },
 
   // ── stays, food, guides ──
@@ -196,7 +202,7 @@ export const PERSONAL_RECORDS: Partial<Record<TableNames, PersonalRecord>> = {
   },
   restaurantClaims: {
     download: section("restaurantClaims", "refundClaims", (ctx, me) => ctx.db.query("restaurantClaims").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(ROWS)),
-    erase: "A refund case: kept, without the name; its photos go a year after it ends.",
+    erase: `A refund case: kept, without the name; its photos go ${RETENTION_DAYS.claimPhotos} days after it ends.`,
   },
   guideBookings: {
     download: section("guideBookings", "guideBookings", (ctx, me) => ctx.db.query("guideBookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(ROWS)),
@@ -226,7 +232,7 @@ export const PERSONAL_RECORDS: Partial<Record<TableNames, PersonalRecord>> = {
   chatMessages: {
     // Only what they wrote: the other side's words are the other person's data.
     download: section("chatMessages", "chatMessagesSent", (ctx, me) => ctx.db.query("chatMessages").withIndex("by_senderId", (q) => q.eq("senderId", me._id)).order("desc").take(ROWS)),
-    erase: "Deleted after 90 days.",
+    erase: `Deleted after ${RETENTION_DAYS.chatMessages} days.`,
   },
   chatReads: {
     download: "Only the time a chat was last opened.",
@@ -291,8 +297,28 @@ export const PERSONAL_RECORDS: Partial<Record<TableNames, PersonalRecord>> = {
     }),
     erase: "Deleted with the listing's papers (me.deleteAccount).",
   },
-  drivers: { download: section("drivers", "driverProfile", async (ctx, me) => { const d = await myDriver(ctx, me); return d ? [d] : []; }), erase: STAFF_CLOSE },
-  guides: { download: section("guides", "guideProfile", async (ctx, me) => { const g = await myGuide(ctx, me); return g ? [g] : []; }), erase: STAFF_CLOSE },
+  // Someone who no longer drives or guides (staff took the role away) deletes the account like a customer. The row stays
+  // for past trips and pay; what identifies the person goes. The payout account waits for the accountant, as cash-outs do.
+  drivers: {
+    download: section("drivers", "driverProfile", async (ctx, me) => { const d = await myDriver(ctx, me); return d ? [d] : []; }),
+    erase: async (ctx, me) => {
+      const d = await myDriver(ctx, me);
+      if (!d) return;
+      // The account photo is deleted with the profile; this one is there only when staff added it.
+      if (d.photoId !== me.photoId) await deletePaperFile(ctx, d.photoId);
+      await ctx.db.patch("drivers", d._id, {
+        status: "suspended", plate: "", vehicleDescription: VEHICLE_DESCRIPTION[d.vehicle],
+        licenseNo: undefined, registrationNo: undefined, todaMemberNo: undefined, papers: undefined, papersReminder: undefined, photoId: undefined, demoPortrait: undefined,
+      });
+    },
+  },
+  guides: {
+    download: section("guides", "guideProfile", async (ctx, me) => { const g = await myGuide(ctx, me); return g ? [g] : []; }),
+    erase: async (ctx, me) => {
+      const g = await myGuide(ctx, me);
+      if (g) await ctx.db.patch("guides", g._id, { status: "suspended", visible: false, bio: "", specialties: [], certificate: null, certificateUnchecked: undefined, expiryNotifiedOn: undefined });
+    },
+  },
   resorts: { download: section("resorts", "resorts", myResorts), erase: STAFF_CLOSE },
   restaurants: { download: section("restaurants", "restaurants", myRestaurants), erase: STAFF_CLOSE },
 };
@@ -327,6 +353,19 @@ const WORK = [
     const guide = await myGuide(ctx, me);
     return guide ? await ctx.db.query("guideReviews").withIndex("by_guideId", (q) => q.eq("guideId", guide._id)).order("desc").take(ROWS) : [];
   }, only("rating", "comment", "reply")),
+  section("resortBookings", "staysHosted", async (ctx, me) => await each(await myResorts(ctx, me), (r) =>
+    ctx.db.query("resortBookings").withIndex("by_resortId_and_checkIn", (q) => q.eq("resortId", r._id)).order("desc").take(ROWS)),
+  only("checkIn", "checkOut", "guests", "stayPrice", "stayQuote", "reply", "status", "confirmedAt", "checkedInAt", "completedAt", "closed")),
+  section("stayReviews", "placeRatings", async (ctx, me) => await each(await myResorts(ctx, me), (r) =>
+    ctx.db.query("stayReviews").withIndex("by_resortId_and_status", (q) => q.eq("resortId", r._id).eq("status", "approved")).order("desc").take(ROWS)), only("rating", "comment", "reply", "repliedAt")),
+  section("restaurantOrders", "ordersServed", async (ctx, me) => await each(await myRestaurants(ctx, me), (r) =>
+    ctx.db.query("restaurantOrders").withIndex("by_restaurantId", (q) => q.eq("restaurantId", r._id)).order("desc").take(ROWS)),
+  only("date", "time", "pax", "items", "quote", "fulfillment", "status", "phaseAt", "declineReason", "cancelledBy")),
+  section("restaurantEvents", "eventsHosted", async (ctx, me) => await each(await myRestaurants(ctx, me), (r) =>
+    ctx.db.query("restaurantEvents").withIndex("by_restaurantId", (q) => q.eq("restaurantId", r._id)).order("desc").take(ROWS)),
+  only("date", "time", "guests", "status", "reply", "deposit", "completedAt", "cancelledBy")),
+  section("restaurantClaims", "claimsAnswered", async (ctx, me) => await each(await myRestaurants(ctx, me), (r) =>
+    ctx.db.query("restaurantClaims").withIndex("by_restaurantId", (q) => q.eq("restaurantId", r._id)).order("desc").take(ROWS)), only("reason", "amount", "status", "answer")),
   section("businessPayouts", "businessPayouts", async (ctx, me) => await each(await myBusinesses(ctx, me), (id) =>
     ctx.db.query("businessPayouts").withIndex("by_businessId", (q) => q.eq("business.id", id)).order("desc").take(ROWS)), without("sequence", "runningTotals")),
   section("businessDeductions", "businessDeductions", async (ctx, me) => await each(await myBusinesses(ctx, me), (id) =>

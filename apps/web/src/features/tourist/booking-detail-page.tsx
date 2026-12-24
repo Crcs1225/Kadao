@@ -34,7 +34,7 @@ const HERO: Record<string, { icon: typeof Search; tone: string; title: string; b
   accepted: { icon: CheckCircle2, tone: "text-success", title: "Driver assigned", body: "Your driver is on the way. Show your ride QR to start." },
   arrived: { icon: CheckCircle2, tone: "text-success", title: "Your driver has arrived", body: "Show your ride QR to start." },
   in_progress: { icon: CheckCircle2, tone: "text-primary", title: "On your trip", body: "Enjoy Bolinao! Use SOS if you need help." },
-  completed: { icon: CheckCircle2, tone: "text-success", title: "Trip completed", body: "Thanks for riding with Kadao." },
+  completed: { icon: CheckCircle2, tone: "text-success", title: "Done", body: "Thanks for riding with Kadao." },
   cancelled: { icon: XCircle, tone: "text-faint", title: "Booking cancelled", body: "Anything you paid went back to how you paid it, or to your Kadao credit if you chose that." },
   no_show: { icon: XCircle, tone: "text-danger", title: "Marked as no-show", body: "Contact the Kadao admin if this is wrong." },
 };

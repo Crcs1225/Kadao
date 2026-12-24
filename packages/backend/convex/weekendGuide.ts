@@ -1,4 +1,4 @@
-import { leadSource } from "@kadao/core";
+import { leadSource, RETENTION_DAYS } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { env, internalMutation, mutation, query } from "./_generated/server";
@@ -51,9 +51,9 @@ export const request = mutation({
     }
     const ref = args.attribution && leadSource(args.attribution, null, null);
     const values = {
-      sentAt: now, expiresAt: marketingConfirmedAt ? marketingConfirmedAt + 365 * DAY_MS : now + 30 * DAY_MS,
+      sentAt: now, expiresAt: marketingConfirmedAt ? marketingConfirmedAt + RETENTION_DAYS.weekendGuideUpdates * DAY_MS : now + RETENTION_DAYS.weekendGuide * DAY_MS,
       token, marketingRequestedAt, marketingConfirmedAt,
-      attributionExpiresAt: ref ? now + 30 * DAY_MS : undefined,
+      attributionExpiresAt: ref ? now + RETENTION_DAYS.weekendGuide * DAY_MS : undefined,
       source: ref?.source, medium: ref?.medium, campaign: ref?.campaign ?? undefined,
     };
     if (row) await ctx.db.patch("weekendGuideLeads", row._id, values);
@@ -72,7 +72,7 @@ export const manage = mutation({
     if (action === "remove") await ctx.db.delete("weekendGuideLeads", row._id);
     else if (!row.marketingRequestedAt) return false;
     else if (!row.marketingConfirmedAt) await ctx.db.patch("weekendGuideLeads", row._id, {
-      marketingConfirmedAt: now, expiresAt: now + 365 * DAY_MS,
+      marketingConfirmedAt: now, expiresAt: now + RETENTION_DAYS.weekendGuideUpdates * DAY_MS,
     });
     return true;
   },

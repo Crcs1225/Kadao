@@ -21,10 +21,13 @@ const DAY = 86_400_000;
 const startOf = (b: Doc<"guideBookings">) => manilaInstant(b.date, b.startTime);
 
 /** The fee waits for payment: accepted, with a fee, not paid, and still in time. */
-export const feeDue = (b: Doc<"guideBookings">, now: number) => b.status === "accepted" && (b.fee ?? 0) > 0 && !b.chargeId && b.payBy !== undefined && now < b.payBy;
+export const feeDue = (b: Doc<"guideBookings">, now: number) => feeUnpaid(b) && b.payBy !== undefined && now < b.payBy;
+
+/** The tour is not confirmed yet: also while a QR payment is checked after `payBy`, when it can no longer be paid. */
+export const feeUnpaid = (b: Doc<"guideBookings">) => b.status === "accepted" && (b.fee ?? 0) > 0 && !b.chargeId;
 
 /** What the tourist's pages show about the fee. */
-export const feeView = (b: Doc<"guideBookings">, now: number) => ({ fee: b.fee ?? 0, feePaid: Boolean(b.chargeId), feeDue: feeDue(b, now), payBy: b.payBy ?? null });
+export const feeView = (b: Doc<"guideBookings">, now: number) => ({ fee: b.fee ?? 0, feePaid: Boolean(b.chargeId), feeUnpaid: feeUnpaid(b), feeDue: feeDue(b, now), payBy: b.payBy ?? null });
 
 /** Checks the fee can be paid now; returns the guide and the amount. */
 export async function guidePayable(ctx: QueryCtx, b: Doc<"guideBookings">, opts: { submittedInTime?: boolean } = {}) {

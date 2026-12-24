@@ -116,7 +116,7 @@ function QrPaymentForm({ subject, amount, accounts, account, latest, detailsChan
       const image = await pickImage('library');
       if (image) setProof(image);
     } catch (e) {
-      setError(errorMessage(e));
+      setError(t(errorMessage(e)));
     }
   }
 
@@ -134,7 +134,7 @@ function QrPaymentForm({ subject, amount, accounts, account, latest, detailsChan
       setReference('');
       setProof(null);
     } catch (e) {
-      setError(errorMessage(e));
+      setError(t(errorMessage(e)));
     } finally {
       setSending(false);
     }

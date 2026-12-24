@@ -1,4 +1,4 @@
-import { dayText, MAX_DOCUMENT_BYTES, PAPER_MAX_YEARS, permitNoticeDue, RETENTION_DAYS } from "@kadao/core";
+import { dayText, latestPaperExpiry, MAX_DOCUMENT_BYTES, PAPER_MAX_YEARS, permitNoticeDue, RETENTION_DAYS } from "@kadao/core";
 import { ConvexError } from "convex/values";
 
 import type { Doc, Id } from "../_generated/dataModel";
@@ -17,8 +17,8 @@ import { DAY_MS, localDate } from "./time";
 
 /** Today or later, and at most the years ahead this paper can run (a typo like 2207 is refused). */
 export function requireExpiry(day: string | undefined, paper: keyof typeof PAPER_MAX_YEARS): asserts day is string {
-  const now = Date.now();
-  if (!day || !isStayDate(day) || day < localDate(now) || day > localDate(now + PAPER_MAX_YEARS[paper] * 366 * DAY_MS)) {
+  const today = localDate(Date.now());
+  if (!day || !isStayDate(day) || day < today || day > latestPaperExpiry(today, PAPER_MAX_YEARS[paper])) {
     throw new ConvexError({ code: paper === "permit" ? "invalid_permit_expiry" : "invalid_paper_expiry" });
   }
 }

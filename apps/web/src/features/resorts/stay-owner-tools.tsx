@@ -19,9 +19,9 @@ import { Alert, Section } from "@/components/ui/console-ui";
 import { errorText } from "@/lib/errors";
 import { manilaToday, pesoExact } from "@/lib/format";
 import { parsePesos } from "@/lib/money-input";
+import { preparePhotos } from "@/lib/photo";
 
 import { stayTypes } from "./stay-directory";
-import { preparePhotos } from "@/lib/photo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";

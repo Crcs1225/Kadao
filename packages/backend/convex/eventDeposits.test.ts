@@ -78,6 +78,24 @@ describe("event deposits (Q24): deposit plus Kadao's fee, held until the event i
     expect((await tourist.query(api.restaurantEvents.mine, { today: today() })).find((e) => e._id === eventId)).toMatchObject({ status: "cancelled", cancelledBy: "restaurant" });
   });
 
+  it("an inquiry nobody answered is closed: both are told, and it counts for the place", async () => {
+    const t = await seededBackend();
+    const { tourist, eventId: answered } = await acceptedEvent(t);
+    const { restaurant } = await tourist.query(api.restaurantEvents.get, { eventId: answered, today: today() });
+    const eventId = await tourist.mutation(api.restaurantEvents.request, { restaurantId: restaurant._id, date: localDate(Date.now() + 3 * DAY), time: "17:00", guests: 30, occasion: "Reunion", message: "" });
+    // The job leaves an answered one alone.
+    await t.mutation(internal.restaurantEvents.closeUnanswered, { eventId: answered });
+    await t.mutation(internal.restaurantEvents.closeUnanswered, { eventId });
+    expect((await tourist.query(api.restaurantEvents.get, { eventId: answered, today: today() })).status).toBe("accepted");
+    expect((await tourist.query(api.restaurantEvents.get, { eventId, today: today() })).status).toBe("expired");
+    expect((await tourist.query(api.myBookings.list, { type: "event", today: today() })).rows.find((r) => r.key === `e:${eventId}`)).toMatchObject({ status: "Not answered", phase: "closed" });
+    await t.run(async (ctx) => {
+      expect((await ctx.db.query("partnerStrikes").collect()).map((s) => [s.type, s.booking])).toEqual([["no_answer", `restaurantEvents:${eventId}`]]);
+      expect((await ctx.db.query("auditLog").collect()).filter((l) => l.entityId === eventId).map((l) => l.action)).toEqual(["restaurant_event.not_answered"]);
+      expect((await ctx.db.query("notifications").collect()).map((n) => n.title)).toEqual(expect.arrayContaining(["The place did not answer", "Event inquiry closed"]));
+    });
+  });
+
   it("the safety net releases a held deposit after the event; no deposit means nothing to pay", async () => {
     const t = await seededBackend();
     const { tourist, eventId } = await acceptedEvent(t, 3);

@@ -113,6 +113,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
   const [replies, setReplies] = useState<Record<string, string>>({});
   const today = manilaToday();
   const pickup = useGuestPickup(today);
+  const stayWordsOf = (r: { completedAt: number | null; checkOut: string }) => ownerStayWords(r.completedAt !== null ? "completed" : r.checkOut <= today ? "to_complete" : "confirmed");
   const stayColumns = useMemo(() => stayCol.columns([
     stayCol.accessor((r) => r.guestName ?? r.guestFirstName, {
       id: "guest", header: "Guest", meta: { className: "font-bold text-ink" },
@@ -128,9 +129,9 @@ function BookingsPage({ d }: { d: Dashboard }) {
     stayCol.accessor((r) => r.roomName ?? "Room", { id: "room", header: "Room" }),
     stayCol.accessor("checkIn", { header: "Check-in", meta: { className: "whitespace-nowrap" }, cell: ({ getValue }) => dayText(getValue()) }),
     stayCol.accessor("checkOut", { header: "Check-out", meta: { className: "whitespace-nowrap" }, cell: ({ getValue }) => dayText(getValue()) }),
-    stayCol.accessor((r) => ownerStayWords(r.completedAt !== null ? "completed" : r.checkOut <= today ? "to_complete" : "confirmed").label, {
+    stayCol.accessor((r) => stayWordsOf(r).label, {
       id: "status", header: "Status",
-      cell: ({ row: { original: r }, getValue }) => <Pill tone={r.completedAt !== null ? "success" : r.checkOut <= today ? "warning" : "primary"}>{getValue()}</Pill>,
+      cell: ({ row: { original: r }, getValue }) => <Pill tone={stayWordsOf(r).tone}>{getValue()}</Pill>,
     }),
     stayCol.display({
       id: "action", header: "Action",
@@ -222,7 +223,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
 
           <Section variant="admin" title="Confirmed stays">
             <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <label className="text-xs font-semibold text-muted">Status<Select value={stayStatus} onValueChange={(v) => setStayStatus(v)}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All stays</SelectItem><SelectItem value="upcoming">Upcoming or current</SelectItem><SelectItem value="ready">Ready to complete</SelectItem><SelectItem value="completed">Completed</SelectItem></SelectContent></Select></label>
+              <label className="text-xs font-semibold text-muted">Status<Select value={stayStatus} onValueChange={(v) => setStayStatus(v)}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All stays</SelectItem><SelectItem value="upcoming">Upcoming or current</SelectItem><SelectItem value="ready">Ready to complete</SelectItem><SelectItem value="completed">{ownerStayWords("completed").label}</SelectItem></SelectContent></Select></label>
               <label className="text-xs font-semibold text-muted">Check-in from<DatePicker className="mt-1" value={stayFrom} max={stayUntil || undefined} onChange={(day) => setStayFrom(day)} /></label>
               <label className="text-xs font-semibold text-muted">Check-in through<DatePicker className="mt-1" value={stayUntil} min={stayFrom || undefined} onChange={(day) => setStayUntil(day)} /></label>
               <label className="text-xs font-semibold text-muted">Sort loaded stays<Select value={staySort} onValueChange={(v) => setStaySort(v)}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="newest">Latest check-in</SelectItem><SelectItem value="oldest">Earliest check-in</SelectItem></SelectContent></Select></label>

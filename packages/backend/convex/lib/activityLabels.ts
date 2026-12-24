@@ -126,6 +126,7 @@ const ACTION_LABELS: Record<string, string> = {
   "restaurant_order.not_answered": "Order not answered",
   "restaurant_order.not_fulfilled": "Paid order not prepared",
   "restaurant_event.cancelled_by_place": "Event cancelled by the restaurant",
+  "restaurant_event.not_answered": "Event inquiry not answered",
   "guide_booking.check_in": "Guided tour started",
   "guide_booking.finish": "Guided tour finished",
   "guide_booking.cancelled_by_guide": "Guided tour cancelled by the guide",

@@ -12,7 +12,7 @@ import { notifyActiveRoles } from "./lib/notify";
 import { audit } from "./lib/audit";
 import { addNotification, notifyBooking } from "./lib/notifications";
 import { requireInTown, requireNotMyListing } from "./lib/town";
-import { feeDue, feeView, settleOnCancel } from "./guideFees";
+import { feeUnpaid, feeView, settleOnCancel } from "./guideFees";
 import { releaseToBusiness } from "./lib/gateway";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { cancelReason, partnerLetDown } from "./lib/reliability";
@@ -332,7 +332,7 @@ export const dashboard = query({
 
     const withTourist = async (b: Doc<"guideBookings">) => ({
       _id: b._id, date: b.date, startTime: b.startTime, groupSize: b.groupSize, request: b.request, quote: b.quote, note: b.note,
-      status: b.status, itinerary: b.itinerary ?? null, answerBy: requestDeadline(b), feeWaiting: feeDue(b, Date.now()), checkedInAt: b.checkedInAt ?? null,
+      status: b.status, itinerary: b.itinerary ?? null, answerBy: requestDeadline(b), feeWaiting: feeUnpaid(b), checkedInAt: b.checkedInAt ?? null,
       canCancel: partnerMayCancel.guide({ status: b.status, checkedInAt: b.checkedInAt, startsAt: startInstant(b.date, b.startTime) }, Date.now()), touristFirstName: firstName(await ctx.db.get("profiles", b.touristId)),
     });
     const requests = await ctx.db.query("guideBookings").withIndex("by_guideId_and_status_and_date", (q) =>

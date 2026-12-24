@@ -55,7 +55,7 @@ function ClaimForm({ orderId, itemsTotal, fileUntil }: { orderId: Id<'restaurant
     try {
       setPhotos([...photos, ...await pickImages(MAX_CLAIM_PHOTOS - photos.length)]);
     } catch (e) {
-      setError(errorMessage(e));
+      setError(t(errorMessage(e)));
     }
   }
 
@@ -67,7 +67,7 @@ function ClaimForm({ orderId, itemsTotal, fileUntil }: { orderId: Id<'restaurant
       for (const photo of photos) ids.push(await upload(photo, 'restaurant_claim'));
       await file({ orderId, reason, amount: centavos!, details, photos: ids });
     } catch (e) {
-      setError(errorMessage(e));
+      setError(t(errorMessage(e)));
     } finally {
       setBusy(false);
     }

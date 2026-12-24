@@ -10,7 +10,6 @@ import { useState, type FormEvent } from "react";
 import { button, card, ErrorNote, LoadOlder, PageTitle, StayPill } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
-
 import { preparePhotos } from "@/lib/photo";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loading } from "@/components/ui/loading";

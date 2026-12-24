@@ -6,7 +6,7 @@
  * Every word here needs a Filipino one in apps/mobile/src/lib/fil.ts (i18n.test.ts checks it).
  */
 
-import { unansweredAfter } from "./restaurants";
+import { type OrderStatus, unansweredAfter } from "./restaurants";
 
 /** upcoming: still ahead · active: happening now · past: done · closed: cancelled, declined or expired. */
 export type BookingPhase = "upcoming" | "active" | "past" | "closed";
@@ -14,7 +14,7 @@ export type StatusTone = "primary" | "success" | "warning" | "danger" | "neutral
 export type StatusWords = { label: string; phase: BookingPhase; tone: StatusTone };
 
 const words = (label: string, phase: BookingPhase, tone: StatusTone): StatusWords => ({ label, phase, tone });
-/** An unknown status (an older app, a newer server) reads as words, never as a code. */
+/** An unknown status (a newer server than this phone app knows) reads as words, never as a code. */
 const unknown = (status: string) => {
   const text = status.replace(/_/g, " ");
   return words(text.charAt(0).toUpperCase() + text.slice(1), "upcoming", "neutral");
@@ -47,10 +47,13 @@ const RIDE = {
   no_show: NO_SHOW,
 } satisfies Record<string, StatusWords>;
 
-export function rideWords(b: { status: string; scheduled?: boolean; later?: boolean }): StatusWords {
+/** The statuses a ride is saved with. Each `…Status` type here must cover the database: the typecheck fails when it does not. */
+export type RideStatus = Exclude<keyof typeof RIDE, "scheduled" | "accepted_later">;
+
+export function rideWords(b: { status: RideStatus; scheduled?: boolean; later?: boolean }): StatusWords {
   if (b.status === "offering" && b.scheduled) return RIDE.scheduled;
   if (b.status === "accepted" && b.later) return RIDE.accepted_later;
-  return RIDE[b.status as keyof typeof RIDE] ?? unknown(b.status);
+  return RIDE[b.status] ?? unknown(b.status);
 }
 
 /** A guest's pick-up, as the resort sees it. */
@@ -63,7 +66,7 @@ const PICKUP = {
   no_show: NO_SHOW,
 } satisfies Record<string, StatusWords>;
 
-export const pickupWords = (status: string): StatusWords => PICKUP[status as keyof typeof PICKUP] ?? unknown(status);
+export const pickupWords = (status: RideStatus): StatusWords => (PICKUP as Partial<Record<RideStatus, StatusWords>>)[status] ?? unknown(status);
 
 // ───────────────────────── stays ─────────────────────────
 
@@ -80,7 +83,9 @@ const STAY = {
   cancelled: CANCELLED,
 } satisfies Record<string, StatusWords>;
 
-export function stayWords(b: { status: string; checkIn: string; checkOut: string; done: boolean; answered: boolean; depositDue: boolean; closedBy?: string | null }, today: string): StatusWords {
+export type StayStatus = "inquiry" | "requested" | "confirmed" | "declined" | "cancelled";
+
+export function stayWords(b: { status: StayStatus; checkIn: string; checkOut: string; done: boolean; answered: boolean; depositDue: boolean; closedBy?: string | null }, today: string): StatusWords {
   if (b.depositDue) return STAY.deposit;
   if (b.status === "inquiry") return b.answered ? STAY.answered : STAY.inquiry;
   if (b.status === "requested") return unansweredAfter(b.checkIn, today) ? STAY.not_answered : STAY.requested;
@@ -101,8 +106,7 @@ export const ownerStayWords = (state: keyof typeof OWNER_STAY): StatusWords => O
 
 // ───────────────────────── restaurant orders ─────────────────────────
 
-export const ORDER_CANCELLERS = ["customer", "restaurant", "kadao"] as const;
-export type OrderCanceller = (typeof ORDER_CANCELLERS)[number];
+export type OrderCanceller = "customer" | "restaurant" | "kadao";
 
 const ORDER = {
   pending_payment: words("Unpaid", "upcoming", "warning"),
@@ -125,12 +129,12 @@ const cancelledBy = (who: string) => words(`Cancelled by ${who}`, "closed", "neu
 const ORDER_CANCELLED = { customer: cancelledBy("you"), restaurant: cancelledBy("the restaurant"), kadao: cancelledBy("Kadao") } satisfies Record<OrderCanceller, StatusWords>;
 const OWNER_ORDER_CANCELLED = { customer: cancelledBy("the customer"), restaurant: cancelledBy("you"), kadao: cancelledBy("Kadao") } satisfies Record<OrderCanceller, StatusWords>;
 
-type OrderState = { status: string; fulfillment: "dine_in" | "pickup" | "delivery"; cancelledBy?: OrderCanceller | null };
+type OrderState = { status: OrderStatus; fulfillment: "dine_in" | "pickup" | "delivery"; cancelledBy?: OrderCanceller | null };
 
 export function orderWords(o: OrderState): StatusWords {
   if (o.status === "cancelled" && o.cancelledBy) return ORDER_CANCELLED[o.cancelledBy];
   if (o.status === "no_show" && o.fulfillment === "pickup") return ORDER.not_picked_up;
-  return ORDER[o.status as keyof typeof ORDER] ?? unknown(o.status);
+  return ORDER[o.status] ?? unknown(o.status);
 }
 
 /** The restaurant's own pages. */
@@ -152,15 +156,18 @@ const EVENT = {
   expired: NOT_ANSWERED,
 } satisfies Record<string, StatusWords>;
 
-export function eventWords(e: { status: string; date: string; completed: boolean }, today: string): StatusWords {
+/** "expired" is worked out by the server: nobody answered in time. */
+export type EventStatus = keyof typeof EVENT;
+
+export function eventWords(e: { status: EventStatus; date: string; completed: boolean }, today: string): StatusWords {
   if (e.status === "requested" && unansweredAfter(e.date, today)) return EVENT.expired;
   if (e.status === "accepted" && (e.completed || e.date < today)) return EVENT.completed;
-  return EVENT[e.status as keyof typeof EVENT] ?? unknown(e.status);
+  return EVENT[e.status] ?? unknown(e.status);
 }
 
 /** The place's own pages. An event stays "Accepted" until they mark it done: that releases the deposit. */
-export const ownerEventWords = (e: { status: string; completed: boolean }): StatusWords =>
-  e.status === "requested" ? WAITING_FOR_YOU : e.status === "accepted" && e.completed ? EVENT.completed : EVENT[e.status as keyof typeof EVENT] ?? unknown(e.status);
+export const ownerEventWords = (e: { status: EventStatus; completed: boolean }): StatusWords =>
+  e.status === "requested" ? WAITING_FOR_YOU : e.status === "accepted" && e.completed ? EVENT.completed : EVENT[e.status] ?? unknown(e.status);
 
 // ───────────────────────── guide tours ─────────────────────────
 
@@ -180,15 +187,15 @@ export type GuideBookingStatus = "requested" | "accepted" | "declined" | "cancel
 /** One status by itself (a filter), without its date or fee. */
 export const guideStatusWords = (status: GuideBookingStatus): StatusWords => GUIDE[status];
 
-export function guideWords(g: { status: GuideBookingStatus; date: string; feeDue: boolean; closedBy?: string | null }, today: string): StatusWords {
+export function guideWords(g: { status: GuideBookingStatus; date: string; feeUnpaid: boolean; closedBy?: string | null }, today: string): StatusWords {
   if (g.status === "requested" && unansweredAfter(g.date, today)) return GUIDE.not_answered;
   if (g.status === "declined" && g.closedBy === "no_answer") return GUIDE.not_answered;
   if (g.status === "accepted") {
     if (g.date < today) return GUIDE.completed;
-    if (g.feeDue) return GUIDE.fee_due;
+    if (g.feeUnpaid) return GUIDE.fee_due;
     if (g.date === today) return { ...GUIDE.accepted, phase: "active" };
   }
-  return GUIDE[g.status];
+  return GUIDE[g.status] ?? unknown(g.status);
 }
 
 /** Every word above, for the translation check. */
