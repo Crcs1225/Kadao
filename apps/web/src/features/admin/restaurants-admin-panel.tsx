@@ -9,6 +9,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Choice, Choices } from "@/components/ui/choices";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { DashboardHeading } from "@/components/ui/dashboard";
 import { Input } from "@/components/ui/input";
@@ -33,6 +34,7 @@ export function RestaurantsAdminPanel() {
   const setLocation = useMutation(api.restaurants.adminSetLocation);
   const [pinning, setPinning] = useState<{ _id: Id<"restaurants">; name: string; location: { lat: number; lng: number } | null } | null>(null);
   const { error, pending, run } = useAction();
+  const confirm = useConfirm();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [ownership, setOwnership] = useState<Ownership>("all");
   const [search, setSearch] = useState("");
@@ -53,8 +55,8 @@ export function RestaurantsAdminPanel() {
             <AddListingButton kind="restaurant" />
           </div>
           <p className="text-sm text-muted">
-            Approve a restaurant after checking that it is real; only listed restaurants are shown to tourists. A business permit or
-            barangay business clearance on file gives the Verified badge; orders work without it. A free listing has no owner account; tourists reach the place through its own contacts.
+            Check that the restaurant is real, then approve it: tourists see only listed ones. A business permit or barangay clearance gives it the Verified badge.
+            A free listing has no owner account, so tourists contact the place directly.
           </p>
           <div className="grid gap-3">
             <Choices value={String(filter)} aria-label="Restaurant status" className="flex flex-wrap gap-2">
@@ -99,7 +101,9 @@ export function RestaurantsAdminPanel() {
                       { label: r.location ? "Move map pin" : "Set map pin", onSelect: () => setPinning({ _id: r._id, name: r.name, location: r.location }) },
                       ...(r.status === "approved" ? [
                         { label: "Public page", href: `/restaurants/${r._id}` },
-                        { label: "Hide from tourists", onSelect: () => void run(() => setStatus({ restaurantId: r._id, status: "suspended" })) },
+                        { label: "Hide from tourists", onSelect: async () => {
+                          if (await confirm({ title: `Hide ${r.name}?`, body: "Tourists no longer see it and nobody can order, until you press Reinstate.", confirmLabel: "Hide", danger: true })) void run(() => setStatus({ restaurantId: r._id, status: "suspended" }));
+                        } },
                       ] : []),
                     ]} />
                 </>

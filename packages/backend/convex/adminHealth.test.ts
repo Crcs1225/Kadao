@@ -61,7 +61,7 @@ it("lets a Super Admin recover an empty production configuration without approvi
   });
   const before = await superAdmin.query(api.admin.platformHealth, { onDate });
   expect(before.checks.find(({ id }) => id === "settings")).toMatchObject({ status: "blocked" });
-  expect(before.checks.find(({ id }) => id === "rates")).toMatchObject({ status: "setup", detail: expect.stringContaining("Ride Rates") });
+  expect(before.checks.find(({ id }) => id === "rates")).toMatchObject({ status: "setup", detail: expect.stringContaining("Ride prices") });
   // Private charters: no terminal to set up; the dispatch area is created on first use.
   expect(before.checks.find(({ id }) => id === "dispatch")).toMatchObject({ status: "ready", detail: expect.stringContaining("automatically") });
   expect((await superAdmin.query(api.admin.settings, { onDate })).initialSettings).not.toBeNull();

@@ -23,7 +23,7 @@ export const REPORT_CATEGORIES = {
   other: { label: "Something else", serious: false },
 } as const;
 type Category = keyof typeof REPORT_CATEGORIES;
-/** Money problems go to the admin's Disputes list; everything else to Incidents. */
+/** Money problems go to the admin's Complaints page; everything else to Safety reports. */
 export const DISPUTE_CATEGORIES: readonly string[] = ["overcharging", "charge"];
 const category = v.union(...(Object.keys(REPORT_CATEGORIES) as Category[]).map((c) => v.literal(c)));
 
@@ -77,7 +77,7 @@ export const logSos = mutation({
     await ctx.db.insert("sosEvents", { tenantId: me.tenantId, profileId: me._id, bookingId, lat: located ? lat : null, lng: located ? lng : null, located, ...(late ? { pressedAt: args.at } : {}), ...(clientEventId ? { clientEventId } : {}) });
     // At once: the 5-minute check in opsWatch is only a reminder that nobody answered.
     const trip = bookingId ? await ctx.db.get("bookings", bookingId) : null;
-    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "SOS: call now", `${me.name}${me.phone ? ` (${me.phone})` : ""} pressed SOS${trip ? ` on trip ${trip.tripCode}` : ""}${late ? ` at ${manilaWhen(args.at!)}, where there was no signal` : ""}. Call them now and open Incidents for their location.`, "sos",
+    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "SOS: call now", `${me.name}${me.phone ? ` (${me.phone})` : ""} pressed SOS${trip ? ` on trip ${trip.tripCode}` : ""}${late ? ` at ${manilaWhen(args.at!)}, where there was no signal` : ""}. Call them now and open Safety reports for their location.`, "sos",
       !last || last.acknowledgedAt !== undefined || last._creationTime < Date.now() - SOS_SMS_EVERY_MS);
     return null;
   },
@@ -178,7 +178,7 @@ async function saveReport(ctx: MutationCtx, args: { bookingId: Id<"bookings">; c
     status: "open",
   });
   const label = REPORT_CATEGORIES[args.category].label;
-  await notifyActiveRoles(ctx, booking.tenantId, ["admin", "super_admin"], serious ? "Urgent report" : "New report", `${label}: trip ${booking.tripCode}. Open Disputes or Incidents to answer.`, "reports");
+  await notifyActiveRoles(ctx, booking.tenantId, ["admin", "super_admin"], serious ? "Urgent report" : "New report", `${label}: trip ${booking.tripCode}. Open Complaints or Safety reports to answer.`, "reports");
   if (args.category === "lost_item") {
     // The driver may still have the item: tell them, so they can bring it back through the booking chat.
     const driver = await ctx.db.get("drivers", driverId);

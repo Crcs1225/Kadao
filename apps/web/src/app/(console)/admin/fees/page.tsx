@@ -5,7 +5,7 @@ export const metadata = { title: "Kadao fees | Kadao" };
 
 export default function Page() {
   return (
-    <AdminPanelPage section="Kadao Fees">
+    <AdminPanelPage section="Kadao fees">
       <FeesPanel />
     </AdminPanelPage>
   );

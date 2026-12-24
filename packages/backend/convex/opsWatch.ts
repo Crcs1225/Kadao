@@ -55,7 +55,7 @@ export const check = internalMutation({
         for (const b of trips) {
           const from = Math.max(b.pickupAt ?? 0, b.assignedAt ?? b._creationTime);
           if (status === "accepted" && now > from + OPS_LIMITS.notStartedMs) {
-            if (await once(ctx, tenantId, `not_started:${b._id}`, "Trip not started", `Trip ${b.tripCode} (${b.pickup}) has a driver but was never started. Call the driver and the passenger. If the passenger's phone is off, start it in Incidents.`)) sent++;
+            if (await once(ctx, tenantId, `not_started:${b._id}`, "Trip not started", `Trip ${b.tripCode} (${b.pickup}) has a driver but was never started. Call the driver and the passenger. If the passenger's phone is off, start it on Safety reports.`)) sent++;
           } else if (status === "in_progress" && now > Math.max(from, b.charter?.returnAt ?? 0) + OPS_LIMITS.notEndedMs) {
             if (await once(ctx, tenantId, `not_ended:${b._id}`, "Trip not ended", `Trip ${b.tripCode} (${b.pickup}) was never ended. Ask the driver to end it: they are paid only for ended trips.`)) sent++;
           }
@@ -70,17 +70,17 @@ export const check = internalMutation({
       const qr = await ctx.db.query("manualPayments").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "submitted")).take(LIMIT);
       for (const p of qr) {
         if (now - p._creationTime < OPS_LIMITS.qrWaitMs) continue;
-        if (await once(ctx, tenantId, `qr:${p._id}`, "QR payment waiting", `A ${p.method === "gcash" ? "GCash" : "Maya"} payment (ref ${p.reference}) has waited ${Math.round((now - p._creationTime) / MIN)} minutes. Confirm or reject it in QR Payments.`)) sent++;
+        if (await once(ctx, tenantId, `qr:${p._id}`, "QR payment waiting", `A ${p.method === "gcash" ? "GCash" : "Maya"} payment (ref ${p.reference}) has waited ${Math.round((now - p._creationTime) / MIN)} minutes. Confirm or reject it on the Payments page.`)) sent++;
       }
       const sos = await ctx.db.query("sosEvents").withIndex("by_tenantId_and_acknowledgedAt", (q) => q.eq("tenantId", tenantId).eq("acknowledgedAt", undefined)).take(LIMIT);
       for (const e of sos) {
         if (now - e._creationTime < OPS_LIMITS.sosMs) continue;
-        if (await once(ctx, tenantId, `sos:${e._id}`, "SOS not acknowledged", "An SOS has not been acknowledged for 5 minutes. Open Incidents and call the person now.", true)) sent++;
+        if (await once(ctx, tenantId, `sos:${e._id}`, "SOS not acknowledged", "An SOS has not been acknowledged for 5 minutes. Open Safety reports and call the person now.", true)) sent++;
       }
       const serious = await ctx.db.query("reports").withIndex("by_tenantId_and_status_and_serious", (q) => q.eq("tenantId", tenantId).eq("status", "open").eq("serious", true)).take(LIMIT);
       for (const r of serious) {
         if (now - r._creationTime < OPS_LIMITS.seriousReportMs) continue;
-        if (await once(ctx, tenantId, `report:${r._id}`, "Serious report still open", "A serious report has been open for more than a day. Review it in Incidents.")) sent++;
+        if (await once(ctx, tenantId, `report:${r._id}`, "Serious report still open", "A serious report has been open for more than a day. Read it on Safety reports.")) sent++;
       }
       for (const s of await unscannedStays(ctx, tenantId, localDate(now))) {
         if (await once(ctx, tenantId, `unscanned_stay:${s._id}`, "Stay never scanned in", `A stay that ended ${s.checkOut} was never scanned in, so the place is not paid yet. Ask the guest if they stayed, then complete it in Refunds.`)) sent++;

@@ -40,6 +40,7 @@ import type * as guideFees from "../guideFees.js";
 import type * as guides from "../guides.js";
 import type * as http from "../http.js";
 import type * as lgu from "../lgu.js";
+import type * as lib_activityLabels from "../lib/activityLabels.js";
 import type * as lib_adminPages from "../lib/adminPages.js";
 import type * as lib_audit from "../lib/audit.js";
 import type * as lib_auth from "../lib/auth.js";
@@ -172,6 +173,7 @@ declare const fullApi: ApiFromModules<{
   guides: typeof guides;
   http: typeof http;
   lgu: typeof lgu;
+  "lib/activityLabels": typeof lib_activityLabels;
   "lib/adminPages": typeof lib_adminPages;
   "lib/audit": typeof lib_audit;
   "lib/auth": typeof lib_auth;

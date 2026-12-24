@@ -82,7 +82,7 @@ async function bump(ctx: MutationCtx, key: string, kind: EmailKind, limit: numbe
   const title = top >= 100 ? `Email limit reached (${label})` : `Email limit ${top}% used (${label})`;
   const body = `Kadao has sent ${total} of ${limit} emails ${label === "today" ? "today" : "this month"}. ${top >= 100
     ? "Notice and inquiry emails now wait; invites and sign-in codes still go."
-    : "Check Platform Health, or raise the limit there if you upgraded Resend."}`;
+    : "Look at System check, or raise the limit there if you upgraded Resend."}`;
   // In the app, and by email even past the limit: this is the email that says the limit was reached.
   for (const tenant of await ctx.db.query("tenants").take(20)) {
     const admins = await ctx.db.query("profiles").withIndex("by_tenantId_and_activeRole", (q) => q.eq("tenantId", tenant._id).eq("activeRole", "super_admin")).take(20);

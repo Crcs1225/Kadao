@@ -45,7 +45,7 @@ const QUEUE_COLUMNS = queueCol.columns([
     id: "driver", header: "Driver Info",
     cell: ({ row: { original: d } }) => <><span className="font-bold">{d.name || d.username}</span><span className="block text-xs text-muted">{d.plate}</span></>,
   }),
-  queueCol.display({ id: "documents", header: "Document Status", cell: () => <span className="inline-flex items-center gap-2 text-xs"><span className="size-2 rounded-full bg-warning" /> Pending review</span> }),
+  queueCol.display({ id: "documents", header: "Papers", cell: () => <span className="inline-flex items-center gap-2 text-xs"><span className="size-2 rounded-full bg-warning" /> To check</span> }),
   queueCol.accessor("licenseNo", { header: "License", cell: ({ getValue }) => getValue() || "—" }),
   queueCol.display({ id: "action", header: "Action", meta: { headClassName: "w-40 text-center" }, cell: ({ row: { original: d } }) => <DriverVerificationActions driver={d} /> }),
 ]);
@@ -113,7 +113,7 @@ export function AdminOverview() {
 
           <section className={cn(dashboardCard, "overflow-hidden")}>
             <div className="border-b border-slate-100 px-5 py-5 sm:px-8">
-              <DashboardHeading title="Ride rates" icon={<Banknote className="text-success" aria-hidden="true" />} action={<Link href="/admin/rates" className={seeAll}>View rates <ArrowRight size={15} aria-hidden="true" /></Link>} />
+              <DashboardHeading title="Ride prices" icon={<Banknote className="text-success" aria-hidden="true" />} action={<Link href="/admin/rates" className={seeAll}>Change <ArrowRight size={15} aria-hidden="true" /></Link>} />
             </div>
             <div className="space-y-2 px-5 py-5 text-sm sm:px-8">
               {rates ? VEHICLE_TYPES.map((type) => {
@@ -124,8 +124,8 @@ export function AdminOverview() {
                     <span className="text-muted">{r.enabled ? `${peso(r.baseFare)} first ${r.baseKm} km · ${peso(r.perKm)}/km · half day ${peso(r.halfDay.price)} · whole day ${peso(r.wholeDay.price)}` : "Coming soon"}</span>
                   </p>
                 );
-              }) : <p className="text-muted">Loading rates…</p>}
-              <p className="pt-2 text-xs text-muted">Private rides, paid in full online. Only the Super Admin changes rates.</p>
+              }) : <p className="text-muted">Loading prices…</p>}
+              <p className="pt-2 text-xs text-muted">Private rides, paid in full online.</p>
             </div>
           </section>
         </div>
@@ -145,7 +145,7 @@ export function AdminOverview() {
                   <article key={report._id} className={`relative border-l-2 pl-6 sm:pl-8 ${report.serious ? "border-danger" : "border-warning"}`}>
                     <span aria-hidden="true" className={`absolute top-0 -left-[5px] size-2 rounded-full ring-4 ring-white ${report.serious ? "bg-danger" : "bg-warning"}`} />
                     <p className={`text-xs font-bold ${report.serious ? "text-danger" : "text-warning"}`}>
-                      {report.serious ? "Urgent" : dispute ? "Dispute" : "Open"} · <time dateTime={new Date(report._creationTime).toISOString()}>{incidentTime.format(report._creationTime)}</time>
+                      {report.serious ? "Urgent" : dispute ? "Complaint" : "Open"} · <time dateTime={new Date(report._creationTime).toISOString()}>{incidentTime.format(report._creationTime)}</time>
                     </p>
                     <h3 className="mt-1 text-sm font-bold">{dispute ? "Fare overcharge claim" : report.categoryLabel}</h3>
                     {summary ? <p className="mt-1 break-words text-xs text-muted">{summary}</p> : null}

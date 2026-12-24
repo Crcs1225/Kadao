@@ -51,6 +51,14 @@ export const ownerTable = "w-full [&_td]:px-3 [&_td]:py-4 [&_th]:px-3 [&_th]:py-
 
 const NO_ROWS: never[] = [];
 
+/**
+ * Calls a column's cell or header function instead of rendering it as a component. As a component it is a new type each
+ * time `columns` is rebuilt (a memo that depends on what is typed), so React would replace the cell and an input in it
+ * would lose the focus after every key.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the context type differs between cells and headers.
+const draw = (template: any, context: unknown): ReactNode => (typeof template === "function" ? template(context) : template);
+
 export type DataTableProps<Row extends RowData> = {
   /** Names the scrollable region for screen readers. */
   label: string;
@@ -129,10 +137,10 @@ export function DataTable<Row extends RowData>({
                     {header.isPlaceholder ? null : canSort ? (
                       <button type="button" onClick={header.column.getToggleSortingHandler()}
                         className={cn("inline-flex items-center gap-1 rounded hover:text-ink focus-visible:outline-2 focus-visible:outline-primary", right && "flex-row-reverse")}>
-                        <table.FlexRender header={header} />
+                        {draw(header.column.columnDef.header, header.getContext())}
                         {sorted === "asc" ? <ArrowUp aria-hidden size={12} /> : sorted === "desc" ? <ArrowDown aria-hidden size={12} /> : <ChevronsUpDown aria-hidden size={12} className="opacity-40" />}
                       </button>
-                    ) : <table.FlexRender header={header} />}
+                    ) : draw(header.column.columnDef.header, header.getContext())}
                   </TableHead>
                 );
               })}
@@ -146,9 +154,9 @@ export function DataTable<Row extends RowData>({
                 const meta = cell.column.columnDef.meta;
                 const className = cn(meta?.align === "right" && "text-right", meta?.className);
                 return meta?.rowHeader ? (
-                  <TableHead key={cell.id} scope="row" className={cn("text-left", className)}><table.FlexRender cell={cell} /></TableHead>
+                  <TableHead key={cell.id} scope="row" className={cn("text-left", className)}>{draw(cell.column.columnDef.cell, cell.getContext())}</TableHead>
                 ) : (
-                  <TableCell key={cell.id} className={className}><table.FlexRender cell={cell} /></TableCell>
+                  <TableCell key={cell.id} className={className}>{draw(cell.column.columnDef.cell, cell.getContext())}</TableCell>
                 );
               })}
             </TableRow>

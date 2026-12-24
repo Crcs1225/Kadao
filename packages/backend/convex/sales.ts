@@ -60,6 +60,7 @@ export const summary = query({
     const sales: SaleInput[] = unpaid.slice(0, LIMIT).map((booking) => toSale(booking, null));
     const top = new Map<string, { label: string; bookings: number; netFees: number }>();
     const tourNames = new Map<string, string>();
+    const places = new Map<string, string>();
     for (const payment of payments.slice(0, LIMIT)) {
       const b = await ctx.db.get("bookings", payment.bookingId);
       if (!b || b.tenantId !== tenantId) continue;
@@ -68,7 +69,7 @@ export const summary = query({
       const state = saleState(sale);
       if (state === "unpaid" || !sale.payment) continue;
       let key = b.destinationSlug ?? "";
-      let label = b.dropoffName ?? b.destinationSlug ?? "Other";
+      let label = b.dropoffName ?? await destinationName(ctx, tenantId, b.destinationSlug, places) ?? "Other";
       if (b.tourId) {
         key = `tour:${b.tourId}`;
         if (!tourNames.has(b.tourId)) tourNames.set(b.tourId, (await ctx.db.get("tours", b.tourId))?.name ?? "Tour");
@@ -138,17 +139,25 @@ function paymentsQuery(ctx: QueryCtx, tenantId: Id<"tenants">, f: Filters) {
     );
 }
 
+/** Older bookings kept only the destination's code: read its name, once per place. */
+async function destinationName(ctx: QueryCtx, tenantId: Id<"tenants">, slug: string | null | undefined, seen: Map<string, string>) {
+  if (!slug) return null;
+  if (!seen.has(slug)) seen.set(slug, (await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenantId).eq("slug", slug)).first())?.name ?? slug);
+  return seen.get(slug)!;
+}
+
 /** Payment references are shown shortened: enough to find one in the provider's dashboard. */
 const shortRef = (ref: string) => (ref.length <= 6 ? ref : `…${ref.slice(-6)}`);
 
 async function transactionRows(ctx: QueryCtx, payments: Doc<"payments">[]) {
   const names = new Map<string, string>();
   const tours = new Map<string, string>();
+  const places = new Map<string, string>();
   const rows = [];
   for (const p of payments) {
     const b = await ctx.db.get("bookings", p.bookingId);
     if (!names.has(p.profileId)) names.set(p.profileId, (await ctx.db.get("profiles", p.profileId))?.name ?? "Deleted account");
-    let item = b?.dropoffName ?? b?.destinationSlug ?? "—";
+    let item = b?.dropoffName ?? (b && await destinationName(ctx, b.tenantId, b.destinationSlug, places)) ?? "—";
     if (b?.tourId) {
       if (!tours.has(b.tourId)) tours.set(b.tourId, (await ctx.db.get("tours", b.tourId))?.name ?? "Tour");
       item = tours.get(b.tourId)!;

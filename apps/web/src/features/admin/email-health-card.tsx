@@ -27,6 +27,8 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
   );
 }
 
+const STATUS: Record<string, string> = { queued: "Waiting", sent: "Sent", delivery_delayed: "Delayed", delivered: "Arrived", bounced: "Did not arrive", complained: "Marked as spam", failed: "Failed" };
+
 /**
  * Email budget and delivery (decided 2026-12-14): Resend's free plan allows 100 emails a day and 3,000 a month.
  * Kadao counts its own emails; invites and sign-in codes always go, the rest wait at the limit.
@@ -39,18 +41,17 @@ export function EmailHealthCard({ canEdit }: { canEdit: boolean }) {
   return (
     <Card className="space-y-4 p-5 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-bold">Email (Resend)</h2>
-        <Pill tone={ready ? "success" : "warning"}>{ready ? "Ready" : "Setup needed"}</Pill>
+        <h2 className="text-xl font-bold">Email</h2>
+        <Pill tone={ready ? "success" : "warning"}>{ready ? "Working" : "To do"}</Pill>
       </div>
-      {!ready ? <Alert>Set these in Convex: {s.problems.join("; ")}. Until then no email is sent.</Alert> : null}
-      {!s.webhook ? <p className="text-sm text-muted">Delivery reports are off: add a Resend webhook pointing at <code>…convex.site/resend-webhook</code> and set <code>RESEND_WEBHOOK_SECRET</code> to see delivered and bounced emails.</p> : null}
+      {!ready ? <Alert>No email is sent yet. Ask your developer to set: {s.problems.join("; ")}.</Alert> : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <Meter label="Today" used={s.today.total} limit={s.budget.dailyLimit} />
         <Meter label="This month" used={s.month.total} limit={s.budget.monthlyLimit} />
-        <Meter label="Inquiry emails today" used={s.today.kinds.inquiry} limit={s.budget.inquiryDaily} />
+        <Meter label="Customer inquiries today" used={s.today.kinds.inquiry} limit={s.budget.inquiryDaily} />
         <p className="text-sm text-muted">Today: {Object.entries(KIND).map(([k, label]) => `${label} ${s.today.kinds[k as keyof typeof KIND]}`).join(" · ")}</p>
       </div>
-      <p className="text-sm text-muted">Last 7 days: {s.week.sent} sent · <span className={s.week.bounced ? "font-semibold text-danger" : ""}>{s.week.bounced} bounced or marked spam</span> · {s.week.failed} failed.</p>
+      <p className="text-sm text-muted">Last 7 days: {s.week.sent} sent{s.webhook ? null : ". Kadao cannot see yet if they arrived: ask your developer to turn on delivery reports"}{s.webhook ? <> · <span className={s.week.bounced ? "font-semibold text-danger" : ""}>{s.week.bounced} did not arrive or were marked spam</span> · {s.week.failed} failed</> : null}.</p>
       {s.recent.length ? (
         <Collapsible>
           <CollapsibleTrigger className="group flex min-h-11 items-center gap-1 text-sm font-semibold text-primary md:min-h-9">
@@ -60,7 +61,7 @@ export function EmailHealthCard({ canEdit }: { canEdit: boolean }) {
             {s.recent.map((e) => (
               <li key={e._id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
                 <span className="min-w-0"><span className="font-semibold text-ink">{e.subject}</span> <span className="text-muted">· {KIND[e.kind]} · {e.to}</span></span>
-                <span className={e.bounced ? "font-semibold text-danger" : "text-muted"}>{e.status.replace("_", " ")} · {manilaDateTime(e.at)}</span>
+                <span className={e.bounced ? "font-semibold text-danger" : "text-muted"}>{STATUS[e.status] ?? e.status.replace("_", " ")} · {manilaDateTime(e.at)}</span>
               </li>
             ))}
           </ul></CollapsibleContent>
@@ -75,7 +76,7 @@ function BudgetForm({ budget, onDone }: { budget: { dailyLimit: number; monthlyL
   const save = useMutation(api.emailHealth.setBudget);
   const { error, pending, run } = useAction();
   const [values, setValues] = useState(() => Object.fromEntries(Object.entries(budget).map(([k, v]) => [k, String(v)])) as Record<keyof typeof budget, string>);
-  const fields: [keyof typeof budget, string][] = [["dailyLimit", "Emails a day (Resend plan)"], ["monthlyLimit", "Emails a month (Resend plan)"], ["inquiryDaily", "Inquiry emails a day"], ["perBusinessDaily", "Inquiry emails a day to one business"]];
+  const fields: [keyof typeof budget, string][] = [["dailyLimit", "Emails a day (your email plan)"], ["monthlyLimit", "Emails a month (your email plan)"], ["inquiryDaily", "Customer inquiries a day"], ["perBusinessDaily", "Customer inquiries a day to one business"]];
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void run(async () => {
       await save({ dailyLimit: Number(values.dailyLimit), monthlyLimit: Number(values.monthlyLimit), inquiryDaily: Number(values.inquiryDaily), perBusinessDaily: Number(values.perBusinessDaily) });

@@ -13,7 +13,7 @@ import { Alert, Pill, type Tone } from "@/components/ui/console-ui";
 import { DashboardHeading } from "@/components/ui/dashboard";
 import { downloadText, toCsv } from "@/lib/csv";
 import { errorText } from "@/lib/errors";
-import { manilaDateTime, peso } from "@/lib/format";
+import { manilaDateTime, manilaToday, peso } from "@/lib/format";
 
 import { AdminLoadMore } from "./admin-pagination";
 import { ADMIN_PADDING, adminControl, adminSearchInput } from "./admin-table";
@@ -54,7 +54,7 @@ export function SalesPanel() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">Booking fees collected online and what Kadao keeps. Fares go to the drivers and are not Kadao sales.</p>
+        <p className="text-sm text-muted">Only Kadao&apos;s own fees count here. Ride fares go to the drivers.</p>
         <Choices value={String(days)} aria-label="Sales period" className="flex flex-wrap gap-2">
           {SALES_RANGES.map((r) => (
             <Choice key={r.days} value={String(r.days)} onClick={() => setDays(r.days)}>{r.label}</Choice>
@@ -121,7 +121,7 @@ function Transactions() {
           (r.charged / 100).toFixed(2), (r.creditApplied / 100).toFixed(2), (r.fee / 100).toFixed(2), (r.revenue / 100).toFixed(2), r.reference, r.bookingId,
         ]),
       );
-      downloadText(`kadao-sales-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+      downloadText(`kadao-sales-${manilaToday()}.csv`, csv);
       if (truncated) setError("The export holds the newest 5,000 payments. Narrow the dates for older ones.");
     } catch (e) {
       setError(errorText(e));
@@ -169,7 +169,7 @@ function Transactions() {
             <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 underline min-h-10 px-2 text-sm text-primary" onClick={() => { setStatus(""); setFromDay(""); setToDay(""); }}>Clear</Button>
           ) : null}
         </div>
-        <p className="text-xs text-muted">Payments are read-only. Refunds happen through cancellation (to the original method or credit) and the accountant flow, so the ledger always matches.</p>
+        <p className="text-xs text-muted">You cannot change a payment here. To give money back, cancel the booking or use Refunds.</p>
         {rangeInvalid ? <Alert>The start date must be before the end date.</Alert> : null}
         {error ? <Alert>{error}</Alert> : null}
       </div>

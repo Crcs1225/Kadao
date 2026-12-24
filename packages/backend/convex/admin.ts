@@ -1,4 +1,4 @@
-import { BOLINAO_PILOT, guideListable, OPS_SETTINGS, opsSettingProblem } from "@kadao/core";
+import { BOLINAO_PILOT, dayText, guideListable, inServiceArea, OPS_SETTINGS, opsSettingProblem } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -45,55 +45,55 @@ export const platformHealth = query({
         if (missing && error instanceof ConvexError && error.data?.code === missing.code) {
           return { id, label, ...setup(missing.detail) };
         }
-        return { id, label, status: "failed" as const, detail: "This backend check could not run. Check Convex function logs." };
+        return { id, label, status: "failed" as const, detail: "This check could not run. Try again; if it stays, tell your developer." };
       }
     }
 
     const settings = operationsVersionInForce(ctx, tenant._id, onDate);
     const candidateLimit = 25;
     const missingCandidate = (count: number, detail: string): HealthResult => count > candidateLimit
-      ? { status: "unknown", detail: "No eligible record was found in the first 25 results. Check the remaining records in the module." }
+      ? { status: "unknown", detail: "Nothing usable among the newest 25. Open the page to check the rest." }
       : setup(detail);
     const checks = await Promise.all([
-      inspect("settings", "Operations settings", async () => {
+      inspect("settings", "Booking rules", async () => {
         const version = await settings;
-        if (version) return ready(`Version v${version.version} is in force.`);
+        if (version) return ready(`Version ${version.version} is in use.`);
         const upcoming = await ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").first();
         return upcoming?.approvalRef && upcoming.effectiveFrom > onDate
-          ? setup(`Version v${upcoming.version} is scheduled for ${upcoming.effectiveFrom}. Operations remain unavailable until then.`)
+          ? setup(`Version ${upcoming.version} starts on ${dayText(upcoming.effectiveFrom, true)}. Bookings stay closed until then.`)
           : await feeScheduleInForce(ctx, tenant._id, onDate)
-            ? setup("Publish the initial operations settings with an approval reference.")
-            : { status: "blocked", detail: "The first operations version requires an effective published fee schedule." };
+            ? setup("Open Settings and publish the first booking rules.")
+            : { status: "blocked", detail: "Publish the Kadao fees first, then the booking rules." };
       }),
       inspect("fees", "Kadao fees", async () => {
         const version = await settings;
         const schedule = await feeScheduleInForce(ctx, tenant._id, onDate);
-        if (!version && schedule) return { status: "blocked", detail: `Fee schedule v${schedule.version} is approved. Publish operations settings before it can apply at checkout.` };
+        if (!version && schedule) return { status: "blocked", detail: `Version ${schedule.version} is published. It is used once the booking rules in Settings are published too.` };
         if (!version) {
           const latest = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").first();
-          return setup(latest?.status === "pending" ? `Initial fee schedule v${latest.version} awaits Super Admin publication.`
-            : latest?.status === "approved" ? `Approved fee schedule v${latest.version} starts on ${latest.effectiveFrom}. Operations can be published once it takes effect.`
-            : latest?.status === "rejected" ? "The initial fee draft was closed. Review its note and submit a corrected draft."
-            : "Draft the initial fees and have a Super Admin publish them before publishing the first operations version.");
+          return setup(latest?.status === "pending" ? `Version ${latest.version} waits for a Super Admin to publish it.`
+            : latest?.status === "approved" ? `Version ${latest.version} starts on ${dayText(latest.effectiveFrom, true)}. Publish the booking rules after that.`
+            : latest?.status === "rejected" ? "The first fees were sent back. Read the note and send a corrected draft."
+            : "Write the first fees and publish them. The booking rules come after.");
         }
-        if (schedule) return ready(`Approved fee schedule v${schedule.version} is in force.`);
+        if (schedule) return ready(`Version ${schedule.version} is in use.`);
         const latest = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").first();
-        const fallback = `New bookings currently use the fees saved in operations v${version.version}.`;
-        if (latest?.status === "pending") return setup(`Fee schedule v${latest.version} awaits Super Admin publication. ${fallback}`);
-        if (latest?.status === "rejected") return setup(`A reviewer sent fee schedule v${latest.version} back. Review the note in Fees. ${fallback}`);
-        if (latest?.status === "approved") return ready(`Fee schedule v${latest.version} starts on ${latest.effectiveFrom}. ${fallback}`);
-        return ready(`No separate fee schedule is required. ${fallback}`);
+        const fallback = "New bookings use the fees saved with the booking rules.";
+        if (latest?.status === "pending") return setup(`Version ${latest.version} waits for a Super Admin to publish it. ${fallback}`);
+        if (latest?.status === "rejected") return setup(`Version ${latest.version} was sent back. Read the note on the Kadao fees page. ${fallback}`);
+        if (latest?.status === "approved") return ready(`Version ${latest.version} starts on ${dayText(latest.effectiveFrom, true)}. ${fallback}`);
+        return ready(fallback);
       }),
-      inspect("rates", "Ride rates", async () => {
+      inspect("rates", "Ride prices", async () => {
         if (!services.rides && !services.tours) return paused();
         // Private charters (2026-12-07): rides are priced from Kadao's rate card, published by the Super Admin.
         const { version } = await rateCardFor(ctx, tenant._id);
-        return version > 0 ? ready(`Ride rate card v${version} is in force.`) : setup("Publish the first ride rate card in Ride Rates. Until then tourists see the starting prices and production stays in setup.");
+        return version > 0 ? ready(`Version ${version} is in use.`) : setup("Publish the first prices on the Ride prices page. Until then tourists cannot book a ride.");
       }),
-      inspect("privateFiles", "Private file links", async () => (env.MEDIA_URL_SECRET?.length ?? 0) >= 32
-        ? ready("Links to report photos, payment screenshots and permits are signed and expire.")
-        : setup("Set MEDIA_URL_SECRET (32+ random characters) on this Convex deployment. Until then, links to private files never expire.")),
-      inspect("dispatch", "Dispatch area", async () => {
+      inspect("privateFiles", "Private photos and papers", async () => (env.MEDIA_URL_SECRET?.length ?? 0) >= 32
+        ? ready("Links to report photos, payment screenshots and permits stop working after a while.")
+        : setup("Links to private files never stop working. Ask your developer to set MEDIA_URL_SECRET (32 or more random characters).")),
+      inspect("dispatch", "Driver line", async () => {
         // Private charters (2026-12-07): no physical terminal. The area and its rotations are created on first use.
         const area = await terminalSetup(ctx, tenant._id);
         switch (area.state) {
@@ -101,23 +101,23 @@ export const platformHealth = query({
           case "missing_queues":
             return ready("Created automatically with the first booking or when a driver goes online.");
           case "invalid_queues":
-            return { status: "failed", detail: "The dispatch area has duplicate rotations or one assigned to another town. Check the Convex records before repair." };
+            return { status: "failed", detail: "The driver line is set up twice or belongs to another town. Tell your developer." };
           case "ready":
-            return ready(`${area.name}: ride and tour rotations are in place.`);
+            return ready(`${area.name}: the ride line and the tour line are ready.`);
         }
       }),
-      inspect("drivers", "Driver dispatch setup", async () => {
+      inspect("drivers", "Drivers", async () => {
         if (!services.rides && !services.tours) return paused();
         const drivers = await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(candidateLimit + 1);
         for (const driver of drivers.slice(0, candidateLimit)) {
           const profile = await ctx.db.get("profiles", driver.profileId);
           if (profile && profile.tenantId === tenant._id && !profile.suspended && profile.activeRole === "driver") {
-            return ready("At least one approved driver has an active driver profile. Drivers go online from the app during the day.");
+            return ready("At least one approved driver can go online in the app.");
           }
         }
-        return missingCandidate(drivers.length, "Approve a driver and verify their account is active in the driver console.");
+        return missingCandidate(drivers.length, "Approve a driver, and check that they can sign in.");
       }),
-      inspect("stays", "Online stay setup", async () => {
+      inspect("stays", "Stays", async () => {
         if (!services.stays) return paused();
         const resorts = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).take(candidateLimit + 1);
         for (const resort of resorts.slice(0, candidateLimit)) {
@@ -125,35 +125,36 @@ export const platformHealth = query({
           const owner = await ctx.db.get("profiles", resort.ownerId);
           if (!owner || owner.tenantId !== tenant._id || owner.suspended || !owner.roles.includes("resort")) continue;
           const room = await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).first();
-          if (room?.tenantId === tenant._id) return ready("At least one stay has an active owner and a room configured.");
+          if (room?.tenantId === tenant._id) return ready("At least one stay has an owner and a room to book.");
         }
-        return missingCandidate(resorts.length, "Add a room to a stay with an active owner to enable online bookings.");
+        return missingCandidate(resorts.length, "No stay can be booked online yet. A stay needs an owner and at least one room.");
       }),
-      inspect("restaurants", "Restaurant listings", async () => {
+      inspect("restaurants", "Restaurants", async () => {
         if (!services.restaurants) return paused();
         const listing = await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).first();
-        return listing ? ready("At least one restaurant is approved.") : setup("Approve the first restaurant or set the service to Coming soon.");
+        return listing ? ready("At least one restaurant is approved.") : setup("Approve the first restaurant, or pause restaurants in Settings.");
       }),
-      inspect("guides", "Public guide listings", async () => {
+      inspect("guides", "Local guides", async () => {
         if (!services.guides) return paused();
         const guides = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(candidateLimit + 1);
         return guides.slice(0, candidateLimit).some((guide) => guide.visible && guideListable(guide))
-          ? ready("At least one approved guide is visible.")
-          : missingCandidate(guides.length, "Publish an approved guide or set the service to Coming soon.");
+          ? ready("At least one approved guide is shown to tourists.")
+          : missingCandidate(guides.length, "Approve a guide, or pause local guides in Settings.");
       }),
-      inspect("tours", "Tour packages", async () => {
+      inspect("tours", "Tours", async () => {
         if (!services.tours) return paused();
         const tour = await ctx.db.query("tours").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).first();
-        return tour ? ready("At least one tour package is configured.") : setup("Add a tour package or set the service to Coming soon.");
+        return tour ? ready("At least one tour can be booked.") : setup("Add a tour in All records, or pause tours in Settings.");
       }),
     ]);
+    const wallets = [tenant.qrPayments?.gcash ? "GCash" : null, tenant.qrPayments?.maya ? "Maya" : null].filter((name) => name !== null);
     checks.push(
-      { id: "payments", label: "Online payments", ...setup(demoPaymentsEnabled()
-        ? "Demo payments are enabled. A live gateway has not been connected."
-        : "A live gateway has not been connected. External checkout is unavailable.") },
-      { id: "legacyEmail", label: "Legacy email sign-in", ...(EMAIL_SIGN_IN_AVAILABLE
-        ? ready("Legacy email settings passed configuration checks.")
-        : { status: "paused" as const, detail: "Legacy email sign-up and recovery are disabled or unconfigured. Clerk sign-in is separate." }) },
+      { id: "payments", label: "Payments", ...(wallets.length
+        ? ready(`Customers pay to Kadao's ${wallets.join(" and ")} QR. Staff confirm each payment.`)
+        : setup(`Add Kadao's GCash or Maya QR on the Payments page. ${demoPaymentsEnabled() ? "Until then only pretend payments work." : "Until then nobody can pay."}`)) },
+      { id: "legacyEmail", label: "Old email sign-in", ...(EMAIL_SIGN_IN_AVAILABLE
+        ? ready("Accounts made before the new sign-in can still use their email.")
+        : { status: "paused" as const, detail: "Not in use. The normal sign-in works without it." }) },
     );
     return { tenant: tenant.name, checks };
   },
@@ -326,7 +327,6 @@ export const createSettingsVersion = mutation({
 
 // ───────────────────────── ride places ─────────────────────────
 
-/** Add a place tourists can pick for a ride (hotels, restaurants, landmarks). */
 /** The town's own emergency numbers on every SOS page. 911 is always shown first and is not saved here. */
 export const setEmergencyNumbers = mutation({
   args: { numbers: v.array(v.object({ label: v.string(), number: v.string(), verified: v.boolean() })) },
@@ -344,6 +344,33 @@ export const setEmergencyNumbers = mutation({
   },
 });
 
+const placeKey = (name: string) => name.replace(/\s+/g, " ").trim().toLowerCase();
+
+/** Extra ride places added by hand, by name. */
+export const rideCatalogPlaces = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requirePermission(ctx, "fares:edit");
+    const rows = await ctx.db.query("rideCatalogPlaces").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).take(200);
+    return rows.map(({ _id, name, category, location }) => ({ _id, name, category, location: location ?? null })).sort((a, b) => a.name.localeCompare(b.name));
+  },
+});
+
+/** Take a hand-added ride place off the list. Rides already booked keep their own copy of the place. */
+export const removeRideCatalogPlace = mutation({
+  args: { placeId: v.id("rideCatalogPlaces") },
+  returns: v.null(),
+  handler: async (ctx, { placeId }) => {
+    const me = await requirePermission(ctx, "fares:edit");
+    const place = await ctx.db.get("rideCatalogPlaces", placeId);
+    if (!place || place.tenantId !== me.tenantId) return null;
+    await ctx.db.delete("rideCatalogPlaces", placeId);
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.remove_ride_place", entity: "rideCatalogPlaces", entityId: placeId, detail: place.name });
+    return null;
+  },
+});
+
+/** Add a place tourists can pick for a ride (hotels, restaurants, landmarks). The pin sets the price. */
 export const addRideCatalogPlace = mutation({
   args: {
     name: v.string(),
@@ -353,14 +380,15 @@ export const addRideCatalogPlace = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "fares:edit");
-    const name = args.name.trim();
+    const name = args.name.replace(/\s+/g, " ").trim();
     const location = args.location;
-    if (!name || name.length > 120 ||
-        (location && (!Number.isFinite(location.lat) || !Number.isFinite(location.lng) || Math.abs(location.lat) > 90 || Math.abs(location.lng) > 180))) {
+    // Without a pin the place has no price, so no tourist could ever choose it.
+    if (!name || name.length > 120 || !location || !inServiceArea(location.lat, location.lng)) {
       throw new ConvexError({ code: "invalid_ride_place" });
     }
     const existing = await ctx.db.query("rideCatalogPlaces").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).take(200);
     if (existing.length >= 200) throw new ConvexError({ code: "ride_place_limit" });
+    if (existing.some((place) => placeKey(place.name) === placeKey(name))) throw new ConvexError({ code: "ride_place_exists" });
     const id = await ctx.db.insert("rideCatalogPlaces", { tenantId: me.tenantId, name, category: args.category, location });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.add_ride_place", entity: "rideCatalogPlaces", entityId: id, detail: name });
     return null;

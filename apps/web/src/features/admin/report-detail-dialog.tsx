@@ -101,7 +101,7 @@ function ReportContent({ report, titleId }: { report: AdminReport; titleId: stri
             <>
             <label className="flex items-start gap-2 text-sm font-semibold">
               <Checkbox className="mt-1" checked={confirmed} onCheckedChange={(checked) => setConfirmed(checked === true)} />
-              <span>The complaint is true<span className="block text-xs font-normal text-muted">Counted as a confirmed complaint in the Weekly Report. The tourist does not see this.</span></span>
+              <span>The complaint is true<span className="block text-xs font-normal text-muted">Counted as a confirmed complaint in the weekly report. The tourist does not see this.</span></span>
             </label>
             <label className="block text-sm font-bold">Reply to the tourist (optional)
               <Textarea className="mt-1 min-h-20 py-2" maxLength={1000} value={reply} onChange={(e) => setReply(e.target.value)}

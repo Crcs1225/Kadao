@@ -36,7 +36,7 @@ export const remind = internalMutation({
           tenantId: driver.tenantId, profileId: driver.profileId, title: "Your papers expired",
           body: `Your ${paper} expired on ${dayText(first.expiresOn, true)}. You won't get offers until you show the renewed ${paper} to Kadao.`,
         });
-        await notifyActiveRoles(ctx, driver.tenantId, ["admin", "super_admin"], "Driver papers expired", `${name} (${driver.plate}): ${paper} expired on ${dayText(first.expiresOn, true)}. They get no offers until you record the renewed papers in Driver Queue.`);
+        await notifyActiveRoles(ctx, driver.tenantId, ["admin", "super_admin"], "Driver papers expired", `${name} (${driver.plate}): ${paper} expired on ${dayText(first.expiresOn, true)}. They get no offers until you add the new dates on the Drivers page.`);
         await audit(ctx, { tenantId: driver.tenantId, actorId: driver.profileId, action: "driver.papers_expired", entity: "drivers", entityId: driver._id, detail: `${first.paper} ${first.expiresOn}` });
       } else {
         const when = step === 1 ? "tomorrow" : `in ${step} days`;
