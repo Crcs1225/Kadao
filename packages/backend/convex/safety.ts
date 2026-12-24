@@ -1,3 +1,4 @@
+import { RETENTION_DAYS } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { action, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -208,15 +209,12 @@ export const reportCategories = query({
   handler: async () => (Object.entries(REPORT_CATEGORIES) as [Category, (typeof REPORT_CATEGORIES)[Category]][]).map(([id, c]) => ({ id, ...c })),
 });
 
-/** Privacy policy: precise SOS locations are kept 30 days, then only the event (count) remains. */
-export const SOS_LOCATION_RETENTION_DAYS = 30;
-
-/** Daily job (crons.ts): drop coordinates from SOS events older than the retention period. */
+/** Daily job (crons.ts): drop coordinates from old SOS events; the event itself (the count) remains. */
 export const purgeOldSosLocations = internalMutation({
   args: {},
   returns: v.number(),
   handler: async (ctx) => {
-    const cutoff = Date.now() - SOS_LOCATION_RETENTION_DAYS * DAY_MS;
+    const cutoff = Date.now() - RETENTION_DAYS.sosLocations * DAY_MS;
     const old = await ctx.db.query("sosEvents").withIndex("by_located", (q) => q.eq("located", true).lt("_creationTime", cutoff)).take(500);
     for (const e of old) await ctx.db.patch("sosEvents", e._id, { lat: null, lng: null, located: false });
     return old.length;

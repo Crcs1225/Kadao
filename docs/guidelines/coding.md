@@ -47,6 +47,7 @@ Never duplicate a rule in an app. If you need it in two places, it belongs in co
 - Read `node_modules/next/dist/docs/` for this Next version before using an API (see `apps/web/AGENTS.md`).
 - Tailwind for styling; support light and dark.
 - Tables that grow (bookings, queue, refunds) are paginated server-side.
+- A new table gets an entry in `packages/backend/convex/lib/tableRules.ts`: whether it holds personal data, whose, how long it is kept, and what "Reset demo data" does with it. Periods live in `RETENTION_DAYS` (`packages/core/src/retention.ts`).
 
 ## Formatting and linting
 

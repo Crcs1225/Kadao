@@ -1,6 +1,5 @@
 import {
-  BUG_REPORT_RETENTION_DAYS, BUG_STATUS_LABEL, bugReportProblems, isBugClosed, MAX_BUG_REPLY, MAX_BUG_REPORTS_PER_DAY, manilaDate,
-} from "@kadao/core";
+  BUG_STATUS_LABEL, bugReportProblems, isBugClosed, MAX_BUG_REPLY, MAX_BUG_REPORTS_PER_DAY, manilaDate, RETENTION_DAYS } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -151,7 +150,7 @@ export const purgeOld = internalMutation({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
-    const cutoff = Date.now() - BUG_REPORT_RETENTION_DAYS * DAY_MS;
+    const cutoff = Date.now() - RETENTION_DAYS.closedBugReports * DAY_MS;
     const old = await ctx.db.query("bugReports").withIndex("by_closedAt", (q) => q.gt("closedAt", 0).lt("closedAt", cutoff)).take(PURGE_BATCH);
     for (const report of old) await deleteBugReport(ctx, report);
     if (old.length === PURGE_BATCH) await ctx.scheduler.runAfter(0, internal.bugReports.purgeOld, {});

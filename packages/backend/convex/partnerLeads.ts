@@ -1,3 +1,4 @@
+import { RETENTION_DAYS } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -18,8 +19,6 @@ import { spendBotPass } from "./lib/botPass";
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** New requests a town takes in a day: a flood of fake ones cannot bury real ones for long. */
 const MAX_NEW_PER_DAY = 100;
-const KEEP_CLOSED_DAYS = 90;
-const KEEP_SPAM_DAYS = 30;
 const PH_MOBILE = /^(\+639|09)\d{9}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -129,14 +128,14 @@ export const purgeClosed = internalMutation({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
-    const before = Date.now() - KEEP_CLOSED_DAYS * DAY_MS;
+    const before = Date.now() - RETENTION_DAYS.closedAccessRequests * DAY_MS;
     for (const tenant of await ctx.db.query("tenants").take(50)) {
       for (const status of ["invited", "account_created", "declined"] as const) {
         const old = await ctx.db.query("partnerLeads").withIndex("by_tenantId_and_status_and_submittedAt", (q) =>
           q.eq("tenantId", tenant._id).eq("status", status).lt("submittedAt", before)).take(200);
         for (const lead of old) if ((lead.handledAt ?? lead.submittedAt) < before) await ctx.db.delete("partnerLeads", lead._id);
       }
-      const spamBefore = Date.now() - KEEP_SPAM_DAYS * DAY_MS;
+      const spamBefore = Date.now() - RETENTION_DAYS.spamAccessRequests * DAY_MS;
       const spam = await ctx.db.query("partnerLeads").withIndex("by_tenantId_and_status_and_submittedAt", (q) =>
         q.eq("tenantId", tenant._id).eq("status", "spam").lt("submittedAt", spamBefore)).take(200);
       for (const lead of spam) if ((lead.handledAt ?? lead.submittedAt) < spamBefore) await ctx.db.delete("partnerLeads", lead._id);
