@@ -1,4 +1,6 @@
-import { driverCancelsNeedReview, OPS_DEFAULTS, partnerNeedsReview, type PartnerStrikeType } from "@kadao/core";
+import { CANCEL_REASON, driverCancelsNeedReview, OPS_DEFAULTS, partnerNeedsReview, type PartnerStrikeType } from "@kadao/core";
+
+import { ConvexError } from "convex/values";
 
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -47,15 +49,38 @@ async function recordPartnerStrike(ctx: MutationCtx, tenantId: Id<"tenants">, pa
     `${name} cancelled or did not answer ${strikes} bookings in the last ${alertDays} days. Review them in ${PAGE[partner.kind]}.`);
 }
 
+/** The reason a partner gives for cancelling, checked the same way for every kind of booking. */
+export function cancelReason(text: string) {
+  const reason = text.trim();
+  if (reason.length < CANCEL_REASON.min || reason.length > CANCEL_REASON.max) throw new ConvexError({ code: "invalid_cancel_reason" });
+  return reason;
+}
+
+/** The booking kinds a partner can let down, and what the activity log calls each case. */
+const LOG_ACTIONS = {
+  resortBookings: { cancelled: "stay.cancelled_by_place", no_answer: "stay.not_answered" },
+  guideBookings: { cancelled: "guide_booking.cancelled_by_guide", no_answer: "guide_booking.not_answered" },
+  restaurantEvents: { cancelled: "restaurant_event.cancelled_by_place" },
+  restaurantOrders: { cancelled: "restaurant_order.cancelled_by_restaurant", no_answer: "restaurant_order.not_answered", not_fulfilled: "restaurant_order.not_fulfilled" },
+} as const satisfies Record<string, Partial<Record<PartnerStrikeType, string>>>;
+type LetDownCase = { [K in keyof typeof LOG_ACTIONS]: { booking: Id<K>; table: K; type: keyof (typeof LOG_ACTIONS)[K] } }[keyof typeof LOG_ACTIONS];
+
 type Notice = { to: Id<"profiles"> | null | undefined; title: string; body: string };
 
 /**
  * A partner let a customer down (cancelled after accepting, did not answer, did not prepare a paid order): the people
- * concerned are told and the partner gets a strike, together, so no path does one and forgets the other (2026-12-11).
+ * concerned are told, the partner gets a strike and the activity log a line, together, so no path does one and forgets
+ * the others (2026-12-11, log since 2026-12-25). `log.actorId` null: Kadao closed it by itself. `log.action` replaces
+ * the usual name when an admin decided it.
  */
-export async function partnerLetDown(ctx: MutationCtx, l: { tenantId: Id<"tenants">; partner: Partner; name: string; type: PartnerStrikeType; booking: string; notices: Notice[] }) {
+export async function partnerLetDown(ctx: MutationCtx, l: LetDownCase & {
+  tenantId: Id<"tenants">; partner: Partner; name: string; notices: Notice[];
+  log: { actorId: Id<"profiles"> | null; detail?: string; action?: string };
+}) {
   for (const n of l.notices) if (n.to) await notifyBooking(ctx, l.tenantId, n.to, n.title, n.body);
-  await recordPartnerStrike(ctx, l.tenantId, l.partner, l.name, l.type, l.booking);
+  await recordPartnerStrike(ctx, l.tenantId, l.partner, l.name, l.type, `${l.table}:${l.booking}`);
+  const actions: Partial<Record<PartnerStrikeType, string>> = LOG_ACTIONS[l.table];
+  await audit(ctx, { tenantId: l.tenantId, actorId: l.log.actorId, action: l.log.action ?? actions[l.type]!, entity: l.table, entityId: l.booking, detail: l.log.detail });
 }
 
 /**

@@ -1,7 +1,7 @@
 import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import { ChatButton } from '@/features/chat/chat-button';
-import { clockLabel, countOf, dayText, eventDepositValid } from '@kadao/core';
+import { CANCEL_REASON, clockLabel, countOf, dayText, eventDepositValid } from '@kadao/core';
 import { useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { CalendarDays } from 'lucide-react-native';
@@ -90,7 +90,7 @@ function EventCard({ event, today }: { event: Event; today: string }) {
           {cancelling ? (
             <>
               <InfoNote>Any paid deposit will be refunded.</InfoNote>
-              <Input accessibilityLabel="Cancellation reason" placeholder="Cancellation reason" value={cancelReason} onChangeText={setCancelReason} maxLength={500} />
+              <Input accessibilityLabel="Cancellation reason" placeholder="Cancellation reason" value={cancelReason} onChangeText={setCancelReason} maxLength={CANCEL_REASON.max} />
               <Button title="Confirm cancellation" loading={busy === 'cancel'} disabled={busy !== null || cancelReason.trim().length < 3}
                 onPress={() => money.confirm({
                   title: 'Cancel this event?',

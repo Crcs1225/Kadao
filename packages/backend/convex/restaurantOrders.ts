@@ -15,7 +15,7 @@ import { idempotentMutation } from "./lib/idempotency";
 import { randomCodeChars } from "./lib/bookingRules";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { addNotification, notifyBooking } from "./lib/notifications";
-import { partnerLetDown } from "./lib/reliability";
+import { cancelReason, partnerLetDown } from "./lib/reliability";
 import { requireNotMyListing } from "./lib/town";
 
 /**
@@ -268,7 +268,7 @@ export const expireUnanswered = internalMutation({
     const late = await ctx.db.get("restaurants", o.restaurantId);
     const customer = { to: o.touristId, title: "Pre-order not answered", body: `The restaurant did not answer order ${o.code} in time. Your payment is refunded in full.` };
     if (!late) await notifyBooking(ctx, o.tenantId, customer.to, customer.title, customer.body);
-    else await partnerLetDown(ctx, { tenantId: o.tenantId, partner: { kind: "restaurant", id: late._id }, name: late.name, type: "no_answer", booking: `restaurantOrders:${o._id}`, notices: [customer] });
+    else await partnerLetDown(ctx, { tenantId: o.tenantId, partner: { kind: "restaurant", id: late._id }, name: late.name, type: "no_answer", table: "restaurantOrders", booking: o._id, log: { actorId: null }, notices: [customer] });
     return null;
   },
 });
@@ -286,7 +286,7 @@ export const settleAbandoned = internalMutation({
       const customer = { to: o.touristId, title: "Pre-order refunded", body: `Fulfillment of ${o.code} was not confirmed, so your payment was refunded in full.` };
       const restaurant = await ctx.db.get("restaurants", o.restaurantId);
       if (!restaurant) await notifyBooking(ctx, o.tenantId, customer.to, customer.title, customer.body);
-      else await partnerLetDown(ctx, { tenantId: o.tenantId, partner: { kind: "restaurant", id: restaurant._id }, name: restaurant.name, type: "not_fulfilled", booking: `restaurantOrders:${o._id}`, notices: [
+      else await partnerLetDown(ctx, { tenantId: o.tenantId, partner: { kind: "restaurant", id: restaurant._id }, name: restaurant.name, type: "not_fulfilled", table: "restaurantOrders", booking: o._id, log: { actorId: null }, notices: [
         customer, { to: restaurant.ownerId, title: "Pre-order expired", body: `${o.code} was refunded because fulfillment was not confirmed before the deadline.` },
       ] });
     }
@@ -444,15 +444,13 @@ export const cancelByRestaurant = mutation({
   handler: async (ctx, args) => {
     const { me, o, r } = await ownerOrder(ctx, args.orderId);
     if (!partnerMayCancel.order({ status: o.status, paid: Boolean(o.chargeId) }) || !o.chargeId) throw new ConvexError({ code: "cannot_cancel", status: o.status });
-    const reason = args.reason.trim();
-    if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
+    const reason = cancelReason(args.reason);
     const refund = await refundInFull(ctx, o.chargeId);
     await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", declineReason: reason, riderToken: undefined, riderLocation: undefined });
     await clearRiderPoint(ctx, o._id);
-    await partnerLetDown(ctx, { tenantId: o.tenantId, partner: { kind: "restaurant", id: r._id }, name: r.name, type: "cancelled", booking: `restaurantOrders:${o._id}`, notices: [
+    await partnerLetDown(ctx, { tenantId: o.tenantId, partner: { kind: "restaurant", id: r._id }, name: r.name, type: "cancelled", table: "restaurantOrders", booking: o._id, log: { actorId: me._id, detail: reason }, notices: [
       { to: o.touristId, title: "The restaurant cancelled your order", body: `${r.name} cancelled order ${o.code}: ${reason} ${refundSentence(refund)}` },
     ] });
-    await audit(ctx, { tenantId: o.tenantId, actorId: me._id, action: "restaurant_order.cancelled_by_restaurant", entity: "restaurantOrders", entityId: o._id, detail: reason });
     return null;
   },
 });

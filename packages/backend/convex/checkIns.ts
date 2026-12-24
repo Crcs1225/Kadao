@@ -323,7 +323,7 @@ export const closeUnscannedTour = mutation({
       const money = await settleOnCancel(ctx, b, "guide");
       await ctx.db.patch("guideBookings", b._id, { status: "cancelled", closed: { by: "partner", reason: "The guide did not come." } });
       const name = (await ctx.db.get("profiles", guide.profileId))?.name ?? "Your guide";
-      await partnerLetDown(ctx, { tenantId: b.tenantId, partner: { kind: "guide", id: guide._id }, name, type: "cancelled", booking: `guideBookings:${b._id}`, notices: [
+      await partnerLetDown(ctx, { tenantId: b.tenantId, partner: { kind: "guide", id: guide._id }, name, type: "cancelled", table: "guideBookings", booking: b._id, log: { actorId: me._id, action: "guide_booking.closed_unscanned_guide_absent", detail: note }, notices: [
         { to: b.touristId, title: "Tour closed: the guide did not come", body: `We are sorry ${name} did not come on ${day}.${money}` },
         { to: guide.profileId, title: "Tour closed: you did not come", body: `Kadao closed your tour on ${day} as missed. It counts on your record. Contact Kadao support if this is wrong.` },
       ] });
@@ -333,7 +333,8 @@ export const closeUnscannedTour = mutation({
       await notifyBooking(ctx, b.tenantId, b.touristId, "Tour closed: you did not come", `Kadao closed your tour on ${day} because you did not meet the guide.${money} Contact Kadao support if this is wrong.`);
       await notifyBooking(ctx, b.tenantId, guide.profileId, "Tour closed: the tourist did not come", `Kadao closed your tour on ${day}. It does not count on your record.`);
     }
-    await audit(ctx, { tenantId: b.tenantId, actorId: me._id, action: `guide_booking.closed_unscanned_${args.outcome}`, entity: "guideBookings", entityId: b._id, detail: note });
+    // The guide who did not come is in the log already (partnerLetDown).
+    if (args.outcome !== "guide_absent") await audit(ctx, { tenantId: b.tenantId, actorId: me._id, action: `guide_booking.closed_unscanned_${args.outcome}`, entity: "guideBookings", entityId: b._id, detail: note });
     return null;
   },
 });

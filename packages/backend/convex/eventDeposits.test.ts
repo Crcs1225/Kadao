@@ -64,8 +64,10 @@ describe("event deposits (Q24): deposit plus Kadao's fee, held until the event i
     const t = await seededBackend();
     const { tourist, venue, eventId } = await acceptedEvent(t);
     await tourist.mutation(api.restaurantEvents.payDeposit, { eventId, method: "maya" });
-    await expect(venue.mutation(api.restaurantEvents.cancelByPlace, { eventId, reason: "" })).rejects.toThrow(/invalid_reason/);
+    await expect(venue.mutation(api.restaurantEvents.cancelByPlace, { eventId, reason: "" })).rejects.toThrow(/invalid_cancel_reason/);
+    await expect(venue.mutation(api.restaurantEvents.cancelByPlace, { eventId, reason: "x".repeat(301) })).rejects.toThrow(/invalid_cancel_reason/);
     await venue.mutation(api.restaurantEvents.cancelByPlace, { eventId, reason: "The hall flooded; we are very sorry." });
+    expect(await t.run(async (ctx) => (await ctx.db.query("auditLog").collect()).filter((l) => l.entityId === eventId).map((l) => [l.action, l.detail]))).toContainEqual(["restaurant_event.cancelled_by_place", "The hall flooded; we are very sorry."]);
     const charge = await chargeOf(t, eventId);
     expect(charge).toMatchObject({ status: "refunded", refunded: charge!.charged });
     expect(await tourist.query(api.receipts.get, { kind: "event", transactionId: eventId })).toMatchObject({
