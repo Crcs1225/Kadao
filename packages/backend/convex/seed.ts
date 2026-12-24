@@ -9,6 +9,7 @@ import { appendCredit } from "./lib/ledger";
 import { destinationCoordinates, ridePlaces, terminalPlace } from "./lib/rideRoutes";
 import { fareTableFor, settingsInForce } from "./lib/tenant";
 import { stayQuote } from "./lib/stayInventory";
+import { tablesFor } from "./lib/tableRules";
 import { DAY_MS, localDate } from "./lib/time";
 
 /**
@@ -983,6 +984,7 @@ export async function seedDemo(ctx: MutationCtx) {
       occasion: "Family reunion", message: "Dinner buffet for about 60 people, with a small stage for the program.", status: "requested",
     });
 
+    await adoptBlogPosts(ctx, tenantId);
     return { seeded: true, drivers: driverIds.length, resorts: resortRows.length, tours: tourRows.length, guides: guideRows.length };
 }
 
@@ -993,25 +995,50 @@ async function setDemoRiderPoint(ctx: MutationCtx, orderId: Id<"restaurantOrders
   else await ctx.db.insert("liveRiderLocations", { orderId, ...point });
 }
 
-const ALL_TABLES = [
-  "payments", "notifications", "tenants", "settingsVersions", "destinations", "fareTables", "profiles", "drivers", "terminals", "queues",
-  "bookings", "offers", "tripEvents", "tours", "resorts", "rooms", "resortBookings", "stayReviews", "spotPhotos", "rideCatalogPlaces", "liveTripLocations", "liveRiderLocations", "reviews", "reports",
-  "ledgerEntries", "pricingChangeRequests", "auditLog", "accountInvites", "sosEvents", "guides", "guideDays", "guideBookings", "checkIns", "guideReviews", "restaurants", "menuItems", "restaurantRiders", "restaurantOrders", "restaurantEvents", "gatewayCharges", "favorites", "stayRefundRequests", "roomClosures",
-  "liveTouristLocations", "feeSchedules", "restaurantClaims", "businessDeductions", "driverSettlements", "businessPayouts", "chatMessages", "chatReads", "chatReports", "chatBlocks", "pushTokens", "refundRequests", "manualPayments", "refundTransfers", "opsAlerts", "rideRates", "partnerApplications", "accountRequests", "botPasses", "rideRequests", "freePeople", "bugReports",
-] as const;
-
+/**
+ * Deletes the app's data as lib/tableRules.ts says: most tables now, the long logs in batches right after. Sign-ins, the
+ * blog and the email limits stay (seedDemo gives the blog its new town).
+ */
 export async function wipeAll(ctx: MutationCtx) {
   let deleted = 0;
-  for (const table of ALL_TABLES) {
+  for (const table of tablesFor("clear")) {
     for await (const doc of ctx.db.query(table)) {
       await ctx.db.delete(doc._id);
       deleted++;
     }
   }
+  await ctx.scheduler.runAfter(0, internal.seed.wipeLogs, { before: Date.now() });
   return deleted;
 }
 
-/** Dev only: delete every app document (not auth accounts). `npx convex run seed:wipe` */
+const WIPE_BATCH = 500;
+
+/** The long logs of the data that was just wiped; rows written since then stay. */
+export const wipeLogs = internalMutation({
+  args: { before: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { before }) => {
+    for (const table of tablesFor("clearLater")) {
+      const rows = (await ctx.db.query(table).order("asc").take(WIPE_BATCH)).filter((row) => row._creationTime < before);
+      for (const row of rows) await ctx.db.delete(row._id);
+      if (rows.length === WIPE_BATCH) {
+        await ctx.scheduler.runAfter(0, internal.seed.wipeLogs, { before });
+        return null;
+      }
+    }
+    return null;
+  },
+});
+
+/** Blog posts outlive a reset: move them to the town that was just seeded. */
+async function adoptBlogPosts(ctx: MutationCtx, tenantId: Id<"tenants">) {
+  for await (const post of ctx.db.query("blogPosts")) {
+    if (await ctx.db.get("tenants", post.tenantId)) continue;
+    await ctx.db.patch("blogPosts", post._id, { tenantId, authorId: null });
+  }
+}
+
+/** Dev only: delete the app data (see wipeAll). `npx convex run seed:wipe` */
 export const wipe = internalMutation({
   args: {},
   handler: async (ctx) => ({ deleted: await wipeAll(ctx) }),

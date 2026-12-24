@@ -1,4 +1,4 @@
-import { addDays, clockLabel, dayRange, dayText, leadSource } from "@kadao/core";
+import { addDays, clockLabel, dayRange, dayText, leadSource, RETENTION_DAYS } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -27,7 +27,6 @@ import { findListing, isPartner } from "./listingLeads";
  * driver, whose number tourists do not see, and it stays out of the traffic report.
  */
 
-const KEEP_DAYS = 180;
 const PH_MOBILE = /^(\+639|09)\d{9}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -276,7 +275,7 @@ export const purgeOld = internalMutation({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
-    const before = Date.now() - KEEP_DAYS * DAY_MS;
+    const before = Date.now() - RETENTION_DAYS.listingInquiries * DAY_MS;
     for (const tenant of await ctx.db.query("tenants").take(50)) {
       const old = await ctx.db.query("listingInquiries").withIndex("by_tenantId_and_at", (q) => q.eq("tenantId", tenant._id).lt("at", before)).take(500);
       for (const row of old) await ctx.db.delete("listingInquiries", row._id);

@@ -3,7 +3,6 @@
  * booking ends, and messages are deleted after 90 days.
  */
 export const CHAT_CLOSE_AFTER_MS = 24 * 60 * 60 * 1000;
-export const CHAT_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 export const CHAT_TYPING_MS = 5_000;
 
 /** Tenant-local "YYYY-MM-DD" → the instant that day ends (Asia/Manila, UTC+8, no DST). */

@@ -1,4 +1,4 @@
-import { CONTACT_CHANNELS, cleanContact, leadSource, type ContactChannel } from "@kadao/core";
+import { CONTACT_CHANNELS, cleanContact, leadSource, type ContactChannel, RETENTION_DAYS } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 
@@ -20,7 +20,6 @@ import { bumpTraffic } from "./lib/traffic";
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const KEEP_DAYS = 180;
 /** Rows a summary reads at most: enough for the pilot; the page says when it is cut short. */
 const SUMMARY_READ_LIMIT = 4000;
 const VISITOR = /^[a-z0-9]{16,40}$/;
@@ -202,7 +201,7 @@ export const purgeOld = internalMutation({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
-    const before = Date.now() - KEEP_DAYS * DAY_MS;
+    const before = Date.now() - RETENTION_DAYS.listingLeads * DAY_MS;
     for (const tenant of await ctx.db.query("tenants").take(50)) {
       const old = await ctx.db.query("listingLeads").withIndex("by_tenantId_and_at", (q) => q.eq("tenantId", tenant._id).lt("at", before)).take(1000);
       for (const row of old) await ctx.db.delete("listingLeads", row._id);

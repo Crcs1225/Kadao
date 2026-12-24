@@ -79,6 +79,7 @@ import type * as lib_routes from "../lib/routes.js";
 import type * as lib_spotPhotos from "../lib/spotPhotos.js";
 import type * as lib_stayInventory from "../lib/stayInventory.js";
 import type * as lib_stays from "../lib/stays.js";
+import type * as lib_tableRules from "../lib/tableRules.js";
 import type * as lib_tenant from "../lib/tenant.js";
 import type * as lib_time from "../lib/time.js";
 import type * as lib_town from "../lib/town.js";
@@ -215,6 +216,7 @@ declare const fullApi: ApiFromModules<{
   "lib/spotPhotos": typeof lib_spotPhotos;
   "lib/stayInventory": typeof lib_stayInventory;
   "lib/stays": typeof lib_stays;
+  "lib/tableRules": typeof lib_tableRules;
   "lib/tenant": typeof lib_tenant;
   "lib/time": typeof lib_time;
   "lib/town": typeof lib_town;

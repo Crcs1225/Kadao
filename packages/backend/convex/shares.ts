@@ -1,4 +1,4 @@
-import { SHARE_MEDIUMS } from "@kadao/core";
+import { SHARE_MEDIUMS, RETENTION_DAYS } from "@kadao/core";
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -16,7 +16,6 @@ import { bumpTraffic } from "./lib/traffic";
  * known. Sharers never see who opened their link.
  */
 
-const KEEP_DAYS = 180;
 const CODE = /^[a-z2-9]{8}$/;
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const VISITOR = /^[a-z0-9]{16,40}$/;
@@ -138,7 +137,7 @@ export const purgeOld = internalMutation({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
-    const before = Date.now() - KEEP_DAYS * DAY_MS;
+    const before = Date.now() - RETENTION_DAYS.shareVisits * DAY_MS;
     for (const tenant of await ctx.db.query("tenants").take(50)) {
       const old = await ctx.db.query("shareVisits").withIndex("by_tenantId_and_at", (q) => q.eq("tenantId", tenant._id).lt("at", before)).take(500);
       for (const row of old) await ctx.db.delete("shareVisits", row._id);
