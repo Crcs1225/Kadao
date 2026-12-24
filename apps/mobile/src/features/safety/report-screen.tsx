@@ -3,7 +3,6 @@ import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
 import { useAction, useQuery } from 'convex/react';
 import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { FileText, Flag, ImagePlus, MessageSquareWarning, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
@@ -12,6 +11,7 @@ import { Pressable, Box } from '@/components/ui/gluestack';
 
 import { FONT, Button, Chip, enterStep, GlassCard, Header, Icon, InfoNote, MotionView, Screen, SectionCard, SuccessHero, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
+import { pickImage, preparePhoto, type PickedImage } from '@/lib/photo-upload';
 
 /** Report a driver (D-09): category, details and an optional photo. Serious reports are flagged for staff review. */
 export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
@@ -20,7 +20,7 @@ export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   const submitReport = useAction(api.safety.submitReport);
   const [category, setCategory] = useState<string | null>(null);
   const [text, setText] = useState('');
-  const [photo, setPhoto] = useState<{ uri: string; mimeType: string } | null>(null);
+  const [photo, setPhoto] = useState<PickedImage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ suspended: boolean } | null>(null);
   const [pending, setPending] = useState(false);
@@ -28,8 +28,13 @@ export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   const selected = categories?.find((c) => c.id === category);
 
   async function pickPhoto() {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6 });
-    if (!result.canceled && result.assets[0]) setPhoto({ uri: result.assets[0].uri, mimeType: result.assets[0].mimeType ?? 'image/jpeg' });
+    setError(null);
+    try {
+      const image = await pickImage('library');
+      if (image) setPhoto(image);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
   }
 
   async function submit() {
@@ -38,8 +43,7 @@ export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
     setPending(true);
     setError(null);
     try {
-      const attachment = photo ? { bytes: await (await fetch(photo.uri)).arrayBuffer(), mime: photo.mimeType } : undefined;
-      if (attachment && attachment.bytes.byteLength > 900_000) throw new Error('Choose a photo smaller than 900 KB.');
+      const attachment = photo ? await preparePhoto(photo) : undefined;
       setDone(await submitReport({ bookingId, category: selected.id, text, photo: attachment }));
     } catch (e) {
       setError(errorMessage(e));

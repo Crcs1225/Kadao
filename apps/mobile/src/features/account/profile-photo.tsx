@@ -9,7 +9,7 @@ import { Pressable, Box } from '@/components/ui/gluestack';
 import { Avatar } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { PhotoTooBig, pickImage, usePhotoUpload } from '@/lib/photo-upload';
+import { pickImage, usePhotoUpload } from '@/lib/photo-upload';
 
 /** The person's own photo: tap to take one, choose one or remove it. Passengers see their driver's. */
 export function ProfilePhoto({ name, size = 76 }: { name: string; size?: number }) {
@@ -24,7 +24,7 @@ export function ProfilePhoto({ name, size = 76 }: { name: string; size?: number 
     try {
       await action();
     } catch (e) {
-      Alert.alert(t('Could not save the photo'), e instanceof PhotoTooBig ? t('Choose a photo under 5 MB.') : errorMessage(e));
+      Alert.alert(t('Could not save the photo'), t(errorMessage(e)));
     } finally {
       setBusy(false);
     }

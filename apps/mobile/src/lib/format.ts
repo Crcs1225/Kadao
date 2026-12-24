@@ -34,8 +34,11 @@ export function timeAgo(ms: number, now = Date.now()) {
 /** The message for a backend error code (for codes a query returns rather than throws). */
 export const messageForCode = (code: string) => describeError(code);
 
+/** An error whose message is already written for the person using the app. */
+export class UserFacingError extends Error {}
+
 /** What to show for anything a Convex call threw. The sentences are in packages/core errors.ts. */
 export function errorMessage(e: unknown): string {
-  if (e instanceof SignOutTimeout) return e.message;
+  if (e instanceof SignOutTimeout || e instanceof UserFacingError) return e.message;
   return e instanceof ConvexError ? describeError(e.data) : 'Something went wrong. Please check your connection and try again.';
 }
