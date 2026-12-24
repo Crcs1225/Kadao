@@ -13,7 +13,7 @@ const AREAS: Record<string, string> = {
   profiles: "Accounts", accountInvites: "Invitations",
   destinations: "Destinations", tours: "Tours", terminals: "Driver line", spotPhotos: "Visitor photos", blogPosts: "Blog", listingInquiries: "Customer inquiries",
   bookings: "Rides and tours", resortBookings: "Stay bookings", guideBookings: "Guide bookings", restaurantOrders: "Restaurant orders", restaurantEvents: "Event requests",
-  reports: "Reports", sosEvents: "SOS calls", restaurantClaims: "Restaurant refund claims", chatReports: "Reported chats", stayReviews: "Guest reviews", notifications: "Notifications",
+  reports: "Reports", bugReports: "Bug reports", sosEvents: "SOS calls", restaurantClaims: "Restaurant refund claims", chatReports: "Reported chats", stayReviews: "Guest reviews", notifications: "Notifications",
 };
 
 const words = (name: string) => name.replace(/^_+/, "").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();

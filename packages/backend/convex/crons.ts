@@ -60,6 +60,9 @@ crons.interval("ops watch", { minutes: 10 }, internal.opsWatch.check, {});
 // Privacy: papers of applications that were not approved are deleted after 30 days.
 crons.daily("purge closed partner applications", { hourUTC: 20, minuteUTC: 0 }, internal.partners.purgeClosed, {});
 
+// Privacy: problem reports from testers and their screenshots go 180 days after they were closed.
+crons.daily("purge old bug reports", { hourUTC: 20, minuteUTC: 15 }, internal.bugReports.purgeOld, {});
+
 // Privacy: emailed notices are not kept after a week.
 crons.daily("purge sent emails", { hourUTC: 20, minuteUTC: 30 }, internal.email.purgeSent, {});
 

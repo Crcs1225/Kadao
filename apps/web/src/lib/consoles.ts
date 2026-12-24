@@ -147,9 +147,13 @@ export function roleForPath(path: string): Role | undefined {
   return ROLE_AREAS.find(({ href }) => path === href || path.startsWith(`${href}/`))?.role;
 }
 
+/** For testers of every role: the only page that also survives sign-in for drivers, guides, owners and staff. */
+const REPORT_BUG_PAGE = "/report-bug";
+
 const TOURIST_PAGES: ReadonlySet<string> = new Set([
   ...["account", "book", "bookings", "cash-out", "favorites", "guides", "live", "partner", "restaurants", "stays", "tours", "updates", "wallet"].map((page) => `/dashboard/${page}`),
   "/dashboard/stays/requests",
+  REPORT_BUG_PAGE,
 ]);
 
 /** Tourist pages, and public guide and stay detail pages, can resume after tourist sign-in. */
@@ -159,6 +163,12 @@ export function touristReturnPath(path: string | null): string | null {
   if (path !== null && /^\/dashboard\/(?:book|tours)\?[A-Za-z0-9_=&%:.-]{1,300}$/.test(path)) return path;
   const touristDetail = /^\/(?:guides|resorts|dashboard\/(?:bookings|restaurants(?:\/(?:orders|events))?|stays|checkout(?:\/(?:restaurant|stay|guide))?))\/[a-z0-9]{1,128}$/;
   return path !== null && touristDetail.test(path) ? path : null;
+}
+
+/** Where this account goes after sign-in: the page it came from when its role may open it, else its home. */
+export function landingPath(role: Role, returnTo: string | null): string {
+  const path = touristReturnPath(returnTo);
+  return path && (role === "tourist" || path === REPORT_BUG_PAGE) ? path : homeForRole(role);
 }
 
 export function allowedConsoles(role: Role) {

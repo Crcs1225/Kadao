@@ -23,6 +23,7 @@ The Philippine Data Privacy Act of 2012 (RA 10173) and NPC rules apply. Confirm 
 | Live trip location | Tourist, driver | Active trip only (on the driver's phone also with the screen off, with Android's "sharing your location" notice, decided 2026-12-08) | Counterpart of that trip | Deleted when the trip ends, or within 15 minutes of going stale |
 | SOS location | Tourist | SOS | SOS recipients, LGU, admin | 30 days |
 | Report / incident photos | Reporter | Safety, disputes | Handlers of that report | 2 years or case closure + 1 year |
+| Problem report: what happened, steps, expected result, phone model, app version, up to 3 screenshots | Testers (any signed-in account) | Find and fix faults in Kadao, answer the tester | The tester; admins, screenshots through links that expire (masked in the data console) | 180 days after it is marked Fixed or Won't fix (daily job), at once when the account is deleted |
 | Refund claim photos | Customer, restaurant | Claims (P2-14) | Customer, that restaurant, admin | Deleted 1 year after the claim ended (daily job); never while open or escalated. The claim and money records stay |
 | Business permit files | Resorts | Verification | Admin | Replaced file deleted at once; current one while active + 3 years |
 | Payment references (and QR payment screenshots) | Tourists | Fees, refunds, confirming QR payments | Admin, accountant | 10 years (tax/accounting — confirm) |

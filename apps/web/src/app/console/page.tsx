@@ -6,7 +6,7 @@ import { Suspense, useContext, useEffect, useState } from "react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 
 import { ClerkSessionContext } from "@/features/auth/clerk-convex-provider";
-import { homeForRole, touristReturnPath } from "@/lib/consoles";
+import { landingPath, touristReturnPath } from "@/lib/consoles";
 import { useSearchParams } from "next/navigation";
 import { leaveTo } from "@/lib/leave-to";
 import { Card } from "@/components/ui/card";
@@ -32,7 +32,7 @@ function ConsoleAccount() {
   if (profile === undefined) return <PageLoading label="Loading account…" />;
   // An active account belongs on its home. The proxy usually sends it there before this page renders;
   // right after "Set up your Kadao account" the new profile arrives here a moment before the reload does.
-  if (profile && !profile.suspended) return <OpenAccount to={profile.activeRole === "tourist" && returnTo ? returnTo : homeForRole(profile.activeRole)} />;
+  if (profile && !profile.suspended) return <OpenAccount to={landingPath(profile.activeRole, returnTo)} />;
   // No profile without a Clerk session: often a sign-in still settling, so wait before calling it an error.
   if (profile === null) return <SettlingAccount />;
 

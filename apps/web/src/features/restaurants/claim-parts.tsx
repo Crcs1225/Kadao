@@ -4,6 +4,7 @@ import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { MAX_CLAIM_PHOTOS } from "@kadao/core";
 import { useAction as useConvexAction } from "convex/react";
+import type { FunctionArgs } from "convex/server";
 import { ImagePlus, X } from "lucide-react";
 import { useState } from "react";
 
@@ -19,17 +20,17 @@ export const CLAIM_STATUS: Record<string, { label: string; tone: "warning" | "su
   closed: { label: "Closed", tone: "neutral" },
 };
 
-/** Upload chosen images to storage (claim photos are private: only the customer, the restaurant and Kadao see them). */
-export function usePhotoUpload() {
+/** Upload chosen images to storage (private: a claim photo is seen by the customer, the restaurant and Kadao; a bug screenshot by Kadao). */
+export function usePhotoUpload(purpose: FunctionArgs<typeof api.media.upload>["purpose"] = "restaurant_claim") {
   const uploadMedia = useConvexAction(api.media.upload);
   return async (file: File): Promise<Id<"_storage">> => {
     if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) throw new UserFacingError("Choose a photo (JPG or PNG) under 5 MB.");
-    return await uploadMedia({ purpose: "restaurant_claim", bytes: await file.arrayBuffer(), mime: file.type });
+    return await uploadMedia({ purpose, bytes: await file.arrayBuffer(), mime: file.type });
   };
 }
 
-/** Pick up to 4 photos; they upload when the form is sent. */
-export function PhotoPicker({ files, onChange, id }: { files: File[]; onChange: (files: File[]) => void; id: string }) {
+/** Pick up to `max` photos; they upload when the form is sent. */
+export function PhotoPicker({ files, onChange, id, max = MAX_CLAIM_PHOTOS }: { files: File[]; onChange: (files: File[]) => void; id: string; max?: number }) {
   const [previews] = useState(() => new Map<File, string>());
   const url = (f: File) => {
     if (!previews.has(f)) previews.set(f, URL.createObjectURL(f));
@@ -46,12 +47,12 @@ export function PhotoPicker({ files, onChange, id }: { files: File[]; onChange: 
           </button>
         </span>
       ))}
-      {files.length < MAX_CLAIM_PHOTOS ? (
+      {files.length < max ? (
         <label htmlFor={id} className="flex size-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line text-xs font-semibold text-muted hover:border-primary hover:text-primary">
           <ImagePlus size={20} aria-hidden /> Add photo
           <input id={id} type="file" accept="image/*" multiple className="sr-only" onChange={(e) => {
             const picked = Array.from(e.target.files ?? []);
-            onChange([...files, ...picked].slice(0, MAX_CLAIM_PHOTOS));
+            onChange([...files, ...picked].slice(0, max));
             e.target.value = "";
           }} />
         </label>
