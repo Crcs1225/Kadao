@@ -1,9 +1,10 @@
+import { rideWords, stayWords } from "@kadao/core";
 import { Info } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Pill, type Tone } from "@/components/ui/console-ui";
-import { pesoExact } from "@/lib/format";
+import { Pill } from "@/components/ui/console-ui";
+import { manilaToday, pesoExact } from "@/lib/format";
 import { useAutoLoad } from "@/components/ui/auto-load";
 import { Spinner } from "@/components/ui/spinner";
 
@@ -21,23 +22,18 @@ export const button = {
 /** The tourist area's rounder fields (shadcn/ui Input with this class). */
 export const input = "min-h-11 w-full rounded-2xl border border-line bg-white px-4 text-sm text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-primary/20";
 
-export const STATUS: Record<string, { label: string; tone: Tone }> = {
-  pending_payment: { label: "Unpaid", tone: "warning" },
-  offering: { label: "Finding driver", tone: "primary" },
-  scheduled: { label: "Scheduled", tone: "primary" },
-  accepted: { label: "Driver assigned", tone: "primary" },
-  in_progress: { label: "On trip", tone: "primary" },
-  completed: { label: "Completed", tone: "success" },
-  cancelled: { label: "Cancelled", tone: "neutral" },
-  no_show: { label: "No-show", tone: "danger" },
-};
-
 /** Status of a booking as the tourist sees it (a paid ride waiting for its pickup time is "scheduled"). */
 export const statusKey = (b: { status: string; dispatchScheduled: boolean }) => (b.dispatchScheduled ? "scheduled" : b.status);
 export const ACTIVE = new Set(["pending_payment", "offering", "accepted", "in_progress"]);
 
 export function StatusPill({ status }: { status: string }) {
-  const s = STATUS[status] ?? STATUS.offering!;
+  const s = rideWords(status === "scheduled" ? { status: "offering", scheduled: true } : { status });
+  return <Pill tone={s.tone}>{s.label}</Pill>;
+}
+
+/** A stay's status, the same words as in My bookings. */
+export function StayPill({ stay }: { stay: { status: string; checkIn: string; checkOut: string; completedAt: number | null; reply: string | null; depositDue: boolean; closed: { by: string } | null } }) {
+  const s = stayWords({ ...stay, done: stay.completedAt !== null, answered: stay.reply !== null, closedBy: stay.closed?.by }, manilaToday());
   return <Pill tone={s.tone}>{s.label}</Pill>;
 }
 

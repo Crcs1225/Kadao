@@ -1,7 +1,7 @@
 import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { closedNote, countOf, dayRange } from '@kadao/core';
+import { closedNote, countOf, dayRange, stayWords } from '@kadao/core';
 import { useAction, useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { router } from 'expo-router';
@@ -51,7 +51,7 @@ function StayCard({ s, index }: { s: Stay; index: number }) {
   const [confirming, setConfirming] = useState(false);
   const { pickupBookingId } = s;
   const done = s.completedAt !== null;
-  const label = done ? 'Completed' : s.status.charAt(0).toUpperCase() + s.status.slice(1);
+  const words = stayWords({ ...s, done, answered: s.reply !== null, closedBy: s.closed?.by }, manilaToday());
   return (
     <Card index={index} className="gap-3">
       <View className="flex-row items-center gap-3">
@@ -60,7 +60,7 @@ function StayCard({ s, index }: { s: Stay; index: number }) {
           <Text weight="bold" className="text-base">
             {s.resortName}
           </Text>
-          <Badge label={label} tone={s.status === 'confirmed' ? 'success' : s.status === 'requested' ? 'warning' : 'neutral'} />
+          <Badge label={t(words.label)} tone={words.tone} />
         </View>
       </View>
       <Text className="text-sm text-muted">

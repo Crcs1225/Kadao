@@ -14,7 +14,7 @@ import { fareCentavos } from "@/features/admin/money-input";
 import { useAction } from "@/features/admin/use-action";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { Loading } from "@/components/ui/loading";
-import { CANCEL_REASON, canRecordNoShow, canStartCooking, clockLabel, COOK_WINDOW_MS, countOf, dayText, NO_SHOW_GRACE_MS } from "@kadao/core";
+import { CANCEL_REASON, canRecordNoShow, canStartCooking, clockLabel, COOK_WINDOW_MS, countOf, dayText, NO_SHOW_GRACE_MS, ownerEventWords, ownerOrderWords } from "@kadao/core";
 import { useNow } from "@/lib/use-now";
 import { pinMapsUrl } from "@/lib/maps";
 import { LoadOlder } from "@/features/tourist/tourist-ui";
@@ -38,13 +38,6 @@ const GROUPS = [
   { id: "active", label: "In the kitchen", statuses: ["confirmed", "preparing", "cooking", "ready", "out_for_delivery"] },
   { id: "done", label: "Done", statuses: ["served", "no_show", "declined", "expired", "cancelled"] },
 ] as const;
-
-const TONE: Record<string, "primary" | "success" | "warning" | "danger" | "neutral"> = {
-  requested: "warning", confirmed: "primary", preparing: "primary", cooking: "primary", ready: "success", out_for_delivery: "primary", served: "success", no_show: "danger", declined: "neutral", expired: "neutral", cancelled: "neutral",
-};
-const LABEL: Record<string, string> = {
-  requested: "Waiting for you", confirmed: "Confirmed", preparing: "Preparing (customer can still cancel)", cooking: "Cooking", ready: "Ready", out_for_delivery: "Out for delivery", served: "Served", no_show: "No-show", declined: "Declined", expired: "Expired (not answered)", cancelled: "Cancelled by customer",
-};
 
 /** P2-13: the restaurant's pre-orders. Customers appear by first name only. */
 export function RestaurantOrders() {
@@ -105,7 +98,7 @@ function OrderCard({ o }: { o: Order }) {
           {o.deliveryAddress ? <p className="text-sm text-ink">Deliver to: {o.deliveryAddress}{o.deliveryPin ? <> · <a href={pinMapsUrl(o.deliveryPin)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">Map pin</a></> : null}</p> : null}
           <p className="text-xs text-muted">Order {o.code}{o.respondBy && o.status === "requested" ? ` · answer by ${manilaDateTime(o.respondBy)}` : ""}</p>
         </div>
-        <Pill tone={TONE[o.status] ?? "neutral"}>{LABEL[o.status] ?? o.status}</Pill>
+        <Pill tone={ownerOrderWords(o).tone}>{ownerOrderWords(o).label}</Pill>
       </div>
       <ul className="mt-3 space-y-0.5 text-sm">
         {o.items.map((i, index) => <li key={index} className="flex justify-between gap-3"><span className="min-w-0 break-words">{i.qty} × {i.name}</span><span className="tabular-nums">{pesoExact(i.price * i.qty)}</span></li>)}
@@ -154,9 +147,6 @@ function OrderCard({ o }: { o: Order }) {
   );
 }
 
-const EVENT_TONE = { requested: "warning", accepted: "success", declined: "neutral", cancelled: "neutral", expired: "neutral" } as const;
-const EVENT_LABEL = { requested: "Waiting for you", accepted: "Accepted", declined: "Declined", cancelled: "Cancelled", expired: "Date passed (not answered)" } as const;
-
 /** P2-16: event-space inquiries. Answer with your terms and an optional online deposit (Q24), or a reason. */
 export function RestaurantEvents() {
   const [open, setOpen] = useState(true);
@@ -189,6 +179,7 @@ function EventCard({ e }: { e: EventRow }) {
   const [reason, setReason] = useState("");
   const deposit = depositText.trim() === "" ? 0 : fareCentavos(depositText);
   const today = manilaToday();
+  const words = ownerEventWords({ status: e.status, completed: e.completedAt !== null });
   return (
     <li className="rounded-card border border-line bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -196,7 +187,7 @@ function EventCard({ e }: { e: EventRow }) {
           <p className="font-bold text-ink">{e.occasion} · {countOf(e.guests, "guest")}</p>
           <p className="text-sm text-muted">{e.guestFirstName} · {dayText(e.date)} at {clockLabel(e.time)}</p>
         </div>
-        <Pill tone={EVENT_TONE[e.status]}>{EVENT_LABEL[e.status]}</Pill>
+        <Pill tone={words.tone}>{words.label}</Pill>
       </div>
       {e.message ? <p className="mt-2 rounded-input bg-cream p-2 text-sm">{e.message}</p> : null}
       {e.reply ? <p className="mt-2 text-sm text-muted">{e.cancelledBy === "restaurant" ? "Why you cancelled" : "Your answer"}: {e.reply}</p> : null}

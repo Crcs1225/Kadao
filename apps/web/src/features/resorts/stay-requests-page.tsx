@@ -7,7 +7,7 @@ import { useAction, useMutation, usePaginatedQuery } from "convex/react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
-import { button, card, ErrorNote, LoadOlder, PageTitle } from "@/features/tourist/tourist-ui";
+import { button, card, ErrorNote, LoadOlder, PageTitle, StayPill } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 
@@ -30,7 +30,7 @@ export function StayRequestsPage() {
         <ul className="grid items-start gap-4 xl:grid-cols-2">
           {rows.map((stay) => <li key={stay._id} className={`${card} space-y-2`}>
             <Link href={`/dashboard/stays/${stay.resortId}`} className="text-lg font-extrabold underline">{stay.resortName}</Link>
-            <p className="text-sm capitalize text-ink">{stay.completedAt !== null ? "completed" : stay.status} · {stay.roomName ?? "General inquiry"}</p>
+            <p className="flex flex-wrap items-center gap-2 text-sm text-ink"><StayPill stay={stay} /> {stay.roomName ?? "General inquiry"}</p>
             {stay.roomName && <p className="text-sm text-muted">{dayRange(stay.checkIn, stay.checkOut)}{stay.guests ? ` · ${countOf(stay.guests, "guest")}` : ""}</p>}
             {stay.stayPrice && <p className="text-sm font-bold">{pesoExact(stay.stayPrice.total)}</p>}
             {stay.closed ? <p className="rounded-input bg-warning-soft p-3 text-sm text-ink">{closedNote(stay.closed, stay.resortName)}{stay.closed.by === "partner" && stay.depositPaid ? " You get back everything you paid." : ""}</p> : null}

@@ -5,20 +5,17 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission } from "./lib/auth";
 import { stayHasEnded } from "./lib/stays";
 import { localDate } from "./lib/time";
-import { countOf, dayRange, unansweredAfter } from "@kadao/core";
+import { type BookingPhase, countOf, dayRange, eventWords, guideWords, orderWords, rideWords, type StatusTone, stayWords } from "@kadao/core";
 
 /**
  * One list of everything a tourist booked or ordered: rides, tours, stays, restaurant pre-orders,
- * event inquiries and guide tours. Each row says what it is, when, its status in plain words,
+ * event inquiries and guide tours. Each row says what it is, when, its status in plain words (core statusWords.ts),
  * what (if anything) the tourist should do next, and where to open it.
  */
 
 const PER_TYPE = 50;
 
 export type BookingType = "ride" | "tour" | "stay" | "restaurant" | "event" | "guide";
-/** upcoming: still ahead · active: happening now · past: done · closed: cancelled, declined or expired. */
-export type Phase = "upcoming" | "active" | "past" | "closed";
-type Tone = "primary" | "success" | "warning" | "danger" | "neutral";
 
 type Row = {
   key: string;
@@ -27,9 +24,9 @@ type Row = {
   detail: string;
   /** When it happens (ms); used to sort upcoming first, then most recent. */
   at: number;
-  phase: Phase;
+  phase: BookingPhase;
   status: string;
-  tone: Tone;
+  tone: StatusTone;
   /** Total the tourist pays or paid (centavos), if known. */
   amount: number | null;
   /** The next step for the tourist, if any (pay, pay the deposit…). */
@@ -62,14 +59,13 @@ async function rides(ctx: QueryCtx, touristId: Id<"profiles">, today: string): P
     }
     // A ride booked for another day has its driver, but nobody is on the way yet.
     const later = b.status === "accepted" && b.pickupAt !== undefined && localDate(b.pickupAt) > today;
-    const s = later ? { label: "Driver confirmed", phase: "upcoming" as const, tone: "success" as const } : RIDE[b.status] ?? RIDE.offering!;
-    const scheduled = b.dispatchScheduled && b.status === "offering";
+    const s = rideWords({ status: b.status, scheduled: b.dispatchScheduled, later });
     const done = b.status === "completed";
     const boat = b.pickupPlace?.startsWith("boat:") ?? false;
     out.push({
       key: `b:${b._id}`, type: b.kind === "tour" ? "tour" : "ride", title,
       detail: `${b.returnOf ? "Way back · " : ""}From ${b.pickup}`,
-      at: b.pickupAt ?? b._creationTime, phase: s.phase, status: scheduled ? "Scheduled" : s.label, tone: s.tone,
+      at: b.pickupAt ?? b._creationTime, phase: s.phase, status: s.label, tone: s.tone,
       amount: b.quote.total, action: b.status === "pending_payment" ? b.quote.prepaid ? "Pay for the ride" : "Pay the booking fee" : null,
       href: b.status === "pending_payment" ? `/dashboard/checkout/${b._id}` : `/dashboard/bookings/${b._id}`,
       canRate: done && b.driverId !== null && (await ctx.db.query("reviews").withIndex("by_bookingId", (q) => q.eq("bookingId", b._id)).first()) === null,
@@ -79,16 +75,6 @@ async function rides(ctx: QueryCtx, touristId: Id<"profiles">, today: string): P
   }
   return out;
 }
-
-const RIDE: Record<string, { label: string; phase: Phase; tone: Tone }> = {
-  pending_payment: { label: "Unpaid", phase: "upcoming", tone: "warning" },
-  offering: { label: "Finding a driver", phase: "upcoming", tone: "primary" },
-  accepted: { label: "Driver assigned", phase: "active", tone: "primary" },
-  in_progress: { label: "On the trip", phase: "active", tone: "primary" },
-  completed: { label: "Completed", phase: "past", tone: "success" },
-  cancelled: { label: "Cancelled", phase: "closed", tone: "neutral" },
-  no_show: { label: "No-show", phase: "closed", tone: "danger" },
-};
 
 async function stays(ctx: QueryCtx, touristId: Id<"profiles">, today: string): Promise<Row[]> {
   const rows = await ctx.db.query("resortBookings").withIndex("by_touristId", (q) => q.eq("touristId", touristId)).order("desc").take(PER_TYPE);
@@ -100,12 +86,7 @@ async function stays(ctx: QueryCtx, touristId: Id<"profiles">, today: string): P
     const room = b.roomId ? await ctx.db.get("rooms", b.roomId) : null;
     const ended = b.completedAt !== undefined || b.checkOut < today;
     const depositDue = b.status === "confirmed" && b.stayQuote !== undefined && b.chargeId === undefined && b.completedAt === undefined && b.checkIn >= today;
-    let s: { label: string; phase: Phase; tone: Tone };
-    if (depositDue) s = { label: "Waiting for your deposit", phase: "upcoming", tone: "warning" };
-    else if (b.status === "inquiry") s = { label: b.reply ? "Answered" : "Inquiry sent", phase: b.reply ? "past" : "upcoming", tone: "neutral" };
-    else if (b.status === "requested") s = unansweredAfter(b.checkIn, today) ? { label: "Not answered", phase: "closed", tone: "neutral" } : { label: "Waiting for the place", phase: "upcoming", tone: "warning" };
-    else if (b.status === "confirmed") s = ended ? { label: "Stayed", phase: "past", tone: "success" } : b.checkIn <= today ? { label: "Checked in", phase: "active", tone: "primary" } : { label: "Confirmed", phase: "upcoming", tone: "success" };
-    else s = { label: b.status === "declined" ? "Declined" : "Cancelled", phase: "closed", tone: "neutral" };
+    const s = stayWords({ status: b.status, checkIn: b.checkIn, checkOut: b.checkOut, done: b.completedAt !== undefined, answered: Boolean(b.reply), depositDue, closedBy: b.closed?.by }, today);
     out.push({
       key: `s:${b._id}`, type: "stay", title: resort?.name ?? "Stay",
       detail: b.roomId ? `${room?.name ?? "Room"} · ${dayRange(b.checkIn, b.checkOut)}` : "General inquiry",
@@ -119,20 +100,6 @@ async function stays(ctx: QueryCtx, touristId: Id<"profiles">, today: string): P
   return out;
 }
 
-const ORDER: Record<string, { label: string; phase: Phase; tone: Tone }> = {
-  pending_payment: { label: "Unpaid", phase: "upcoming", tone: "warning" },
-  requested: { label: "Waiting for the restaurant", phase: "upcoming", tone: "warning" },
-  confirmed: { label: "Confirmed", phase: "upcoming", tone: "success" },
-  preparing: { label: "Being prepared", phase: "active", tone: "primary" },
-  cooking: { label: "Cooking", phase: "active", tone: "primary" },
-  ready: { label: "Ready", phase: "active", tone: "success" },
-  out_for_delivery: { label: "On the way", phase: "active", tone: "primary" },
-  served: { label: "Done", phase: "past", tone: "success" },
-  no_show: { label: "No-show", phase: "closed", tone: "danger" },
-  declined: { label: "Declined · refunded", phase: "closed", tone: "neutral" },
-  expired: { label: "Not answered · refunded", phase: "closed", tone: "neutral" },
-  cancelled: { label: "Cancelled", phase: "closed", tone: "neutral" },
-};
 const HOW = { dine_in: "Dine-in", pickup: "Pickup", delivery: "Delivery" } as const;
 
 async function orders(ctx: QueryCtx, touristId: Id<"profiles">): Promise<Row[]> {
@@ -143,7 +110,7 @@ async function orders(ctx: QueryCtx, touristId: Id<"profiles">): Promise<Row[]> 
     // An unpaid order that was dropped never existed for the customer.
     if (o.status === "cancelled" && !o.chargeId) continue;
     if (!names.has(o.restaurantId)) names.set(o.restaurantId, (await ctx.db.get("restaurants", o.restaurantId))?.name ?? "Restaurant");
-    const s = ORDER[o.status] ?? ORDER.requested!;
+    const s = orderWords({ status: o.status, fulfillment: o.fulfillment ?? "dine_in", cancelledBy: o.cancelledBy });
     const dishes = o.items.reduce((n, i) => n + i.qty, 0);
     out.push({
       key: `o:${o._id}`, type: "restaurant", title: names.get(o.restaurantId)!,
@@ -162,18 +129,14 @@ async function events(ctx: QueryCtx, touristId: Id<"profiles">, today: string): 
   const out: Row[] = [];
   for (const e of rows) {
     const r = await ctx.db.get("restaurants", e.restaurantId);
-    const past = e.date < today;
-    const s: { label: string; phase: Phase; tone: Tone } =
-      e.status === "requested" ? (unansweredAfter(e.date, today) ? { label: "Not answered", phase: "closed", tone: "neutral" } : { label: "Waiting for the place", phase: "upcoming", tone: "warning" })
-        : e.status === "accepted" ? (past ? { label: "Done", phase: "past", tone: "success" } : { label: "Accepted", phase: "upcoming", tone: "success" })
-          : { label: e.status === "declined" ? "Declined" : "Cancelled", phase: "closed", tone: "neutral" };
+    const s = eventWords({ status: e.status, date: e.date, completed: e.completedAt !== undefined }, today);
     const deposit = e.deposit ?? 0;
     const depositDue = e.status === "accepted" && deposit > 0 && !e.chargeId && e.date > today;
     out.push({
       key: `e:${e._id}`, type: "event", title: `${e.occasion} · ${r?.name ?? "Restaurant"}`, detail: countOf(e.guests, "guest"),
       at: manilaAt(e.date, e.time), phase: s.phase, status: s.label, tone: s.tone,
       amount: deposit > 0 ? deposit + (e.bookingFee ?? 0) : null, action: depositDue ? "Pay the deposit" : null, href: `/dashboard/restaurants/events/${e._id}`,
-      canRate: false, again: e.status === "accepted" && past ? `/dashboard/restaurants/${e.restaurantId}` : null,
+      canRate: false, again: s.phase === "past" ? `/dashboard/restaurants/${e.restaurantId}` : null,
     });
   }
   return out;
@@ -185,11 +148,8 @@ async function guideTours(ctx: QueryCtx, touristId: Id<"profiles">, today: strin
   for (const g of rows) {
     const guide = await ctx.db.get("guides", g.guideId);
     const profile = guide ? await ctx.db.get("profiles", guide.profileId) : null;
-    const s: { label: string; phase: Phase; tone: Tone } =
-      g.status === "requested" ? (unansweredAfter(g.date, today) ? { label: "Not answered", phase: "closed", tone: "neutral" } : { label: "Waiting for the guide", phase: "upcoming", tone: "warning" })
-        : g.status === "accepted" ? (g.date === today ? { label: "Today", phase: "active", tone: "primary" } : g.date < today ? { label: "Done", phase: "past", tone: "success" } : { label: "Accepted", phase: "upcoming", tone: "success" })
-          : g.status === "completed" ? { label: "Completed", phase: "past", tone: "success" }
-            : { label: g.status === "declined" ? "Declined" : "Cancelled", phase: "closed", tone: "neutral" };
+    const feeDue = Boolean(g.fee) && !g.chargeId;
+    const s = guideWords({ status: g.status, date: g.date, feeDue, closedBy: g.closed?.by }, today);
     out.push({
       key: `g:${g._id}`, type: "guide", title: `Guide: ${profile?.name ?? "Local guide"}`,
       detail: `${g.groupSize} ${g.groupSize === 1 ? "person" : "people"} · ${g.request.kind === "fullDay" ? "Full day" : `${g.request.hours} h`} · cash to the guide`,
@@ -201,7 +161,7 @@ async function guideTours(ctx: QueryCtx, touristId: Id<"profiles">, today: strin
   return out;
 }
 
-const PHASE_ORDER: Record<Phase, number> = { active: 0, upcoming: 1, past: 2, closed: 3 };
+const PHASE_ORDER: Record<BookingPhase, number> = { active: 0, upcoming: 1, past: 2, closed: 3 };
 
 /** Everything the tourist booked or ordered, most relevant first: happening now, then upcoming (soonest first), then past. */
 export const list = query({

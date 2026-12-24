@@ -1,6 +1,6 @@
 "use client";
 
-import { dayRange, dayText } from "@kadao/core";
+import { dayRange, dayText, ownerStayWords, pickupWords } from "@kadao/core";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { dialogActions } from "@/components/ui/dialog-styles";
@@ -39,14 +39,6 @@ import { CheckInScanButton } from "@/features/check-in/check-in-scanner";
 import { needsCheckInScan } from "@kadao/core";
 
 export type ResortSection = "bookings" | "calendar" | "rooms" | "reviews" | "listing";
-
-const PICKUP_STATUS: Record<string, string> = {
-  offering: "Finding a driver",
-  accepted: "Driver on the way",
-  in_progress: "On the way to you",
-  completed: "Arrived",
-  cancelled: "Cancelled",
-};
 
 const HEADERS: Record<ResortSection, { title: string; summary: string }> = {
   bookings: { title: "Bookings", summary: "Answer guest requests and inquiries, follow confirmed stays and driver pick-ups." },
@@ -136,7 +128,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
     stayCol.accessor((r) => r.roomName ?? "Room", { id: "room", header: "Room" }),
     stayCol.accessor("checkIn", { header: "Check-in", meta: { className: "whitespace-nowrap" }, cell: ({ getValue }) => dayText(getValue()) }),
     stayCol.accessor("checkOut", { header: "Check-out", meta: { className: "whitespace-nowrap" }, cell: ({ getValue }) => dayText(getValue()) }),
-    stayCol.accessor((r) => r.completedAt !== null ? "Completed" : r.checkOut <= today ? "Ready to complete" : "Confirmed", {
+    stayCol.accessor((r) => ownerStayWords(r.completedAt !== null ? "completed" : r.checkOut <= today ? "to_complete" : "confirmed").label, {
       id: "status", header: "Status",
       cell: ({ row: { original: r }, getValue }) => <Pill tone={r.completedAt !== null ? "success" : r.checkOut <= today ? "warning" : "primary"}>{getValue()}</Pill>,
     }),
@@ -144,7 +136,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
       id: "action", header: "Action",
       cell: ({ row: { original: r } }) => (
         <>
-          {r.completedAt !== null ? <span className="text-muted">—</span> : r.checkOut <= today && !r.isManual && needsCheckInScan(r.checkIn) && !(r.checkedInAt !== null && r.checkOut < today) ? <span className={`text-xs font-semibold ${r.checkedInAt !== null ? "text-primary" : "text-warning"}`}>{r.checkedInAt !== null ? "Checked in · scan the guest's QR at check-out" : "Not checked in · scan the guest's QR"}</span> : r.checkedInAt !== null && r.checkOut > today ? <Pill tone="success">Checked in</Pill> : r.checkOut <= today ? <Button type="button" disabled={pending !== null} variant="outline" onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>Mark completed</Button> : r.pickupBookingId ? <Pill tone="primary">{PICKUP_STATUS[r.pickupStatus ?? ""] ?? r.pickupStatus}</Pill> : r.isManual ? <span className="text-xs text-muted">Manual booking</span> : r.checkIn === today ? <Button type="button" disabled={pending !== null || pickup.busy !== null} variant="soft" onClick={() => void pickup.reviewPickup(r._id)}>{pickup.busy === r._id ? "Reviewing pick-up..." : "Request a pick-up"}</Button> : <span className="text-xs text-muted">Pick-up available on check-in day</span>}
+          {r.completedAt !== null ? <span className="text-muted">—</span> : r.checkOut <= today && !r.isManual && needsCheckInScan(r.checkIn) && !(r.checkedInAt !== null && r.checkOut < today) ? <span className={`text-xs font-semibold ${r.checkedInAt !== null ? "text-primary" : "text-warning"}`}>{r.checkedInAt !== null ? "Checked in · scan the guest's QR at check-out" : "Not checked in · scan the guest's QR"}</span> : r.checkedInAt !== null && r.checkOut > today ? <Pill tone="success">Checked in</Pill> : r.checkOut <= today ? <Button type="button" disabled={pending !== null} variant="outline" onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>Mark completed</Button> : r.pickupBookingId ? <Pill tone="primary">{pickupWords(r.pickupStatus ?? "offering").label}</Pill> : r.isManual ? <span className="text-xs text-muted">Manual booking</span> : r.checkIn === today ? <Button type="button" disabled={pending !== null || pickup.busy !== null} variant="soft" onClick={() => void pickup.reviewPickup(r._id)}>{pickup.busy === r._id ? "Reviewing pick-up..." : "Request a pick-up"}</Button> : <span className="text-xs text-muted">Pick-up available on check-in day</span>}
           {r.completedAt === null && r.checkIn >= today && !r.pickupBookingId ? <div className="mt-2 font-normal"><CancelWithReason label="Cancel stay" confirmLabel="Cancel this stay" note={r.depositPaid ? "The guest gets the deposit and Kadao's fee back in full." : "The dates open again."} onCancel={(reason) => cancelByPlace({ resortBookingId: r._id, reason })} /></div> : null}
         </>
       ),
@@ -276,7 +268,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
                 {activePickups.map((r) => (
                   <li key={r._id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                     <span><b>{r.guestFirstName}</b> · {r.roomName}</span>
-                    <Pill tone="primary">{PICKUP_STATUS[r.pickupStatus ?? ""]}</Pill>
+                    <Pill tone="primary">{pickupWords(r.pickupStatus ?? "offering").label}</Pill>
                   </li>
                 ))}
               </ul>

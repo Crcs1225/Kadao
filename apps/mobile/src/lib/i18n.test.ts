@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkPassword, PARTNER_FORMS, TRIP_LABEL, VEHICLE_LABEL } from '@kadao/core';
+import { checkPassword, PARTNER_FORMS, STATUS_LABELS, TRIP_LABEL, VEHICLE_LABEL } from '@kadao/core';
 import { describe, expect, it } from 'vitest';
 
 import { FIL } from './fil';
@@ -43,6 +43,11 @@ describe('Filipino translations (R-12)', () => {
     for (const f of Object.values(PARTNER_FORMS)) labels.push(f.title, f.intro, f.need, f.terms, ...f.files.map((x) => x.label), ...f.fields.flatMap((x) => [x.label, ...(x.hint ? [x.hint] : []), ...(x.choices ?? []).map((c) => c.label)]));
     expect(labels.length).toBeGreaterThan(40);
     expect(labels.filter((text) => FIL[text] === undefined)).toEqual([]);
+  });
+
+  it('cover every booking status word', () => {
+    expect(STATUS_LABELS.length).toBeGreaterThan(25);
+    expect(STATUS_LABELS.filter((text) => FIL[text] === undefined)).toEqual([]);
   });
 
   it('leave no plain English text on the tourist booking screens', () => {

@@ -70,6 +70,7 @@ describe("restaurant pre-orders (P2-13)", () => {
     const owner = await signInAs(t, "restaurant");
     await owner.mutation(api.restaurantOrders.respond, { orderId, accept: true });
     const r = await tourist.mutation(api.restaurantOrders.cancel, { orderId });
+    expect((await tourist.query(api.restaurantOrders.get, { orderId })).cancelledBy).toBe("customer");
     expect(r.refunded).toMatchObject({ toMethod: 75000, toCredit: 0, method: "maya" });
     expect(await charge(t, orderId)).toMatchObject({ status: "refunded", refunded: 75000 });
 

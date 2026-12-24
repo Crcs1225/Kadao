@@ -1,7 +1,7 @@
 import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { closedNote, dayText } from '@kadao/core';
+import { closedNote, dayText, guideStatusWords, guideWords } from '@kadao/core';
 import { useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { router } from 'expo-router';
@@ -10,19 +10,14 @@ import { Box } from '@/components/ui/gluestack';
 
 import { ChipRow, SummaryRow, Badge, Button, Card, Chip, EmptyState, ErrorText, Header, Input, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
+import { manilaToday } from '@/lib/time';
 import { clockLabel, whenLabel } from '@/lib/time';
 import { CheckInPassButton } from '@/features/check-in/check-in-pass';
 
 type Booking = FunctionReturnType<typeof api.guides.touristHistory>['page'][number];
 type Filter = 'all' | Booking['status'];
 
-const STATUS: Record<Booking['status'], { label: string; tone: 'warning' | 'success' | 'neutral' | 'primary' }> = {
-  requested: { label: 'Waiting for the guide', tone: 'warning' },
-  accepted: { label: 'Accepted', tone: 'success' },
-  declined: { label: 'Declined', tone: 'neutral' },
-  cancelled: { label: 'Cancelled', tone: 'neutral' },
-  completed: { label: 'Done', tone: 'primary' },
-};
+const STATUSES: Booking['status'][] = ['requested', 'accepted', 'declined', 'cancelled', 'completed'];
 
 /** The tourist's guide requests and tours: cancel before the day, rate after it. */
 export function MyGuideToursScreen() {
@@ -33,7 +28,7 @@ export function MyGuideToursScreen() {
       <Box className="gap-4 px-6">
         <ChipRow>
           <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
-          {(Object.keys(STATUS) as Booking['status'][]).map((s) => <Chip key={s} label={STATUS[s].label} selected={filter === s} onPress={() => setFilter(s)} />)}
+          {STATUSES.map((s) => <Chip key={s} label={guideStatusWords(s).label} selected={filter === s} onPress={() => setFilter(s)} />)}
         </ChipRow>
         {status === 'LoadingFirstPage' ? <Loading /> : null}
         {status !== 'LoadingFirstPage' && results.length === 0 ? <EmptyState inset={false} title="No guide tours yet" body="Pick a guide and an open day." /> : null}
@@ -54,7 +49,7 @@ function TourCard({ b }: { b: Booking }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Accepted is not confirmed until Kadao's fee is paid.
-  const s = b.feeDue ? { label: 'Fee to pay', tone: 'warning' as const } : b.status === 'accepted' ? { label: 'Confirmed', tone: 'success' as const } : STATUS[b.status];
+  const s = guideWords({ ...b, closedBy: b.closed?.by }, manilaToday());
   const canCancel = b.canCancel;
   const act = (fn: () => Promise<unknown>) => {
     setBusy(true);
