@@ -29,7 +29,7 @@ The Philippine Data Privacy Act of 2012 (RA 10173) and NPC rules apply. Confirm 
 | Free-listing inquiry: name, mobile, dates, guests, message | Anyone who sends one, with consent | Pass it to that resort or restaurant | That business; admins | 180 days |
 | Saved ride: places, date and time | Tourists | Remind them when a ride can be booked | The tourist; admins see it in the data console and as totals | 7 days after the reminder, at most 90 days; deleted with the account |
 | Access request: name, mobile, email, business, message | People who want to work with Kadao | Call them back | Admins | 90 days after it is closed; spam 30 days |
-| Visits from shared links (random id and source only) | Visitors | Show businesses how people found them | Totals only | 180 days |
+| Listing views, contact taps and visits from shared links (random id and source only; the website asks first, the app counts without asking and the privacy policy says so) | Visitors | Show businesses how people found them | Totals only | 180 days |
 | Bot check: IP address and technical details of the browser or phone | Anyone who sends a guarded form or signs in with a Kadao password, once switched on | Keep bots out (SEC-01) | Cloudflare. Kadao keeps only a hash of the phone, email or username | Kadao: used at once, at most about an hour; per the provider on its side |
 | Reviews | Tourists | Trust | Public (first name + initial) | Until deleted by user/admin |
 

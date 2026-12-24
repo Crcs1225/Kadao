@@ -8,7 +8,7 @@ import { AnalyticsSettings } from "./analytics-settings";
  * texts before the public launch.
  */
 
-export const LEGAL_UPDATED = "16 December 2026";
+export const LEGAL_UPDATED = "24 December 2026";
 
 /** Where people reach Kadao about these terms, their data, or a refund. */
 export const SUPPORT_EMAIL = "support@kadao.app";
@@ -76,7 +76,7 @@ export function TermsPage() {
       { id: "accounts", title: "Your account", body: <>
         <ul>
           <li>Give true details and keep your sign-in private. You are responsible for bookings made from your account.</li>
-          <li>You must be at least 13 years old, and 18 to pay online or to register a business. If you are under 18, use Kadao only with the permission of a parent or guardian, who makes the bookings and payments.</li>
+          <li>You must be at least 18 years old to have a Kadao account. Children can travel with you, but an adult makes the booking and the payment.</li>
           <li>We may suspend an account that breaks these terms, puts someone at risk, or abuses refunds or promotions. You can ask why and ask for a review.</li>
         </ul>
       </> },
@@ -142,7 +142,9 @@ export function PrivacyPage() {
           <li><strong>Messages:</strong> what you write in a booking chat with your driver, resort or restaurant, and whom you block there.</li>
           <li><strong>Inquiries to a free listing:</strong> your name, mobile number, dates, guests and message. With your consent we pass them to that resort or restaurant. They are deleted after 180 days.</li>
           <li><strong>Asking to work with Kadao:</strong> your name, mobile number, email, business name and message, used only to contact you. Deleted 90 days after we close the request.</li>
-          <li><strong>Optional visit analytics:</strong> if you allow it, we count listing views, contact taps and shared-link visits using a random browser ID and the referring site or campaign tags. Visit records are deleted after 180 days. Weekend Guide link clicks are kept as daily totals for about a month.</li>
+          <li><strong>Visit counts on the website (optional):</strong> if you allow it, we count listing views, contact taps and shared-link visits using a random browser ID and the referring site or campaign tags. Visit records are deleted after 180 days.</li>
+          <li><strong>Visit counts in the app:</strong> the app counts when you open a resort or restaurant or tap one of its contact links, so we can show a business how many people found it on Kadao. It uses a random ID kept on your phone. We do not save your name or account with these counts, and we do not use them for ads. Visit records are deleted after 180 days.</li>
+          <li><strong>Weekend Guide clicks:</strong> kept as daily totals for about a month.</li>
           <li><strong>Bolinao Weekend Guide:</strong> we use the email you provide to send the guide. If you allow analytics, we also record the referring site or campaign tags with your request. We keep your request for 30 days after we send the guide. If you separately confirm email updates, we keep your subscription for up to 12 months. The email preferences link lets you remove your address.</li>
           <li><strong>Check against bots:</strong> when you sign in or send a form, Cloudflare Turnstile may look at technical details of your browser or phone, such as its IP address, to tell people from bots. Kadao receives only whether the check passed.</li>
           <li><strong>&quot;Notify me&quot; for a service that is coming soon:</strong> your email. We send a link to confirm it, then one email when the service opens, and then delete it. Unconfirmed addresses are deleted after 7 days, and every address after 12 months. A link in each email removes it at once.</li>
@@ -205,7 +207,7 @@ export function DeleteAccountHelpPage() {
 
 export function CookiesPage() {
   return (
-    <LegalPage title="Cookies and storage" intro="Kadao uses browser storage for sign-in, site features and optional visit analytics." sections={[
+    <LegalPage title="Cookies and storage" intro="Kadao uses browser storage for sign-in, site features and optional visit analytics. This page is about the website. The privacy policy explains what the app counts." sections={[
       { id: "needed", title: "Needed to work", body: <ul><li><strong>Sign-in cookies</strong> keep you signed in securely. Without them you cannot use your account.</li><li><strong>Cloudflare Turnstile</strong> may run when you sign in or send a form, to keep bots out. It may keep a short-lived cookie or similar storage for that check. It is not used for ads.</li></ul> },
       { id: "device", title: "Stored on your device", body: <ul><li><strong>Restaurant cart:</strong> the cart is kept in this browser so it survives signing in. Clearing site data empties it.</li><li><strong>Optional analytics:</strong> if you allow it, Kadao uses a random browser ID, the referring site or campaign tags, and markers that prevent duplicate counts. The ID and attribution expire after 30 days. We use the data to count listing views, contact taps, and guide clicks. We may attach the attribution to a guide request you submit.</li><li><strong>Analytics preference:</strong> we remember your choice in this browser until you change it or clear site data.</li></ul> },
       { id: "control", title: "Your choices", body: <><p>Declining analytics stops optional tracking and clears its data from this browser. You can also clear cookies and site data in your browser settings. Blocking sign-in cookies signs you out.</p><AnalyticsSettings /></> },

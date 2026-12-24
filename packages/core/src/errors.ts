@@ -12,7 +12,7 @@ type Details = Record<string, unknown> & { code: string };
 const PERSONAL_DETAILS: Record<string, string> = {
   name: "Enter your name (2 to 80 characters).",
   phone: "Enter a Philippine mobile number, e.g. 0917 123 4567.",
-  birthday: "Enter a valid birthday (13 or older).",
+  birthday: "Enter a valid birthday (18 or older).",
   address: "Enter at least the town or city and province.",
   emergencyContact: "Enter the emergency contact's name and Philippine mobile number.",
   email: "Enter a valid email address, or leave it empty.",
