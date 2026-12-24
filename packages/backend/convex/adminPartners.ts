@@ -11,6 +11,7 @@ import { addNotification, notifyBooking } from "./lib/notifications";
 import { requireInTown, requireNotAboutMe } from "./lib/town";
 import { strikeSummary } from "./lib/reliability";
 import { assertDate, pageOptions } from "./lib/adminPages";
+import { deletePaperFile, requireExpiry } from "./lib/papers";
 import { deletePapersOf, refreshTrusted } from "./lib/trust";
 import { pinnedStays } from "./catalog";
 
@@ -92,8 +93,12 @@ export const setResortPermit = mutation({
     const resort = await ctx.db.get("resorts", args.resortId);
     requireInTown(resort, me, "unknown_resort");
     requireNotAboutMe(me, resort.ownerId);
-    if (args.permit?.expiresOn) assertDate(args.permit.expiresOn);
-    await ctx.db.patch("resorts", resort._id, { permit: args.permit });
+    if (args.permit?.status === "on_file" && args.permit.expiresOn) requireExpiry(args.permit.expiresOn, "permit");
+    else if (args.permit?.expiresOn) assertDate(args.permit.expiresOn);
+    // The file of an earlier permit no longer matches what is on file: delete it, as for restaurants.
+    const replaced = !args.permit || (resort.permit?.status === "on_file" && resort.permit.expiresOn !== args.permit.expiresOn);
+    if (replaced) await deletePaperFile(ctx, resort.permitFileId);
+    await ctx.db.patch("resorts", resort._id, { permit: args.permit, permitNotice: undefined, ...(replaced ? { permitFileId: undefined } : {}) });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.set_permit", entity: "resorts", entityId: resort._id, detail: args.permit ? `${args.permit.status}, expires ${args.permit.expiresOn ?? "none"}` : "removed" });
     const [title, body] = !args.permit
       ? ["Business permit taken off", `Kadao took the permit of ${resort.name} off. Upload the current permit in Listing.`]

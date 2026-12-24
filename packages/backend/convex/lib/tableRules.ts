@@ -58,11 +58,11 @@ export const TABLE_RULES: Record<TableNames, TableRule> = {
   freePeople: clear("Name, photo and contacts of a free-listed guide or driver"),
 
   // ── stays, food, guides ──
-  resorts: clear("The owner, the business contacts and the permit", { subject: ["ownerId"], actor: ["payoutsPaused.by"] }),
+  resorts: clear("The owner, the business contacts and the permit", { subject: ["ownerId"], actor: ["payoutsPaused.by"], keep: ["expiredPapers"] }),
   resortBookings: clear("Stays, contact details and messages", { subject: ["touristId"] }),
   stayReviews: clear("The guest's review, with photos", { subject: ["authorId"] }),
   stayRefundRequests: clear("Why a guest asked for the deposit back", { subject: ["touristId"], actor: ["decidedBy"] }),
-  restaurants: clear("The owner, the business contacts and the permit", { subject: ["ownerId"], actor: ["payoutsPaused.by"] }),
+  restaurants: clear("The owner, the business contacts and the permit", { subject: ["ownerId"], actor: ["payoutsPaused.by"], keep: ["expiredPapers"] }),
   restaurantOrders: clear("Orders and the delivery address", { subject: ["touristId"] }),
   restaurantRiders: clear("A rider's name, mobile, plate and photo"),
   liveRiderLocations: clear("A rider's live position"),
@@ -75,7 +75,7 @@ export const TABLE_RULES: Record<TableNames, TableRule> = {
   checkIns: clear("When the customer arrived and finished", { subject: ["touristId"], actor: ["scannedBy", "finishedBy"] }),
   spotPhotos: clear("Photos a visitor shared", { subject: ["authorId"] }),
   partnerStrikes: clear("Bookings a partner cancelled or did not answer", { actor: ["excused.by"] }),
-  partnerPapers: clear("Kadao Trusted papers", { subject: ["sentBy"], actor: ["decidedBy"] }),
+  partnerPapers: clear("Kadao Trusted papers", { subject: ["sentBy"], actor: ["decidedBy"], keep: ["expiredPapers"] }),
   partnerApplications: clear("Applications and their papers", { subject: ["profileId"], actor: ["decidedBy"], keep: ["closedApplications"] }),
 
   // ── chat and problem reports ──

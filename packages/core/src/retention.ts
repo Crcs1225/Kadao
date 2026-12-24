@@ -12,6 +12,8 @@ export const RETENTION_DAYS = {
   closedBugReports: 180,
   /** Papers and answers of an application that was not approved. */
   closedApplications: 30,
+  /** Permits, clearances and Kadao Trusted papers, after they expired (a permit's date stays on record). */
+  expiredPapers: 60,
   /** Requests for access that were closed. */
   closedAccessRequests: 90,
   spamAccessRequests: 30,

@@ -64,6 +64,7 @@ describe("resort permit upload and reminders (P1-13)", () => {
     const admin = await signInAs(t, "admin");
     const fileId = await owner.action(api.media.upload, { purpose: "resort_permit", mime: "application/pdf", bytes: new TextEncoder().encode("%PDF-1.4 permit").buffer });
     await expect(owner.mutation(api.resortPermits.submit, { fileId, expiresOn: day(-1) })).rejects.toThrow(/invalid_permit_expiry/);
+    await expect(owner.mutation(api.resortPermits.submit, { fileId, expiresOn: day(4 * 366) })).rejects.toThrow(/invalid_permit_expiry/);
     const expiresOn = day(40);
     await owner.mutation(api.resortPermits.submit, { fileId, expiresOn });
     expect((await owner.query(api.resortPermits.mine, {})).upload).toMatchObject({ status: "submitted", expiresOn });
@@ -87,10 +88,39 @@ describe("resort permit upload and reminders (P1-13)", () => {
     expect(await titles()).toContain("Business permit expires in 30 days");
     expect(await runOn(41)).toBeGreaterThanOrEqual(1);
     expect(await titles()).toContain("Business permit expired");
+    // The admins are told too, as for restaurants.
+    expect((await titles()).some((title) => title.startsWith("Business permit expired: "))).toBe(true);
     // The same notice is not sent twice.
     const before = (await titles()).length;
     await runOn(41);
     expect((await titles()).length).toBe(before);
+
+    // 60 days after the date the file is deleted; the date stays on record.
+    const listing = () => t.run(async (ctx) => (await ctx.db.get("resorts", resortId))!);
+    const fileOnRecord = (await listing()).permitFileId!;
+    await runOn(100);
+    expect((await listing()).permitFileId).toBe(fileOnRecord);
+    await runOn(101);
+    expect(await listing()).toMatchObject({ permit: { status: "on_file", expiresOn } });
+    expect((await listing()).permitFileId).toBeUndefined();
+    expect(await t.run((ctx) => ctx.db.system.get("_storage", fileOnRecord))).toBeNull();
+  });
+
+  it("an admin who records another permit drops the old file; saving the same one keeps it", async () => {
+    const t = await seededBackend();
+    const { resortId } = await ownerSetup(t);
+    const admin = await signInAs(t, "admin");
+    const permitFileId = await t.run(async (ctx) => {
+      const id = await ctx.storage.store(new Blob(["permit"], { type: "image/jpeg" }));
+      await ctx.db.patch("resorts", resortId, { permit: { status: "on_file", expiresOn: day(100) }, permitFileId: id });
+      return id;
+    });
+    const stored = () => t.run((ctx) => ctx.db.system.get("_storage", permitFileId));
+    await admin.mutation(api.adminPartners.setResortPermit, { resortId, permit: { status: "on_file", expiresOn: day(100) } });
+    expect(await stored()).not.toBeNull();
+    await admin.mutation(api.adminPartners.setResortPermit, { resortId, permit: { status: "on_file", expiresOn: day(400) } });
+    expect(await stored()).toBeNull();
+    expect((await t.run((ctx) => ctx.db.get("resorts", resortId)))!.permitFileId).toBeUndefined();
   });
 
   it("a rejected upload tells the owner why", async () => {

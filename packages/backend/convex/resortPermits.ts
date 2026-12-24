@@ -1,17 +1,13 @@
-import { attachOwnedUpload } from "./media";
-import { dayText, permitNoticeDue } from "@kadao/core";
+import { dayText } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
-import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
-import { isStayDate } from "./lib/stayInventory";
-import { localDate } from "./lib/time";
+import { deletePaperFile, dropExpiredPermitFiles, rejectionNote, remindPaper, requireExpiry, requireNotLapsed, takePaperFile, tellAdmins } from "./lib/papers";
 import { ownResort } from "./lib/stays";
 import { privateMediaUrl } from "./lib/privateMedia";
-import { addNotification, notifyBooking } from "./lib/notifications";
-import { notifyActiveRoles } from "./lib/notify";
+import { notifyBooking } from "./lib/notifications";
 import { requireNotAboutMe } from "./lib/town";
 
 /**
@@ -19,12 +15,6 @@ import { requireNotAboutMe } from "./lib/town";
  * date; the Kadao admin checks it and puts it on file (which makes the place verified). The owner is
  * reminded 30, 7 and 1 days before it expires, and told when it lapses (the tier drops by itself).
  */
-
-const MAX_PERMIT_BYTES = 10 * 1024 * 1024;
-
-async function deleteFile(ctx: MutationCtx, id: Id<"_storage"> | undefined) {
-  if (id && (await ctx.db.system.get("_storage", id))) await ctx.storage.delete(id);
-}
 
 // ───────────────────────── owner ─────────────────────────
 
@@ -48,16 +38,10 @@ export const submit = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { me, resort } = await ownResort(ctx);
-    const meta = await ctx.db.system.get("_storage", args.fileId);
-    const type = meta?.contentType ?? "";
-    if (!meta || meta.size > MAX_PERMIT_BYTES || !(type.startsWith("image/") || type === "application/pdf")) {
-      throw new ConvexError({ code: "invalid_permit_file" });
-    }
-    if (resort.permitUpload?.fileId !== args.fileId) await attachOwnedUpload(ctx, args.fileId, me._id, "resort_permit");
-    if (!isStayDate(args.expiresOn) || args.expiresOn < localDate(Date.now())) throw new ConvexError({ code: "invalid_permit_expiry" });
-    if (resort.permitUpload && resort.permitUpload.fileId !== args.fileId) await deleteFile(ctx, resort.permitUpload.fileId);
+    requireExpiry(args.expiresOn, "permit");
+    await takePaperFile(ctx, me, "resort_permit", args.fileId, resort.permitUpload?.fileId);
     await ctx.db.patch("resorts", resort._id, { permitUpload: { fileId: args.fileId, expiresOn: args.expiresOn, submittedAt: Date.now(), status: "submitted" } });
-    await notifyActiveRoles(ctx, resort.tenantId, ["admin", "super_admin"], "Business permit to check", `${resort.name} uploaded a permit valid until ${dayText(args.expiresOn, true)}. Check it in Resorts.`);
+    await tellAdmins(ctx, resort.tenantId, "Business permit to check", `${resort.name} uploaded a permit valid until ${dayText(args.expiresOn, true)}. Check it in Resorts.`);
     await audit(ctx, { tenantId: resort.tenantId, actorId: me._id, action: "resort.permit_submitted", entity: "resorts", entityId: resort._id, detail: `expires ${args.expiresOn}` });
     return null;
   },
@@ -90,14 +74,13 @@ export const decide = mutation({
     if (!resort || resort.tenantId !== me.tenantId || !upload || upload.status !== "submitted") throw new ConvexError({ code: "permit_not_waiting" });
     requireNotAboutMe(me, resort.ownerId);
     if (args.accept) {
-      if (upload.expiresOn < localDate(Date.now())) throw new ConvexError({ code: "permit_upload_expired" });
-      if (resort.permitFileId !== upload.fileId) await deleteFile(ctx, resort.permitFileId);
+      requireNotLapsed(upload.expiresOn);
+      if (resort.permitFileId !== upload.fileId) await deletePaperFile(ctx, resort.permitFileId);
       await ctx.db.patch("resorts", resort._id, { permit: { status: "on_file", expiresOn: upload.expiresOn }, permitFileId: upload.fileId, permitUpload: undefined, permitNotice: undefined });
-      await notifyBooking(ctx, resort.tenantId, resort.ownerId, "Business permit accepted", `Your permit is on file until ${dayText(upload.expiresOn, true)}. Guests can book ${resort.name} online.`);
+      await notifyBooking(ctx, resort.tenantId, resort.ownerId, "Business permit accepted", `Your permit is on file until ${dayText(upload.expiresOn, true)}. ${resort.name} has the Verified badge.`);
       await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.permit_accepted", entity: "resorts", entityId: resort._id, detail: `on file, expires ${upload.expiresOn}` });
     } else {
-      const note = (args.note ?? "").trim();
-      if (note.length < 3 || note.length > 300) throw new ConvexError({ code: "invalid_reason" });
+      const note = rejectionNote(args.note);
       await ctx.db.patch("resorts", resort._id, { permitUpload: { ...upload, status: "rejected", note } });
       await notifyBooking(ctx, resort.tenantId, resort.ownerId, "Business permit not accepted", `${note} Upload a clear copy of the current permit in Listing.`);
       await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.permit_rejected", entity: "resorts", entityId: resort._id, detail: note });
@@ -108,25 +91,26 @@ export const decide = mutation({
 
 // ───────────────────────── daily reminders ─────────────────────────
 
-/** Daily: remind owners 30, 7 and 1 days before the permit expires, and tell them when it lapsed. */
+/** Daily: remind owners before the permit expires, tell them and the admins when it lapsed, delete files long expired. */
 export const remindExpiring = internalMutation({
   args: {},
   returns: v.number(),
   handler: async (ctx) => {
-    const today = localDate(Date.now());
     let sent = 0;
     // Small towns have tens of places; the cap keeps the job bounded.
     for (const resort of await ctx.db.query("resorts").take(2000)) {
+      const dropped = await dropExpiredPermitFiles(ctx, resort);
+      if (dropped) await ctx.db.patch("resorts", resort._id, dropped);
       const expiresOn = resort.permit?.status === "on_file" ? resort.permit.expiresOn : null;
       if (!expiresOn) continue;
-      const due = permitNoticeDue(expiresOn, today);
-      const key = `${expiresOn}:${due}`;
-      if (due === null || resort.permitNotice === key) continue;
-      const [title, body] = due === "expired"
-        ? ["Business permit expired", `Your permit expired on ${dayText(expiresOn, true)}. ${resort.name} has no Verified badge until you upload the renewed permit in Listing.`]
-        : [`Business permit expires in ${due} ${due === 1 ? "day" : "days"}`, `Your permit is on file until ${dayText(expiresOn, true)}. Upload the renewed permit in Listing so ${resort.name} keeps its Verified badge.`];
-      await notifyBooking(ctx, resort.tenantId, resort.ownerId, title, body);
-      await ctx.db.patch("resorts", resort._id, { permitNotice: key });
+      const notice = await remindPaper(ctx, {
+        tenantId: resort.tenantId, ownerId: resort.ownerId, owner: resort.name, label: "Business permit", expiresOn, lastNotice: resort.permitNotice,
+        renew: `Upload the renewed permit in Listing so ${resort.name} keeps its Verified badge.`,
+        lapsed: `${resort.name} has no Verified badge until you upload the renewed permit in Listing.`,
+        lapsedForAdmins: `${resort.name} has no Verified badge until a renewed permit is on file.`,
+      });
+      if (!notice) continue;
+      await ctx.db.patch("resorts", resort._id, { permitNotice: notice });
       sent++;
     }
     return sent;
