@@ -68,7 +68,7 @@ describe("answering problem reports", () => {
     const tourist = await signInAs(t, "tourist");
     await tourist.mutation(api.bugReports.submit, REPORT);
     const reportId = (await rows(t))[0]!._id;
-    for (const person of [tourist, await signInAs(t, "accountant")]) {
+    for (const person of [tourist, await signInAs(t, "lgu")]) {
       await expect(person.query(api.bugReports.list, PAGE)).rejects.toThrow(/forbidden/);
       await expect(person.query(api.bugReports.detail, { reportId })).rejects.toThrow(/forbidden/);
       await expect(person.mutation(api.bugReports.update, { reportId, status: "fixed", reply: "" })).rejects.toThrow(/forbidden/);
