@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEMO_PASSWORD, seededBackend, signInAs } from "../test/helpers";
 import { api, internal } from "./_generated/api";
+import { birthdayProblem } from "./lib/personalDetails";
 
 /** A client request (the email component rate-limits by client IP), plus the backend for reading sent emails. */
 async function backend() {
@@ -61,6 +62,8 @@ describe("email accounts (Resend)", () => {
       expect(await tourist.mutation(api.me.saveOnboardingBirthday, { birthday })).toBe("invalid_birthday");
     }
     expect(await tourist.mutation(api.me.saveOnboardingBirthday, { birthday: new Date().toISOString().slice(0, 10) })).toBe("underage");
+    expect(birthdayProblem("2008-12-25", "2026-12-24")).toBe("underage"); // 18 tomorrow
+    expect(birthdayProblem("2008-12-24", "2026-12-24")).toBeNull(); // 18 today
     expect(await tourist.query(api.me.profile, {})).toMatchObject({ onboardingPending: true });
     await expect(tourist.mutation(api.me.saveTravelInterests, { interests: ["beach"] })).rejects.toThrow(/onboarding_required/);
     expect(await tourist.query(api.me.deletionCheck, {})).toMatchObject({ blocker: null });

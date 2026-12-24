@@ -69,7 +69,7 @@ export function AccountSetupScreen() {
     try {
       const problem = await saveBirthday({ birthday });
       if (problem) {
-        setBirthdayError(problem === 'underage' ? 'You must be at least 13 to use Kadao.' : 'Enter a valid date of birth.');
+        setBirthdayError(problem === 'underage' ? 'You must be at least 18 to use Kadao.' : 'Enter a valid date of birth.');
       } else {
         setEditingBirthday(false);
       }
@@ -119,7 +119,7 @@ export function AccountSetupScreen() {
             <Icon as={ShieldCheck} size="md" className="text-primary" />
             <Text weight="bold" className="text-base">Age requirements</Text>
           </Box>
-          <Text className="text-sm leading-5 text-muted">You must be 13 or older to use Kadao.</Text>
+          <Text className="text-sm leading-5 text-muted">You must be 18 or older to use Kadao.</Text>
           <Text className="text-sm leading-5 text-muted">You must be 18 or older to pay online or register a business.</Text>
         </Box>
         <FormError message={error} />

@@ -17,6 +17,9 @@ function ageOn(birthday: string, today: string) {
   return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
 }
 
+/** Kadao accounts are for adults (decided 2026-12-24; the store listing says 18 and over). */
+const MIN_AGE = 18;
+
 export function birthdayProblem(birthday: string, today: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(birthday)) return "invalid_birthday";
   const date = new Date(birthday);
@@ -24,7 +27,7 @@ export function birthdayProblem(birthday: string, today: string) {
     return "invalid_birthday";
   }
   const age = ageOn(birthday, today);
-  if (age < 13) return "underage";
+  if (age < MIN_AGE) return "underage";
   return age > 120 ? "invalid_birthday" : null;
 }
 

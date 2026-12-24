@@ -23,7 +23,7 @@ type Form = {
 const FIELD_HELP: Record<string, string> = {
   name: 'Enter your name (2 to 80 letters).',
   phone: 'Enter a Philippine mobile number, e.g. 0917 123 4567.',
-  birthday: 'Choose your birthday (13 or older).',
+  birthday: 'Choose your birthday (18 or older).',
   address: 'Enter the city and province.',
   emergencyContact: "Enter the contact's name and Philippine mobile number.",
 };
