@@ -1,4 +1,4 @@
-import { rideWords, stayWords } from "@kadao/core";
+import { type RideStatus, rideWords, type StayStatus, stayWords } from "@kadao/core";
 import { Info } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -23,16 +23,16 @@ export const button = {
 export const input = "min-h-11 w-full rounded-2xl border border-line bg-white px-4 text-sm text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-primary/20";
 
 /** Status of a booking as the tourist sees it (a paid ride waiting for its pickup time is "scheduled"). */
-export const statusKey = (b: { status: string; dispatchScheduled: boolean }) => (b.dispatchScheduled ? "scheduled" : b.status);
+export const statusKey = (b: { status: RideStatus; dispatchScheduled: boolean }) => (b.dispatchScheduled ? "scheduled" : b.status);
 export const ACTIVE = new Set(["pending_payment", "offering", "accepted", "in_progress"]);
 
-export function StatusPill({ status }: { status: string }) {
+export function StatusPill({ status }: { status: RideStatus | "scheduled" }) {
   const s = rideWords(status === "scheduled" ? { status: "offering", scheduled: true } : { status });
   return <Pill tone={s.tone}>{s.label}</Pill>;
 }
 
 /** A stay's status, the same words as in My bookings. */
-export function StayPill({ stay }: { stay: { status: string; checkIn: string; checkOut: string; completedAt: number | null; reply: string | null; depositDue: boolean; closed: { by: string } | null } }) {
+export function StayPill({ stay }: { stay: { status: StayStatus; checkIn: string; checkOut: string; completedAt: number | null; reply: string | null; depositDue: boolean; closed: { by: string } | null } }) {
   const s = stayWords({ ...stay, done: stay.completedAt !== null, answered: stay.reply !== null, closedBy: stay.closed?.by }, manilaToday());
   return <Pill tone={s.tone}>{s.label}</Pill>;
 }

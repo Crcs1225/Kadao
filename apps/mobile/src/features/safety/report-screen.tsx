@@ -11,10 +11,12 @@ import { Pressable, Box } from '@/components/ui/gluestack';
 
 import { FONT, Button, Chip, enterStep, GlassCard, Header, Icon, InfoNote, MotionView, Screen, SectionCard, SuccessHero, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { pickImage, preparePhoto, type PickedImage } from '@/lib/photo-upload';
 
 /** Report a driver (D-09): category, details and an optional photo. Serious reports are flagged for staff review. */
 export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
+  const t = useT();
   const booking = useQuery(api.bookings.get, { bookingId });
   const categories = useQuery(api.safety.reportCategories, {});
   const submitReport = useAction(api.safety.submitReport);
@@ -33,7 +35,7 @@ export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
       const image = await pickImage('library');
       if (image) setPhoto(image);
     } catch (e) {
-      setError(errorMessage(e));
+      setError(t(errorMessage(e)));
     }
   }
 
@@ -46,7 +48,7 @@ export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
       const attachment = photo ? await preparePhoto(photo) : undefined;
       setDone(await submitReport({ bookingId, category: selected.id, text, photo: attachment }));
     } catch (e) {
-      setError(errorMessage(e));
+      setError(t(errorMessage(e)));
     } finally {
       inFlight.current = false;
       setPending(false);

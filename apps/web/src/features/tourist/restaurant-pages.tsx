@@ -4,7 +4,7 @@ import { DetailUnavailable } from "@/components/ui/detail-unavailable";
 import { ListingContacts } from "@/features/site/listing-contacts";
 import { ListingInquiryForm } from "@/features/site/listing-inquiry-form";
 import { api } from "@kadao/backend/api";
-import { clockLabel, countOf, dayText, eventWords, isFreshPoint, openAt, orderWords, weekdayOf } from "@kadao/core";
+import { clockLabel, countOf, dayText, eventWords, isFreshPoint, openAt, type OrderStatus, orderWords, weekdayOf } from "@kadao/core";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -404,7 +404,7 @@ export function OrderLines({ o }: { o: Pick<Order, "items" | "quote" | "note"> }
 const READY_LABEL = { dine_in: "Table ready", pickup: "Ready for pickup", delivery: "Ready" } as const;
 const DONE_LABEL = { dine_in: "Served", pickup: "Picked up", delivery: "Delivered" } as const;
 
-function phaseLabel(phase: string, fulfillment: keyof typeof READY_LABEL) {
+function phaseLabel(phase: OrderStatus, fulfillment: keyof typeof READY_LABEL) {
   if (phase === "ready") return READY_LABEL[fulfillment];
   if (phase === "served") return DONE_LABEL[fulfillment];
   return orderWords({ status: phase, fulfillment }).label;

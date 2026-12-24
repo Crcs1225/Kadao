@@ -38,6 +38,14 @@ describe("guide fee (decided 2026-12-11)", () => {
     await expect(tourist.mutation(api.guideFees.pay, { guideBookingId: id, method: "gcash" })).rejects.toThrow(/already_paid/);
   });
 
+  it("is not Confirmed while a QR payment is checked after the time to pay, on every page", async () => {
+    const { t, tourist, lorna, id } = await accepted();
+    await t.run((ctx) => ctx.db.patch("guideBookings", id, { payBy: Date.now() - 1 }));
+    expect((await tourist.query(api.guides.myBookings, {})).find((b) => b._id === id)).toMatchObject({ feeDue: false, feeUnpaid: true });
+    expect((await tourist.query(api.myBookings.list, { type: "guide", today: plusDays(0) })).rows.find((r) => r.key === `g:${id}`)).toMatchObject({ status: "Fee to pay" });
+    expect(lorna).toBeDefined();
+  });
+
   it("the fee is the higher of the flat fee and the town's percent of the guide's price", async () => {
     const t = await seededBackend();
     await t.run(async (ctx) => {

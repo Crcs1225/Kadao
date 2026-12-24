@@ -76,7 +76,7 @@ export function ResortOverview() {
   function downloadRecentBookings() {
     const rows = [
       ["Guest", "Check-in", "Check-out", "Room", "Total (PHP)", "Status"],
-      ...visibleStays.map((stay) => [stay.guest, stay.checkIn, stay.checkOut, stay.room ?? "", stay.amount === null ? "" : (stay.amount / 100).toFixed(2), stay.status]),
+      ...visibleStays.map((stay) => [stay.guest, stay.checkIn, stay.checkOut, stay.room ?? "", stay.amount === null ? "" : (stay.amount / 100).toFixed(2), STAY_WORDS[stay.status].label]),
     ];
     const csv = rows.map((row) => row.map((value) => {
       const safe = /^[\s]*[=+@-]/.test(value) ? `'${value}` : value;

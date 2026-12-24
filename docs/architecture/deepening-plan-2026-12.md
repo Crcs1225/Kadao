@@ -1,6 +1,6 @@
 # Deepening plan (December 2026)
 
-Decisions from the architecture review of 2026-12-25, agreed one idea at a time. Nothing here is built yet.
+Decisions from the architecture review of 2026-12-25, agreed one idea at a time. Built on 2026-12-25; the payout name and number of cash-outs (1.3) still wait for the accountant.
 
 ## 1. One list for a person's data (agreed 2026-12-25)
 
@@ -58,7 +58,7 @@ Build order: one PR. Papers stay stored where they are.
 
 - The website and app shrink every photo and remove hidden details (such as where it was taken) before sending it.
 - People can choose a photo of up to 15 MB; what is sent stays under 5 MB. This includes trip safety reports, stay reviews and visitor photos (900 KB before).
-- Documents (permits, papers) are sent unchanged, up to 10 MB.
+- Documents (permits, papers) keep their full size, up to 10 MB. The phone app sends their photos as JPEG, so an admin can open them in any browser.
 - Every photo goes through the media module: one check, one receipt, one cleanup of unused files.
 - Older phone apps keep working until people update. Stored photos are not cleaned; that would be separate work.
 
@@ -66,7 +66,7 @@ Build order: (a) the shared upload and its use on the website; (b) the phone app
 
 ## 5. Partner cancellations (agreed 2026-12-25, small version)
 
-- `partnerLetDown` also writes the activity log, for cancellations and unanswered requests, so no booking kind can miss it (events did).
+- `partnerLetDown` also writes the activity log, for cancellations and unanswered requests, so no booking kind can miss it (events did). An event inquiry nobody answered is closed the morning after its date.
 - One reason rule for all four booking kinds: 3 to 300 characters (events allowed 500).
 - **Not done on purpose:** one full cancellation process for stays, tours, events and orders. They already share the customer notice and the strike; the rest differs for good reasons (pick-up ride, guide's day, delivery rider).
 

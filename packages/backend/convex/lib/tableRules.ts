@@ -99,7 +99,7 @@ export const TABLE_RULES: Record<TableNames, TableRule> = {
   // ── people without an account ──
   listingInquiries: clear("Name, contact and message sent to a place", { subject: ["profileId"], actor: ["handledBy"], keep: ["listingInquiries"] }),
   partnerLeads: clear("Name and contacts of someone who wants to work with Kadao", { actor: ["handledBy"], keep: ["closedAccessRequests", "spamAccessRequests"] }),
-  weekendGuideLeads: clear("Email for the Weekend Guide"),
+  weekendGuideLeads: clear("Email for the Weekend Guide", { keep: ["weekendGuide", "weekendGuideUpdates"] }),
   serviceWaitlist: clear("Email for \"Notify me\"", { keep: ["waitlist", "unconfirmedWaitlist"] }),
   emailLog: clearLater("Address and subject of emails Kadao sent", { keep: ["sentEmails"] }),
   /** Anonymous: a random browser id. A share visit also names whose link it was. */

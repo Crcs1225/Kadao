@@ -26,6 +26,9 @@ export const RETENTION_DAYS = {
   waitlist: 365,
   /** A "Notify me" address nobody confirmed. */
   unconfirmedWaitlist: 7,
+  /** The Weekend Guide: the request, and the subscription of someone who confirmed email updates. */
+  weekendGuide: 30,
+  weekendGuideUpdates: 365,
   trafficDays: 800,
   sentEmails: 7,
 } as const;

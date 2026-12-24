@@ -93,7 +93,8 @@ export const setResortPermit = mutation({
     const resort = await ctx.db.get("resorts", args.resortId);
     requireInTown(resort, me, "unknown_resort");
     requireNotAboutMe(me, resort.ownerId);
-    if (args.permit?.status === "on_file" && args.permit.expiresOn) requireExpiry(args.permit.expiresOn, "permit");
+    // On file means until a date: without one it would never be reminded, nor its file deleted.
+    if (args.permit?.status === "on_file") requireExpiry(args.permit.expiresOn ?? undefined, "permit");
     else if (args.permit?.expiresOn) assertDate(args.permit.expiresOn);
     // The file of an earlier permit no longer matches what is on file: delete it, as for restaurants.
     const replaced = !args.permit || (resort.permit?.status === "on_file" && resort.permit.expiresOn !== args.permit.expiresOn);

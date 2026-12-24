@@ -116,6 +116,7 @@ describe("resort permit upload and reminders (P1-13)", () => {
       return id;
     });
     const stored = () => t.run((ctx) => ctx.db.system.get("_storage", permitFileId));
+    for (const expiresOn of [null, day(4 * 366)]) await expect(admin.mutation(api.adminPartners.setResortPermit, { resortId, permit: { status: "on_file", expiresOn } })).rejects.toThrow(/invalid_permit_expiry/);
     await admin.mutation(api.adminPartners.setResortPermit, { resortId, permit: { status: "on_file", expiresOn: day(100) } });
     expect(await stored()).not.toBeNull();
     await admin.mutation(api.adminPartners.setResortPermit, { resortId, permit: { status: "on_file", expiresOn: day(400) } });

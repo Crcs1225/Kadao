@@ -2,9 +2,11 @@ import { v } from "convex/values";
 
 import { query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
+import { feeUnpaid } from "./guideFees";
 import { requirePermission } from "./lib/auth";
 import { stayHasEnded } from "./lib/stays";
 import { localDate } from "./lib/time";
+import { eventStatus } from "./restaurantEvents";
 import { type BookingPhase, countOf, dayRange, eventWords, guideWords, orderWords, rideWords, type StatusTone, stayWords } from "@kadao/core";
 
 /**
@@ -129,7 +131,7 @@ async function events(ctx: QueryCtx, touristId: Id<"profiles">, today: string): 
   const out: Row[] = [];
   for (const e of rows) {
     const r = await ctx.db.get("restaurants", e.restaurantId);
-    const s = eventWords({ status: e.status, date: e.date, completed: e.completedAt !== undefined }, today);
+    const s = eventWords({ status: eventStatus(e, today), date: e.date, completed: e.completedAt !== undefined }, today);
     const deposit = e.deposit ?? 0;
     const depositDue = e.status === "accepted" && deposit > 0 && !e.chargeId && e.date > today;
     out.push({
@@ -148,8 +150,7 @@ async function guideTours(ctx: QueryCtx, touristId: Id<"profiles">, today: strin
   for (const g of rows) {
     const guide = await ctx.db.get("guides", g.guideId);
     const profile = guide ? await ctx.db.get("profiles", guide.profileId) : null;
-    const feeDue = Boolean(g.fee) && !g.chargeId;
-    const s = guideWords({ status: g.status, date: g.date, feeDue, closedBy: g.closed?.by }, today);
+    const s = guideWords({ status: g.status, date: g.date, feeUnpaid: feeUnpaid(g), closedBy: g.closed?.by }, today);
     out.push({
       key: `g:${g._id}`, type: "guide", title: `Guide: ${profile?.name ?? "Local guide"}`,
       detail: `${g.groupSize} ${g.groupSize === 1 ? "person" : "people"} · ${g.request.kind === "fullDay" ? "Full day" : `${g.request.hours} h`} · cash to the guide`,

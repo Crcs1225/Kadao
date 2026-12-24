@@ -71,7 +71,7 @@ export function RestaurantOverview() {
             {d.upNext.map((o) => (
               <li key={o._id} className="flex items-center justify-between gap-2 py-2 text-sm">
                 <span className="min-w-0"><b className="tabular-nums">{clockLabel(o.time)}</b> · {o.code} · {countOf(o.items, "item")}</span>
-                <Pill tone={o.status === "ready" || o.status === "out_for_delivery" ? "success" : "primary"}>{ownerOrderWords(o).label}</Pill>
+                <Pill tone={ownerOrderWords(o).tone}>{ownerOrderWords(o).label}</Pill>
               </li>
             ))}
           </ListCard>

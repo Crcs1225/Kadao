@@ -15,6 +15,8 @@ export const PHOTO = {
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 
 export const PHOTO_TOO_BIG = "Choose a photo under 15 MB.";
+/** A photo of a paper, which is not made smaller (MAX_DOCUMENT_BYTES). */
+export const PAPER_TOO_BIG = "Choose a photo under 10 MB.";
 export const PHOTO_UNREADABLE = "This photo could not be read. Choose a JPG, PNG or WebP photo.";
 
 /** The size to send a photo at: at most `maxSide` on its longest side, never enlarged. */

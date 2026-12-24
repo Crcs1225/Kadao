@@ -101,7 +101,7 @@ describe("a person's records", () => {
     const text = JSON.stringify(records);
     expect(text).not.toContain(ids.staff);
     expect(text).not.toContain(ids.photo);
-    expect(text).not.toMatch(/gate code|called twice|qrSecret/);
+    expect(text).not.toMatch(/gate code|called twice|qrSecret|"flagged"/);
   });
 
   it("a driver's download has their papers, trips, pay and ratings, without the customers", async () => {
@@ -140,6 +140,55 @@ describe("a person's records", () => {
     expect(records.resorts!.length).toBeGreaterThan(0);
     expect(records.driverProfile).toEqual([]);
     expect(records.restaurants).toEqual([]);
+  });
+
+  it("an owner's download has their work, without the customers", async () => {
+    const t = await seededBackend();
+    const customerId = await t.run(async (ctx) => {
+      const by = (username: string) => ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", username)).unique();
+      const customer = (await by("tourist"))!;
+      const resort = (await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", customer.tenantId)).collect()).find((r) => r.ownerId)!;
+      const owner = (await by("resort"))!;
+      await ctx.db.patch("resorts", resort._id, { ownerId: owner._id });
+      const stayId = await ctx.db.insert("resortBookings", {
+        tenantId: customer.tenantId, resortId: resort._id, roomId: null, touristId: customer._id, checkIn: "2027-01-02", checkOut: "2027-01-03", status: "declined", pickupBookingId: null,
+        contact: { phone: "09170000001" }, message: "Secret honeymoon", reply: "Sorry, we are full",
+      });
+      const base = { tenantId: customer.tenantId, resortId: resort._id, stayId, authorId: customer._id, photos: [] };
+      await ctx.db.insert("stayReviews", { ...base, rating: 4, comment: "Clean rooms", reply: "Thank you", status: "approved" });
+      await ctx.db.insert("stayReviews", { ...base, rating: 1, comment: "Not public yet", status: "pending" });
+      return customer._id;
+    });
+    const { records } = await (await signInAs(t, "resort")).query(api.me.exportData, {});
+    expect(records.staysHosted).toEqual(expect.arrayContaining([expect.objectContaining({ checkIn: "2027-01-02", reply: "Sorry, we are full" })]));
+    expect(records.placeRatings).toEqual(expect.arrayContaining([expect.objectContaining({ comment: "Clean rooms", reply: "Thank you" })]));
+    const text = JSON.stringify([records.staysHosted, records.placeRatings]);
+    expect(text).not.toContain(customerId);
+    expect(text).not.toMatch(/honeymoon|09170000001|Not public yet/);
+  });
+
+  it("someone who no longer drives or guides: their papers and profile go with the account", async () => {
+    const t = await seededBackend();
+    const ids = await t.run(async (ctx) => {
+      const by = (username: string) => ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", username)).unique();
+      const [driverMe, guideMe, staff] = [(await by("driver01"))!, (await by("guide01"))!, (await by("admin"))!];
+      // Staff took the role away (adminUsers.setRoles).
+      for (const p of [driverMe, guideMe]) await ctx.db.patch("profiles", p._id, { roles: ["tourist"], activeRole: "tourist" });
+      const d = (await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", driverMe._id)).unique())!;
+      const g = (await ctx.db.query("guides").withIndex("by_profileId", (q) => q.eq("profileId", guideMe._id)).unique())!;
+      const photoId = await ctx.storage.store(new Blob(["face"]));
+      await ctx.db.patch("drivers", d._id, { photoId, licenseNo: "N01-23-456789", registrationNo: "CR-1", papers: { licenseExpiresOn: "2027-01-01", registrationExpiresOn: "2027-01-01", checkedBy: staff._id, checkedAt: 1 } });
+      await ctx.db.patch("guides", g._id, { certificate: { number: "LGU-77", expiresOn: "2027-01-01" } });
+      return { driver: d._id, guide: g._id, photoId };
+    });
+    for (const username of ["driver01", "guide01"]) await (await signInAs(t, username)).mutation(api.me.deleteAccount, { confirm: "DELETE" });
+    await t.run(async (ctx) => {
+      const driver = (await ctx.db.get("drivers", ids.driver))!;
+      expect(driver).toMatchObject({ status: "suspended", plate: "", vehicleDescription: "Tricycle" });
+      expect([driver.licenseNo, driver.registrationNo, driver.papers, driver.photoId]).toEqual([undefined, undefined, undefined, undefined]);
+      expect(await ctx.db.system.get("_storage", ids.photoId)).toBeNull();
+      expect(await ctx.db.get("guides", ids.guide)).toMatchObject({ status: "suspended", visible: false, bio: "", specialties: [], certificate: null });
+    });
   });
 
   it("deletion removes inquiries and review photos, and keeps the review's words", async () => {

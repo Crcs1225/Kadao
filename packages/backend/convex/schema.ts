@@ -1213,6 +1213,8 @@ export default defineSchema({
     /** When the place marked the event done (the deposit is then released to it). */
     completedAt: v.optional(v.number()),
     cancelledBy: v.optional(v.union(v.literal("customer"), v.literal("restaurant"))),
+    /** Nobody answered before the date passed (closeUnanswered). */
+    closed: v.optional(v.object({ by: v.literal("no_answer") })),
   })
     .index("by_touristId", ["touristId"])
     .index("by_touristId_and_restaurantId_and_status", ["touristId", "restaurantId", "status"])

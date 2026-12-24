@@ -60,7 +60,7 @@ export function cancelReason(text: string) {
 const LOG_ACTIONS = {
   resortBookings: { cancelled: "stay.cancelled_by_place", no_answer: "stay.not_answered" },
   guideBookings: { cancelled: "guide_booking.cancelled_by_guide", no_answer: "guide_booking.not_answered" },
-  restaurantEvents: { cancelled: "restaurant_event.cancelled_by_place" },
+  restaurantEvents: { cancelled: "restaurant_event.cancelled_by_place", no_answer: "restaurant_event.not_answered" },
   restaurantOrders: { cancelled: "restaurant_order.cancelled_by_restaurant", no_answer: "restaurant_order.not_answered", not_fulfilled: "restaurant_order.not_fulfilled" },
 } as const satisfies Record<string, Partial<Record<PartnerStrikeType, string>>>;
 type LetDownCase = { [K in keyof typeof LOG_ACTIONS]: { booking: Id<K>; table: K; type: keyof (typeof LOG_ACTIONS)[K] } }[keyof typeof LOG_ACTIONS];

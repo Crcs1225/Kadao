@@ -112,7 +112,7 @@ function Row({ b }: { b: GuideBooking }) {
           <Link href={`/dashboard/checkout/guide/${b._id}`} className={`${button.primary} mt-3`}>Pay {pesoExact(b.fee)} fee</Link>
         </div>
       ) : b.feePaid && b.status === "accepted" ? <p className="mt-3 text-sm text-muted">Kadao&apos;s {pesoExact(b.fee)} booking fee is paid. The tour is confirmed.</p> : null}
-      {b.status === "accepted" && !b.feeDue ? <CheckInPassButton kind="tour" bookingId={b._id} className="mt-4" /> : null}
+      {b.status === "accepted" && !b.feeUnpaid ? <CheckInPassButton kind="tour" bookingId={b._id} className="mt-4" /> : null}
       {error ? <div className="mt-3"><ErrorNote>{error}</ErrorNote></div> : null}
       {canCancel && b.checkedInAt === null ? (
         <Button type="button" disabled={busy} onClick={() => act(() => cancel({ guideBookingId: b._id as Id<"guideBookings"> }))} variant="outline" size="lg" className="mt-4">

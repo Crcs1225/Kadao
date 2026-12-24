@@ -9,9 +9,11 @@ import { Box } from '@/components/ui/gluestack';
 import { Button, Card, ErrorText, Header, InfoNote, Input, Screen, Text } from '@/components/ui';
 import { useSession } from '@/lib/auth';
 import { errorMessage, messageForCode, pesoExact } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 
 /** Delete the account (app store and Data Privacy Act): erases personal details and unlinks the sign-in. */
 export function DeleteAccountScreen() {
+  const t = useT();
   const check = useQuery(api.me.deletionCheck, {});
   const remove = useMutation(api.me.deleteAccount);
   const { signOut } = useSession();
@@ -27,7 +29,7 @@ export function DeleteAccountScreen() {
       await signOut().catch(() => undefined);
       router.replace('/sign-in');
     } catch (e) {
-      setError(errorMessage(e));
+      setError(t(errorMessage(e)));
       setBusy(false);
     }
   }

@@ -41,6 +41,7 @@ import { clockLabel, manilaToday } from '@/lib/time';
 
 /** One event inquiry: the place's answer, the deposit to pay (Q24), withdraw or cancel while allowed. */
 export function EventScreen({ eventId }: { eventId: Id<'restaurantEvents'> }) {
+  const t = useT();
   const [today] = useState(() => manilaToday());
   const e = useQuery(api.restaurantEvents.get, { eventId, today });
   const cancel = useMutation(api.restaurantEvents.cancel);
@@ -65,7 +66,7 @@ export function EventScreen({ eventId }: { eventId: Id<'restaurantEvents'> }) {
                 <Box className="h-11 w-11 items-center justify-center rounded-input bg-white">
                   <Icon as={PartyPopper} size="lg" className="text-primary" />
                 </Box>
-                <Badge label={st.label} tone={st.tone} />
+                <Badge label={t(st.label)} tone={st.tone} />
               </Box>
               <Text weight="extrabold" className="text-xl">
                 {e.occasion}

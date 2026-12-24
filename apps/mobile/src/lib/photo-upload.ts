@@ -1,4 +1,4 @@
-import { MAX_DOCUMENT_BYTES, PHOTO, PHOTO_TOO_BIG, PHOTO_UNREADABLE, sentSize } from '@kadao/core';
+import { MAX_DOCUMENT_BYTES, PAPER_TOO_BIG, PHOTO, PHOTO_TOO_BIG, PHOTO_UNREADABLE, sentSize } from '@kadao/core';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { useAction } from 'convex/react';
@@ -8,7 +8,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { UserFacingError } from './format';
 
 export type PickedImage = { uri: string; mime: string };
-const PAPER_TOO_BIG = 'Choose a photo under 10 MB.';
 type PhotoPurpose = 'profile_photo' | 'payment_proof' | 'restaurant_claim';
 
 /** Just under full quality: the phone then hands over a JPEG, also for formats a browser cannot show (HEIC). */
@@ -38,7 +37,7 @@ const read = async (uri: string) => await (await fetch(uri)).arrayBuffer();
 
 /**
  * A chosen photo, ready to send: a JPEG of at most 1920 px. Saving it again leaves out its hidden details, such as
- * where it was taken. Use it for every photo; papers are documents and are sent as they are.
+ * where it was taken. Use it for every photo; papers are documents and keep their size.
  */
 export async function preparePhoto(image: PickedImage): Promise<{ mime: string; bytes: ArrayBuffer }> {
   try {
@@ -57,7 +56,7 @@ export function usePhotoUpload() {
   return async (image: PickedImage, purpose: PhotoPurpose): Promise<Id<'_storage'>> => await upload({ purpose, ...await preparePhoto(image) });
 }
 
-/** Sends a photo of a paper unchanged, so its small print stays readable. */
+/** Sends a photo of a paper in its full size, so its small print stays readable. */
 export function usePaperUpload() {
   const upload = useAction(api.media.upload);
   return async (image: PickedImage): Promise<Id<'_storage'>> => {
