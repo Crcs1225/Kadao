@@ -112,6 +112,7 @@ import type * as restaurantEvents from "../restaurantEvents.js";
 import type * as restaurantOrders from "../restaurantOrders.js";
 import type * as restaurantPermits from "../restaurantPermits.js";
 import type * as restaurants from "../restaurants.js";
+import type * as reviewAccounts from "../reviewAccounts.js";
 import type * as reviews from "../reviews.js";
 import type * as rideRates from "../rideRates.js";
 import type * as rideRequests from "../rideRequests.js";
@@ -245,6 +246,7 @@ declare const fullApi: ApiFromModules<{
   restaurantOrders: typeof restaurantOrders;
   restaurantPermits: typeof restaurantPermits;
   restaurants: typeof restaurants;
+  reviewAccounts: typeof reviewAccounts;
   reviews: typeof reviews;
   rideRates: typeof rideRates;
   rideRequests: typeof rideRequests;
