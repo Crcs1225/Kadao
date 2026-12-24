@@ -116,6 +116,39 @@ it("pages and filters the admin restaurant directory within the tenant", async (
   await expect(t.query(api.restaurants.adminPage, { paginationOpts: { numItems: 10, cursor: null } })).rejects.toThrow(/not_signed_in/);
 });
 
+it("finds a restaurant far down the admin list on the first page of a search, and hides it from tourists", async () => {
+  const t = await seededBackend();
+  const admin = await signInAs(t, "admin");
+  const id = await t.run(async (ctx) => {
+    const { _id, _creationTime, ownerId, ...base } = (await ctx.db.query("restaurants").filter((q) => q.eq(q.field("name"), "Kubo sa Dagat")).first())!;
+    void _id; void _creationTime;
+    for (let i = 0; i < 45; i++) await ctx.db.insert("restaurants", { ...base, ownerId: null, name: `Carinderia ${i}` });
+    return await ctx.db.insert("restaurants", { ...base, ownerId, name: "Kadao Resto" });
+  });
+  const page = (extra: object, cursor: string | null = null) => admin.query(api.restaurants.adminPage, { ...extra, paginationOpts: { numItems: 10, cursor } });
+
+  const found = await page({ search: "kadao" });
+  expect(found.page.map((r) => r._id)).toEqual([id]);
+  expect(found.isDone).toBe(true);
+  expect((await page({ ownership: "owned" })).page.map((r) => r._id)).toContain(id);
+  expect((await page({ search: "demo restaurant owner" })).page.map((r) => r._id)).toContain(id);
+
+  const names: string[] = [];
+  for (let cursor: string | null = null, done = false; !done;) {
+    const result: Awaited<ReturnType<typeof page>> = await page({ search: "carinderia" }, cursor);
+    names.push(...result.page.map((r) => r.name));
+    cursor = result.continueCursor;
+    done = result.isDone;
+  }
+  expect(names).toHaveLength(45);
+  expect(new Set(names).size).toBe(45);
+
+  await admin.mutation(api.restaurants.setStatus, { restaurantId: id, status: "suspended" });
+  expect(await t.query(api.restaurants.get, { ...TENANT, restaurantId: id })).toBeNull();
+  expect((await t.query(api.restaurants.list, { ...TENANT, q: "kadao", paginationOpts: { numItems: 24, cursor: null } })).page).toEqual([]);
+  expect((await page({ search: "kadao", status: "suspended" })).page.map((r) => r._id)).toEqual([id]);
+});
+
 it("opens the admin resort and restaurant lists before the town's first settings are published", async () => {
   const t = await seededBackend();
   const admin = await signInAs(t, "admin");

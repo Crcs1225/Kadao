@@ -112,11 +112,11 @@ export function RestaurantsAdminPanel() {
           ))}
           {!shown.length ? (
             <li className="px-5 py-8 text-sm text-muted sm:px-8">
-              {pageStatus === "LoadingFirstPage" || pageStatus === "LoadingMore" ? "Loading restaurants…" : pageStatus === "Exhausted" ? "No restaurants match." : "No matches in the restaurants checked so far."}
+              {pageStatus === "LoadingFirstPage" ? "Loading restaurants…" : "No restaurants match."}
             </li>
           ) : null}
         </ul>
-        <AdminLoadMore status={pageStatus} loadMore={loadMore} label="restaurants" searching={Boolean(needle) || ownership !== "all"} automatic={false} />
+        <AdminLoadMore status={pageStatus} loadMore={loadMore} label="restaurants" automatic={false} />
       </Card>
       {pinning ? (
         <AdminDialog title={`Map pin of ${pinning.name}`} pending={false} onClose={() => setPinning(null)}>
