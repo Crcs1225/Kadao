@@ -1,9 +1,9 @@
 import Constants from 'expo-constants';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { FileText, Handshake, HelpCircle, KeyRound, LogOut, Mail, Trash2, UserRoundPen } from 'lucide-react-native';
+import { Download, FileText, Handshake, HelpCircle, KeyRound, LogOut, Mail, Trash2, UserRoundPen } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { Linking } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
 
 import { Button, Chip, ConfirmDialog, enterStep, ErrorText, LargeTitleScreen, MenuGroup, MenuRow, MotionView, Text } from '@/components/ui';
@@ -13,14 +13,26 @@ import { colors, diagonal, gradients } from '@kadao/ui';
 
 import { ProfilePhoto } from './profile-photo';
 import { RoleSwitch } from './role-switch';
+import { useShareMyData } from './use-share-my-data';
 
 /** The Account page of every role: who is signed in, the role's own groups, then language, help and log out. */
-export function AccountPage({ name, detail, stats, children, onSignOut, deleteRow = true }: { name: string; detail?: string | null; stats?: { label: string; value: string }[]; children?: ReactNode; onSignOut: () => Promise<unknown>; deleteRow?: boolean }) {
+export function AccountPage({ name, detail, stats, children, onSignOut }: { name: string; detail?: string | null; stats?: { label: string; value: string }[]; children?: ReactNode; onSignOut: () => Promise<unknown> }) {
   const t = useT();
   const { lang, setLang } = useLanguage();
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const share = useShareMyData();
+
+  async function shareMyData() {
+    setError(null);
+    try {
+      await share();
+    } catch (e) {
+      Alert.alert(t('Could not prepare your data'), errorMessage(e));
+    }
+  }
 
   async function leave() {
     if (leaving) return;
@@ -73,11 +85,14 @@ export function AccountPage({ name, detail, stats, children, onSignOut, deleteRo
             <Chip label="Filipino" selected={lang === 'fil'} onPress={() => setLang('fil')} />
           </Box>
         </MenuGroup>
+        <MenuGroup title={t('My data')}>
+          <MenuRow Icon={Download} tone="success" label={t('Download my data')} onPress={() => void shareMyData()} />
+          <MenuRow Icon={Trash2} danger label={t('Delete account')} onPress={() => router.push('/delete-account')} />
+        </MenuGroup>
         <MenuGroup title={t('Privacy and help')}>
           <MenuRow Icon={FileText} label={t('Legal and privacy')} onPress={() => router.push('/legal')} />
           <MenuRow Icon={HelpCircle} label={t('Help & Support')} onPress={() => router.push('/account-request')} />
           <MenuRow Icon={Mail} label={t('Write to support')} hint="support@kadao.app" onPress={() => void Linking.openURL('mailto:support@kadao.app').catch(() => setError(t('Write to support@kadao.app.')))} />
-          {deleteRow ? <MenuRow Icon={Trash2} danger label={t('Delete account')} onPress={() => router.push('/delete-account')} /> : null}
         </MenuGroup>
         <ErrorText>{error ? t(error) : null}</ErrorText>
         <Button title={t('Log out')} variant="outline" icon={<LogOut size={18} color={colors.danger} />} textClassName="text-danger" onPress={() => setConfirmLeave(true)} />

@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Alert, btn, PageHeader, Section } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { AccountSettings } from "@/features/auth/account-settings";
+import { DownloadMyData } from "@/features/auth/download-my-data";
 import { stayDemoMedia } from "@/features/resorts/stay-demo-media";
 import { stayTypes } from "@/features/resorts/stay-directory";
 import { errorText } from "@/lib/errors";
@@ -32,7 +33,7 @@ export function ResortSettings() {
       </TabsList>
       <TabsContent value="business"><BusinessProfile resort={data.resort} /></TabsContent>
       <TabsContent value="payout"><PayoutDetails account={data.resort.payoutAccount} /></TabsContent>
-      <TabsContent value="security"><AccountSettings section /></TabsContent>
+      <TabsContent value="security" className="space-y-8"><AccountSettings section /><div className="max-w-md"><DownloadMyData /></div></TabsContent>
     </Tabs>
   </div>;
 }

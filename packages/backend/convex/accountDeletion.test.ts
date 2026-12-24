@@ -104,6 +104,44 @@ describe("a person's records", () => {
     expect(text).not.toMatch(/gate code|called twice|qrSecret/);
   });
 
+  it("a driver's download has their papers, trips, pay and ratings, without the customers", async () => {
+    const t = await seededBackend();
+    const driver = await signInAs(t, "driver01");
+    const ids = await t.run(async (ctx) => {
+      const p = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "driver01")).unique())!;
+      const d = (await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", p._id)).unique())!;
+      const customer = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique())!;
+      const staff = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "admin")).unique())!;
+      const terminal = (await ctx.db.query("terminals").first())!;
+      await ctx.db.patch("drivers", d._id, { licenseNo: "N01-23-456789", papers: { licenseExpiresOn: "2027-01-01", registrationExpiresOn: "2027-01-01", checkedBy: staff._id, checkedAt: 1 } });
+      const bookingId = await ctx.db.insert("bookings", {
+        tenantId: p.tenantId, touristId: customer._id, terminalId: terminal._id, kind: "ride", status: "completed", pickup: "12 Secret St", destinationSlug: "patar", tourId: null,
+        quote: { fare: 5000, bookingFee: 1000, deposit: 0, total: 6000, driverShare: 5500, platformShare: 500, fareTableVersion: 1, settingsVersion: 1 },
+        driverId: d._id, tripCode: "K-TEST", pickupLocation: { lat: 16.123, lng: 119.456 },
+      });
+      await ctx.db.insert("reviews", { tenantId: p.tenantId, bookingId, touristId: customer._id, driverId: d._id, rating: 5, comment: "Kind driver" });
+      await ctx.db.insert("driverSettlements", { tenantId: p.tenantId, driverId: d._id, amount: 5500, trips: 1, method: "gcash", reference: "PAY1", sentBy: staff._id, account: { method: "gcash", accountName: "Ricardo", accountNumber: "09170009999" } });
+      return { customer: customer._id, staff: staff._id };
+    });
+    const { records } = await driver.query(api.me.exportData, {});
+    expect(records.driverProfile).toMatchObject([{ licenseNo: "N01-23-456789", papers: { licenseExpiresOn: "2027-01-01" } }]);
+    expect(records.tripsDriven).toMatchObject([{ status: "completed", destinationSlug: "patar", driverShare: 5500 }]);
+    expect(records.driverRatings).toMatchObject([{ rating: 5, comment: "Kind driver" }]);
+    expect(records.driverPayouts).toMatchObject([{ amount: 5500, account: { accountNumber: "••••9999" } }]);
+    const text = JSON.stringify(records);
+    expect(text).not.toContain(ids.customer);
+    expect(text).not.toContain(ids.staff);
+    expect(text).not.toMatch(/Secret St|16\.123|K-TEST/);
+  });
+
+  it("an owner's download has their place, and only theirs", async () => {
+    const t = await seededBackend();
+    const { records } = await (await signInAs(t, "resort")).query(api.me.exportData, {});
+    expect(records.resorts!.length).toBeGreaterThan(0);
+    expect(records.driverProfile).toEqual([]);
+    expect(records.restaurants).toEqual([]);
+  });
+
   it("deletion removes inquiries and review photos, and keeps the review's words", async () => {
     const { t, me, ids } = await busyTourist("erase.me@example.com");
     await me.mutation(api.me.deleteAccount, { confirm: "DELETE" });
