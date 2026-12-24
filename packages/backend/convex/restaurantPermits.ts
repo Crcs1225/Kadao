@@ -1,16 +1,13 @@
-import { dayText, permitNoticeDue, RESTAURANT_PAPER_LABEL } from "@kadao/core";
+import { dayText, RESTAURANT_PAPER_LABEL } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
-import type { Id } from "./_generated/dataModel";
-import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { notifyBooking } from "./lib/notifications";
-import { notifyActiveRoles } from "./lib/notify";
+import { deletePaperFile, dropExpiredPermitFiles, rejectionNote, remindPaper, requireExpiry, requireNotLapsed, takePaperFile, tellAdmins } from "./lib/papers";
 import { privateMediaUrl } from "./lib/privateMedia";
-import { localDate } from "./lib/time";
 import { requireNotAboutMe } from "./lib/town";
-import { attachOwnedUpload } from "./media";
 
 /**
  * G-06 (decided 2026-12-14): a restaurant is Verified with a business permit or a barangay business clearance on file
@@ -18,8 +15,6 @@ import { attachOwnedUpload } from "./media";
  * records a paper seen in person. Reminders go 30, 7 and 1 days before it expires; when it lapses, the badge goes (orders go on).
  */
 
-const MAX_BYTES = 10 * 1024 * 1024;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const kindArg = v.union(v.literal("business_permit"), v.literal("barangay_clearance"));
 
 async function ownRestaurant(ctx: QueryCtx) {
@@ -28,14 +23,6 @@ async function ownRestaurant(ctx: QueryCtx) {
   if (!restaurant) throw new ConvexError({ code: "no_restaurant_listing" });
   return { me, restaurant };
 }
-
-async function deleteFile(ctx: MutationCtx, id: Id<"_storage"> | undefined) {
-  if (id && (await ctx.db.system.get("_storage", id))) await ctx.storage.delete(id);
-}
-
-/** Today or later, and at most 3 years ahead (permits and clearances are yearly; a typo like 2207 is refused). */
-const validExpiry = (day: string) => DATE.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) &&
-  day >= localDate(Date.now()) && day <= localDate(Date.now() + 3 * 366 * 24 * 60 * 60 * 1000);
 
 // ───────────────────────── owner ─────────────────────────
 
@@ -58,14 +45,10 @@ export const submit = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { me, restaurant: r } = await ownRestaurant(ctx);
-    const meta = await ctx.db.system.get("_storage", args.fileId);
-    const type = meta?.contentType ?? "";
-    if (!meta || meta.size > MAX_BYTES || !(type.startsWith("image/") || type === "application/pdf")) throw new ConvexError({ code: "invalid_permit_file" });
-    if (!validExpiry(args.expiresOn)) throw new ConvexError({ code: "invalid_permit_expiry" });
-    if (r.permitUpload?.fileId !== args.fileId) await attachOwnedUpload(ctx, args.fileId, me._id, "restaurant_permit");
-    if (r.permitUpload && r.permitUpload.fileId !== args.fileId) await deleteFile(ctx, r.permitUpload.fileId);
+    requireExpiry(args.expiresOn, "permit");
+    await takePaperFile(ctx, me, "restaurant_permit", args.fileId, r.permitUpload?.fileId);
     await ctx.db.patch("restaurants", r._id, { permitUpload: { fileId: args.fileId, kind: args.kind, expiresOn: args.expiresOn, submittedAt: Date.now(), status: "submitted" } });
-    await notifyActiveRoles(ctx, r.tenantId, ["admin", "super_admin"], `${RESTAURANT_PAPER_LABEL[args.kind]} to check`, `${r.name} uploaded a ${RESTAURANT_PAPER_LABEL[args.kind].toLowerCase()} valid until ${dayText(args.expiresOn, true)}. Check it in Restaurants.`);
+    await tellAdmins(ctx, r.tenantId, `${RESTAURANT_PAPER_LABEL[args.kind]} to check`, `${r.name} uploaded a ${RESTAURANT_PAPER_LABEL[args.kind].toLowerCase()} valid until ${dayText(args.expiresOn, true)}. Check it in Restaurants.`);
     await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "restaurant.permit_submitted", entity: "restaurants", entityId: r._id, detail: `${args.kind} expires ${args.expiresOn}` });
     return null;
   },
@@ -97,14 +80,13 @@ export const decide = mutation({
     if (!r || r.tenantId !== me.tenantId || !upload || upload.status !== "submitted") throw new ConvexError({ code: "permit_not_waiting" });
     requireNotAboutMe(me, r.ownerId);
     if (args.accept) {
-      if (upload.expiresOn < localDate(Date.now())) throw new ConvexError({ code: "permit_upload_expired" });
-      if (r.permitFileId !== upload.fileId) await deleteFile(ctx, r.permitFileId);
+      requireNotLapsed(upload.expiresOn);
+      if (r.permitFileId !== upload.fileId) await deletePaperFile(ctx, r.permitFileId);
       await ctx.db.patch("restaurants", r._id, { permit: { kind: upload.kind, expiresOn: upload.expiresOn }, permitFileId: upload.fileId, permitUpload: undefined, permitNotice: undefined });
       await notifyBooking(ctx, r.tenantId, r.ownerId, `${RESTAURANT_PAPER_LABEL[upload.kind]} accepted`, `It is on file until ${dayText(upload.expiresOn, true)}. ${r.name} is Verified on Kadao.`);
       await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "restaurant.permit_accepted", entity: "restaurants", entityId: r._id, detail: `${upload.kind} until ${upload.expiresOn}` });
     } else {
-      const note = (args.note ?? "").trim();
-      if (note.length < 3 || note.length > 300) throw new ConvexError({ code: "invalid_reason" });
+      const note = rejectionNote(args.note);
       await ctx.db.patch("restaurants", r._id, { permitUpload: { ...upload, status: "rejected", note } });
       await notifyBooking(ctx, r.tenantId, r.ownerId, `${RESTAURANT_PAPER_LABEL[upload.kind]} not accepted`, `${note} Upload a clear copy of the current paper on your dashboard.`);
       await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "restaurant.permit_rejected", entity: "restaurants", entityId: r._id, detail: note });
@@ -122,9 +104,9 @@ export const record = mutation({
     const r = await ctx.db.get("restaurants", args.restaurantId);
     if (!r || r.tenantId !== me.tenantId) throw new ConvexError({ code: "restaurant_not_found" });
     requireNotAboutMe(me, r.ownerId);
-    if (args.kind !== null && (!args.expiresOn || !validExpiry(args.expiresOn))) throw new ConvexError({ code: "invalid_permit_expiry" });
+    if (args.kind !== null) requireExpiry(args.expiresOn, "permit");
     // The file of an earlier paper no longer matches what is on file: delete it.
-    await deleteFile(ctx, r.permitFileId);
+    await deletePaperFile(ctx, r.permitFileId);
     await ctx.db.patch("restaurants", r._id, {
       permit: args.kind === null ? undefined : { kind: args.kind, expiresOn: args.expiresOn! }, permitFileId: undefined, permitNotice: undefined,
     });
@@ -135,25 +117,24 @@ export const record = mutation({
 
 // ───────────────────────── daily reminders ─────────────────────────
 
-/** Daily: remind owners 30, 7 and 1 days before the paper expires, and tell them (and the admins) when it lapsed. */
+/** Daily: remind owners 30, 7 and 1 days before the paper expires, tell them and the admins when it lapsed, delete files long expired. */
 export const remindExpiring = internalMutation({
   args: {},
   returns: v.number(),
   handler: async (ctx) => {
-    const today = localDate(Date.now());
     let sent = 0;
     for (const r of await ctx.db.query("restaurants").take(2000)) {
+      const dropped = await dropExpiredPermitFiles(ctx, r);
+      if (dropped) await ctx.db.patch("restaurants", r._id, dropped);
       if (!r.permit) continue;
-      const due = permitNoticeDue(r.permit.expiresOn, today);
-      const key = `${r.permit.expiresOn}:${due}`;
-      if (due === null || r.permitNotice === key) continue;
-      const paper = RESTAURANT_PAPER_LABEL[r.permit.kind];
-      const [title, body] = due === "expired"
-        ? [`${paper} expired`, `Your ${paper.toLowerCase()} expired on ${dayText(r.permit.expiresOn, true)}. ${r.name} has no Verified badge until you upload the renewed one on your dashboard.`]
-        : [`${paper} expires in ${due} ${due === 1 ? "day" : "days"}`, `It is on file until ${dayText(r.permit.expiresOn, true)}. Upload the renewed one on your dashboard to keep your Verified badge.`];
-      await notifyBooking(ctx, r.tenantId, r.ownerId, title, body);
-      if (due === "expired") await notifyActiveRoles(ctx, r.tenantId, ["admin", "super_admin"], `${paper} expired: ${r.name}`, `${r.name} has no Verified badge until a renewed paper is on file.`);
-      await ctx.db.patch("restaurants", r._id, { permitNotice: key });
+      const notice = await remindPaper(ctx, {
+        tenantId: r.tenantId, ownerId: r.ownerId, owner: r.name, label: RESTAURANT_PAPER_LABEL[r.permit.kind], expiresOn: r.permit.expiresOn, lastNotice: r.permitNotice,
+        renew: "Upload the renewed one on your dashboard to keep your Verified badge.",
+        lapsed: `${r.name} has no Verified badge until you upload the renewed one on your dashboard.`,
+        lapsedForAdmins: `${r.name} has no Verified badge until a renewed paper is on file.`,
+      });
+      if (!notice) continue;
+      await ctx.db.patch("restaurants", r._id, { permitNotice: notice });
       sent++;
     }
     return sent;

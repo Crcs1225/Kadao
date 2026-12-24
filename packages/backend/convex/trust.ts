@@ -1,4 +1,4 @@
-import { dayText, EXTRA_PAPER_LABEL, EXTRA_PAPERS, type ExtraPaper, permitNoticeDue, type TrustedKind } from "@kadao/core";
+import { dayText, EXTRA_PAPER_LABEL, EXTRA_PAPERS, type ExtraPaper, type TrustedKind } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -6,13 +6,12 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { audit } from "./lib/audit";
 import { requirePermission, requireProfile } from "./lib/auth";
 import { notifyBooking } from "./lib/notifications";
-import { notifyActiveRoles } from "./lib/notify";
+import { deletePaperFile, expiredPapersBefore, rejectionNote, remindPaper, requireExpiry, requireNotLapsed, takePaperFile, tellAdmins } from "./lib/papers";
 import { privateMediaUrl } from "./lib/privateMedia";
 import { canBrowseService, tenantBySlug } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 import { myPartner, partnerDoc, partnerName, partnerOwner, partnerVerified, refreshTrusted, trustedNow } from "./lib/trust";
 import { requireNotAboutMe } from "./lib/town";
-import { attachOwnedUpload } from "./media";
 
 /**
  * Kadao Trusted (G-08, decided 2026-12-14): Verified plus 2 approved extra papers not expired. Partners upload them on
@@ -20,10 +19,6 @@ import { attachOwnedUpload } from "./media";
  * lists and "Recommended by Kadao". Back to Verified on its own when fewer than 2 are valid.
  */
 
-const MAX_BYTES = 10 * 1024 * 1024;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-/** Accreditations run up to 3 years; 5 leaves room and still catches a typo like 2207. */
-const MAX_YEARS = 5;
 /** Trusted partners of one kind the recommendations look at. */
 const MAX_SCAN = 60;
 const kindArg = v.union(v.literal("resort"), v.literal("restaurant"), v.literal("guide"), v.literal("driver"));
@@ -32,19 +27,12 @@ const paperArg = v.union(
   v.literal("first_aid"), v.literal("nbi_clearance"), v.literal("nbi_police_clearance"), v.literal("marina_papers"),
 );
 
-const validExpiry = (day: string) => DATE.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) &&
-  day >= localDate(Date.now()) && day <= localDate(Date.now() + MAX_YEARS * 366 * DAY_MS);
-
 function allowedPaper(kind: TrustedKind, paper: ExtraPaper) {
   if (!EXTRA_PAPERS[kind].includes(paper)) throw new ConvexError({ code: "paper_not_for_partner" });
 }
 
-async function deleteFile(ctx: MutationCtx, id: Id<"_storage"> | undefined) {
-  if (id && (await ctx.db.system.get("_storage", id))) await ctx.storage.delete(id);
-}
-
 async function deletePaper(ctx: MutationCtx, row: Doc<"partnerPapers">) {
-  await deleteFile(ctx, row.fileId);
+  await deletePaperFile(ctx, row.fileId);
   await ctx.db.delete("partnerPapers", row._id);
 }
 
@@ -94,11 +82,8 @@ export const submit = mutation({
     const partner = await myPartner(ctx, me);
     if (!partner || partner.kind === "driver") throw new ConvexError({ code: "forbidden" });
     allowedPaper(partner.kind, args.paper);
-    const meta = await ctx.db.system.get("_storage", args.fileId);
-    const type = meta?.contentType ?? "";
-    if (!meta || meta.size > MAX_BYTES || !(type.startsWith("image/") || type === "application/pdf")) throw new ConvexError({ code: "invalid_permit_file" });
-    if (!validExpiry(args.expiresOn)) throw new ConvexError({ code: "invalid_paper_expiry" });
-    await attachOwnedUpload(ctx, args.fileId, me._id, "trust_paper");
+    requireExpiry(args.expiresOn, "trusted");
+    await takePaperFile(ctx, me, "trust_paper", args.fileId);
     const listingId = partner.doc._id as string;
     const waiting = await ctx.db.query("partnerPapers").withIndex("by_listingId_and_status", (q) => q.eq("listingId", listingId).eq("status", "submitted")).take(50);
     const rejected = await ctx.db.query("partnerPapers").withIndex("by_listingId_and_status", (q) => q.eq("listingId", listingId).eq("status", "rejected")).take(50);
@@ -109,7 +94,7 @@ export const submit = mutation({
       status: "submitted", sentBy: me._id, sentAt: Date.now(),
     });
     const name = await partnerName(ctx, partner.kind, partner.doc);
-    await notifyActiveRoles(ctx, partner.doc.tenantId, ["admin", "super_admin"], `${EXTRA_PAPER_LABEL[args.paper]} to check`, `${name} sent a ${EXTRA_PAPER_LABEL[args.paper]} valid until ${dayText(args.expiresOn, true)}. Check it on Kadao Trusted.`);
+    await tellAdmins(ctx, partner.doc.tenantId, `${EXTRA_PAPER_LABEL[args.paper]} to check`, `${name} sent a ${EXTRA_PAPER_LABEL[args.paper]} valid until ${dayText(args.expiresOn, true)}. Check it on Kadao Trusted.`);
     await audit(ctx, { tenantId: partner.doc.tenantId, actorId: me._id, action: "trust.paper_submitted", entity: "partnerPapers", entityId: id, detail: `${args.paper} until ${args.expiresOn}` });
     return id;
   },
@@ -203,7 +188,7 @@ export const decide = mutation({
     requireNotAboutMe(me, owner);
     const label = EXTRA_PAPER_LABEL[row.paper];
     if (args.accept) {
-      if (row.expiresOn < localDate(Date.now())) throw new ConvexError({ code: "permit_upload_expired" });
+      requireNotLapsed(row.expiresOn);
       await ctx.db.patch("partnerPapers", row._id, { status: "approved", decidedBy: me._id, note: undefined });
       await keepNewest(ctx, row);
       await refreshTrusted(ctx, row.kind, row.listingId);
@@ -213,8 +198,7 @@ export const decide = mutation({
       await notifyBooking(ctx, row.tenantId, owner, `${label} accepted`, trusted ? "You are Kadao Trusted: guests see the gold badge and Kadao recommends you."
         : kept ? `It counts toward Kadao Trusted until ${dayText(row.expiresOn, true)}.` : "Kadao kept the copy you sent before: it is valid for longer.");
     } else {
-      const note = (args.note ?? "").trim();
-      if (note.length < 3 || note.length > 300) throw new ConvexError({ code: "invalid_reason" });
+      const note = rejectionNote(args.note);
       await ctx.db.patch("partnerPapers", row._id, { status: "rejected", decidedBy: me._id, note });
       await notifyBooking(ctx, row.tenantId, owner, `${label} not accepted`, `${note} Send a clear copy of the current paper from your dashboard.`);
     }
@@ -233,7 +217,7 @@ export const record = mutation({
     const doc = await partnerDoc(ctx, args.kind, args.listingId);
     if (!doc || doc.tenantId !== me.tenantId) throw new ConvexError({ code: "listing_not_found" });
     requireNotAboutMe(me, partnerOwner(args.kind, doc));
-    if (!validExpiry(args.expiresOn)) throw new ConvexError({ code: "invalid_paper_expiry" });
+    requireExpiry(args.expiresOn, "trusted");
     const id = await ctx.db.insert("partnerPapers", {
       tenantId: me.tenantId, kind: args.kind, listingId: doc._id, paper: args.paper, expiresOn: args.expiresOn, status: "approved", sentBy: me._id, sentAt: Date.now(), decidedBy: me._id,
     });
@@ -301,38 +285,33 @@ export const recommended = query({
 
 // ───────────────────────── daily reminders ─────────────────────────
 
-/** Daily: remind 30, 7 and 1 days before an approved paper expires, and when it lapsed (Trusted may end). */
+/** Daily: remind before an approved paper expires, tell the partner and the admins when it lapsed (Trusted may end), delete those long expired. */
 export const remindExpiring = internalMutation({
   args: {},
   returns: v.number(),
   handler: async (ctx) => {
-    const today = localDate(Date.now());
     const rows = await ctx.db.query("partnerPapers").withIndex("by_status_and_expiresOn", (q) =>
       q.eq("status", "approved").gte("expiresOn", localDate(Date.now() - 2 * DAY_MS)).lte("expiresOn", localDate(Date.now() + 31 * DAY_MS))).take(500);
     let sent = 0;
     for (const row of rows) {
-      const due = permitNoticeDue(row.expiresOn, today);
-      const key = `${row.expiresOn}:${due}`;
-      if (due === null || row.notice === key) continue;
       const doc = await partnerDoc(ctx, row.kind, row.listingId);
-      const label = EXTRA_PAPER_LABEL[row.paper];
-      const ownerId = doc ? partnerOwner(row.kind, doc) : null;
-      const owner = ownerId ? await ctx.db.get("profiles", ownerId) : null;
-      if (doc && owner && !owner.suspended && !owner.deletedAt) {
-        const [title, body] = due === "expired"
-          ? [`${label} expired`, `It expired on ${dayText(row.expiresOn, true)}. Send the renewed one to stay Kadao Trusted.`]
-          : [`${label} expires in ${due} ${due === 1 ? "day" : "days"}`, `It counts toward Kadao Trusted until ${dayText(row.expiresOn, true)}. Send the renewed one from your dashboard.`];
-        await notifyBooking(ctx, row.tenantId, partnerOwner(row.kind, doc), title, body);
-      }
-      await ctx.db.patch("partnerPapers", row._id, { notice: key });
+      if (!doc) continue;
+      const name = await partnerName(ctx, row.kind, doc);
+      const notice = await remindPaper(ctx, {
+        tenantId: row.tenantId, ownerId: partnerOwner(row.kind, doc), owner: name, label: EXTRA_PAPER_LABEL[row.paper], expiresOn: row.expiresOn, lastNotice: row.notice,
+        // Drivers show their papers in person.
+        renew: row.kind === "driver" ? "Show the renewed one to a Kadao admin to stay Kadao Trusted." : "Send the renewed one from your dashboard to stay Kadao Trusted.",
+        lapsed: row.kind === "driver" ? "Show the renewed one to a Kadao admin to be Kadao Trusted again." : "Send the renewed one from your dashboard to be Kadao Trusted again.",
+        lapsedForAdmins: `It no longer counts toward Kadao Trusted for ${name}.`,
+      });
+      if (!notice) continue;
+      await ctx.db.patch("partnerPapers", row._id, { notice });
       sent++;
     }
-    // Papers 60 days past their date count for nothing: delete them and their files (they hold personal data).
-    const stale = localDate(Date.now() - 60 * DAY_MS);
+    const stale = expiredPapersBefore();
     for (const status of ["approved", "submitted", "rejected"] as const) {
       for (const row of await ctx.db.query("partnerPapers").withIndex("by_status_and_expiresOn", (q) => q.eq("status", status).lt("expiresOn", stale)).take(200)) {
-        if (row.fileId) await ctx.storage.delete(row.fileId);
-        await ctx.db.delete("partnerPapers", row._id);
+        await deletePaper(ctx, row);
       }
     }
     return sent;

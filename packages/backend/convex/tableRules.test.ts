@@ -40,8 +40,9 @@ describe("table rules", () => {
     expect(Object.keys(PERSONAL_RECORDS).sort()).toEqual(personal.sort());
   });
 
-  it("use every retention period exactly once", () => {
-    const used = tables.flatMap((table) => TABLE_RULES[table].keep ?? []);
+  it("use every retention period", () => {
+    // Papers of partners share one period over three tables.
+    const used = new Set(tables.flatMap((table) => TABLE_RULES[table].keep ?? []));
     expect([...used].sort()).toEqual(Object.keys(RETENTION_DAYS).sort());
   });
 });

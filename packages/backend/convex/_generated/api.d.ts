@@ -67,6 +67,7 @@ import type * as lib_ledger from "../lib/ledger.js";
 import type * as lib_manualPayment from "../lib/manualPayment.js";
 import type * as lib_notifications from "../lib/notifications.js";
 import type * as lib_notify from "../lib/notify.js";
+import type * as lib_papers from "../lib/papers.js";
 import type * as lib_payableKinds from "../lib/payableKinds.js";
 import type * as lib_payables from "../lib/payables.js";
 import type * as lib_payoutAccount from "../lib/payoutAccount.js";
@@ -206,6 +207,7 @@ declare const fullApi: ApiFromModules<{
   "lib/manualPayment": typeof lib_manualPayment;
   "lib/notifications": typeof lib_notifications;
   "lib/notify": typeof lib_notify;
+  "lib/papers": typeof lib_papers;
   "lib/payableKinds": typeof lib_payableKinds;
   "lib/payables": typeof lib_payables;
   "lib/payoutAccount": typeof lib_payoutAccount;
