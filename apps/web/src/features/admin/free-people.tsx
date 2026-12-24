@@ -29,7 +29,7 @@ const VEHICLE = { tricycle: "Tricycle", boat: "Boat", car: "Car", van: "Van" } a
 
 /**
  * Free listings of people without a Kadao account (decided 2026-12-17), on the Guides and Drivers pages. Guides show
- * their own contacts; a driver's number is for staff, and tourists ask for a ride through Listing inquiries.
+ * their own contacts; a driver's number is for staff, and tourists ask for a ride through Customer inquiries.
  */
 export function FreePeoplePanel({ kind }: { kind: Kind }) {
   const rows = useQuery(api.freePeople.adminList, { kind });
@@ -40,7 +40,7 @@ export function FreePeoplePanel({ kind }: { kind: Kind }) {
   const [open, setOpen] = useState<Person | "new" | null>(null);
 
   async function removePerson(p: Person) {
-    if (await confirm({ title: `Delete ${p.name}?`, body: "Their listing, photo and contacts are deleted from Kadao. Requests tourists already sent stay in Listing inquiries.", confirmLabel: "Delete", danger: true })) {
+    if (await confirm({ title: `Delete ${p.name}?`, body: "Their listing, photo and contacts are deleted from Kadao. Requests tourists already sent stay in Customer inquiries.", confirmLabel: "Delete", danger: true })) {
       await run(() => remove({ id: p._id }));
     }
   }
@@ -52,7 +52,7 @@ export function FreePeoplePanel({ kind }: { kind: Kind }) {
           <h2 id="free-people" className="text-lg font-bold">Free listings</h2>
           <p className="text-sm text-muted">{kind === "guide"
             ? "Guides without a Kadao account. Tourists see their contacts and arrange the tour with them."
-            : "Drivers without a Kadao account. Tourists ask for a ride, and the request goes to Listing inquiries so your team can call the driver. Tourists never see the driver's number."}</p>
+            : "Drivers without a Kadao account. Tourists ask for a ride, and the request goes to Customer inquiries so your team can call the driver. Tourists never see the driver's number."}</p>
         </div>
         {superAdmin ? <Button type="button" onClick={() => setOpen("new")}><Plus size={16} aria-hidden /> Add free listing</Button> : null}
         {error ? <Alert>{error}</Alert> : null}

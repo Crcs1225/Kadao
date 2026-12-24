@@ -61,7 +61,7 @@ it("totals fees, refunds and revenue from paid bookings, ignoring failed payment
     cashToDrivers: 5000,
   });
   expect(s.trend).toEqual([{ date: localDate(Date.now()), netFees: 2000, platformRevenue: 500, bookings: 3 }]);
-  expect(s.top[0]).toMatchObject({ label: "patar", bookings: 3, netFees: 2000 });
+  expect(s.top[0]).toMatchObject({ label: "Patar Beach", bookings: 3, netFees: 2000 });
 });
 
 it("lists transactions with method, status and search filters", async () => {

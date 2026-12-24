@@ -1,11 +1,11 @@
 import { AdminPanelPage } from "@/features/admin/admin-panel-page";
 import { TrafficPanel } from "@/features/admin/traffic-panel";
 
-export const metadata = { title: "Traffic We Send | Kadao" };
+export const metadata = { title: "Visits we send | Kadao" };
 
 export default function Page() {
   return (
-    <AdminPanelPage section="Traffic We Send">
+    <AdminPanelPage section="Visits we send">
       <TrafficPanel />
     </AdminPanelPage>
   );

@@ -36,7 +36,7 @@ export function DemoPanel() {
  >
         Reset demo data
       </Button>
-      {!status.resetAllowed ? <p className="mt-2 text-xs text-muted">Disabled on this deployment. Reset works locally and where DEMO_MODE=true (the hosted demo), never in production.</p> : null}
+      {!status.resetAllowed ? <p className="mt-2 text-xs text-muted">This is the live site, so it cannot be reset. It works only on the test site.</p> : null}
     </Section>
   );
 }

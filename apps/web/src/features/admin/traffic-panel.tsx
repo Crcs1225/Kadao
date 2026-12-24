@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { addDays } from "@kadao/core";
+import { addDays, dayText } from "@kadao/core";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Download, Printer } from "lucide-react";
@@ -57,22 +57,22 @@ export function TrafficPanel() {
   const columns = useMemo(() => trafficColumns(report?.from ?? "", report?.to ?? ""), [report?.from, report?.to]);
   return (
     <div className="space-y-6">
-      <p className="max-w-3xl text-sm text-muted">Page views, visitors, contact taps, inquiries, customer shares and bookings Kadao brought each business, guide and driver. Bookings on Kadao are counted each night for the day before. Open a row for its one-page report.</p>
+      <p className="max-w-3xl text-sm text-muted">Open a row for a one-page report you can print or send to the business. Bookings on Kadao are added each night for the day before.</p>
       <div className="flex flex-wrap items-center gap-2">
         <Choices value={String(days)} aria-label="Period" className="flex flex-wrap gap-2">
           {PERIODS.map((p) => <Choice key={p} value={String(p)} onClick={() => setDays(p)}>Last {p} days</Choice>)}
         </Choices>
         <Button type="button" variant="outline" size="sm" disabled={!report?.rows.length} onClick={() => report && downloadCsv(report)}><Download size={14} aria-hidden />CSV</Button>
       </div>
-      {report === undefined ? <p className="rounded-[2rem] bg-white p-8 text-sm text-muted">Loading traffic…</p>
+      {report === undefined ? <p className="rounded-[2rem] bg-white p-8 text-sm text-muted">Loading visits…</p>
         : report === null ? <Alert>Choose a period of up to a year.</Alert>
           : <>
             {report.truncated ? <Alert>Very busy period: only part of it is counted. Choose a shorter period for exact numbers.</Alert> : null}
-            {report.rows.length === 0 ? <p className="rounded-[2rem] bg-white p-8 text-sm text-muted">No traffic in this period yet.</p> : (
-              <DataTable label="Traffic per business" data={report.rows} columns={columns} getRowId={(r) => r.listingId} empty="No traffic in this period yet."
+            {report.rows.length === 0 ? <p className="rounded-[2rem] bg-white p-8 text-sm text-muted">No visits in this period yet.</p> : (
+              <DataTable label="Traffic per business" data={report.rows} columns={columns} getRowId={(r) => r.listingId} empty="No visits in this period yet."
                 className="min-w-[56rem]" headClassName="" bodyClassName="" />
             )}
-            <p className="text-xs text-muted">Bookings: on Kadao (stays confirmed, tours done, orders served; drivers: rides finished) plus inquiries the admins marked Booked. Value is in pesos as recorded.</p>
+            <p className="text-xs text-muted">Bookings are confirmed stays, finished tours and rides, served orders, and inquiries you marked as Booked.</p>
           </>}
     </div>
   );
@@ -106,7 +106,7 @@ export function TrafficReportPage({ listingId, from, to }: { listingId: string; 
   const report = useQuery(api.traffic.table, { from, to, listingId });
   const row = report?.rows[0];
   if (report === undefined) return <p className="p-8 text-sm text-muted">Loading report…</p>;
-  if (!report || !row) return <p className="p-8 text-sm text-muted">No traffic for this business in {from} to {to}.</p>;
+  if (!report || !row) return <p className="p-8 text-sm text-muted">No visits for this business from {dayText(from, true)} to {dayText(to, true)}.</p>;
   const stats: [string, number, number][] = [
     ["Page views", row.views, row.previous.views], ["Visitors", row.visitors, row.previous.visitors], ["Contact taps", row.contacts, row.previous.contacts],
     ["Inquiries", row.inquiries, row.previous.inquiries], ["Customer shares", row.shares, row.previous.shares], ["Bookings", row.bookings + row.booked, row.previous.bookings + row.previous.booked],
@@ -115,9 +115,9 @@ export function TrafficReportPage({ listingId, from, to }: { listingId: string; 
     <article className="mx-auto max-w-3xl space-y-6 bg-white p-8 print:p-0">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-bold uppercase tracking-wide text-primary">Kadao · Traffic we sent you</p>
+          <p className="text-sm font-bold uppercase tracking-wide text-primary">Kadao · Visits we sent you</p>
           <h1 className="text-3xl font-extrabold text-ink">{row.name}</h1>
-          <p className="text-sm text-muted">{KIND_LABEL[row.kind]} · {from} to {to} (compared with {report.prevFrom} to {report.prevTo})</p>
+          <p className="text-sm text-muted">{KIND_LABEL[row.kind]} · {dayText(from)} to {dayText(to, true)}, compared with {dayText(report.prevFrom)} to {dayText(report.prevTo, true)}</p>
         </div>
         <Button type="button" variant="outline" size="sm" className="print:hidden" onClick={() => window.print()}><Printer size={14} aria-hidden />Print</Button>
       </div>

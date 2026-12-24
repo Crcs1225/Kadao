@@ -3,79 +3,68 @@
 import { api } from "@kadao/backend/api";
 import type { FunctionReturnType } from "convex/server";
 import { useQueries } from "convex/react";
+import { ChevronDown, CircleAlert, CircleCheck, CirclePause } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
-import { DashboardMetric } from "@/components/ui/dashboard";
-import { Card } from "@/components/ui/card";
-import { btn, Pill } from "@/components/ui/console-ui";
-import { manilaToday } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Alert, btn, Pill } from "@/components/ui/console-ui";
+import { Loading } from "@/components/ui/loading";
+import { manilaToday } from "@/lib/format";
 
 import { EmailHealthCard } from "./email-health-card";
 
 type Health = FunctionReturnType<typeof api.admin.platformHealth>;
 type Check = Health["checks"][number];
 
-const badges = {
-  ready: { tone: "success", label: "Ready" },
-  setup: { tone: "warning", label: "Setup needed" },
-  failed: { tone: "danger", label: "Check failed" },
-  unknown: { tone: "neutral", label: "Inconclusive" },
-  blocked: { tone: "warning", label: "Blocked by setup" },
-  paused: { tone: "neutral", label: "Paused" },
+const BADGE = {
+  setup: { tone: "warning", label: "To do" },
+  blocked: { tone: "warning", label: "Do another step first" },
+  failed: { tone: "danger", label: "Not working" },
+  unknown: { tone: "neutral", label: "Please check" },
 } as const;
 
-const destinations: Record<string, { href: string; label: string }> = {
-  settings: { href: "/admin/settings", label: "Operations settings" },
-  fees: { href: "/admin/fees", label: "Kadao Fees" },
-  rates: { href: "/admin/rates", label: "Ride Rates" },
-  drivers: { href: "/admin/drivers", label: "Driver Queue" },
-  stays: { href: "/admin/resorts", label: "Resorts" },
-  restaurants: { href: "/admin/restaurants", label: "Restaurants" },
-  guides: { href: "/admin/guides", label: "Guides" },
+/** Where each check is put right. */
+const FIX: Record<string, { href: string; label: string }> = {
+  settings: { href: "/admin/settings", label: "Open Settings" },
+  fees: { href: "/admin/fees", label: "Open Kadao fees" },
+  rates: { href: "/admin/rates", label: "Open Ride prices" },
+  drivers: { href: "/admin/drivers", label: "Open Drivers" },
+  stays: { href: "/admin/resorts", label: "Open Stays" },
+  restaurants: { href: "/admin/restaurants", label: "Open Restaurants" },
+  guides: { href: "/admin/guides", label: "Open Guides" },
+  tours: { href: "/admin/data", label: "Open All records" },
+  payments: { href: "/admin/payments", label: "Open Payments" },
 };
-
-const impact: Record<string, string> = {
-  settings: "Checkout fees, dispatch timers, and services that read operations rules.",
-  fees: "Fee amounts shown and charged at checkout.",
-  rates: "Ride prices tourists see and pay when booking.",
-  privateFiles: "Report photos, payment screenshots and business permits.",
-  dispatch: "Online drivers, ride matching, and tour dispatch.",
-  drivers: "Driver availability for rides and tours.",
-  stays: "Online stay requests and room bookings.",
-  payments: "Online checkout for payments that require a live gateway.",
-};
+/** A blocked check is put right on the page of the step before it. */
+const FIRST: Record<string, { href: string; label: string }> = { settings: FIX.fees!, fees: FIX.settings! };
 
 export function PlatformHealth() {
   const onDate = manilaToday();
   const queries = useMemo(() => ({ health: { query: api.admin.platformHealth, args: { onDate } } }), [onDate]);
   const { health } = useQueries(queries) as { health: Health | Error | undefined };
   const [refresh, setRefresh] = useState(0);
-  const [endpoint, setEndpoint] = useState<Check | null>(null);
+  const [website, setWebsite] = useState<Check | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     let disposed = false;
     const timeout = window.setTimeout(() => controller.abort(), 10_000);
     const update = (status: Check["status"], detail: string) => {
-      if (!disposed) setEndpoint({ id: "endpoint", label: "Public Bolinao health endpoint", status, detail });
+      if (!disposed) setWebsite({ id: "website", label: "Website", status, detail });
     };
+    // 503 "setup_required" means the site works and says what is still to publish: those steps have their own check.
     void fetch("/healthz", { cache: "no-store", signal: controller.signal }).then(async (response) => {
       const payload: unknown = await response.json();
       const status = payload && typeof payload === "object" && "status" in payload ? payload.status : null;
-      if (response.ok && status === "ready") update("ready", "The web endpoint reached Convex and reports pilot readiness.");
-      else if (response.status === 503 && status === "setup_required" && payload && typeof payload === "object") {
-        const missing = Object.entries({ tenantReady: "town setup", settingsReady: "operations settings", faresReady: "published ride rates" })
-          .filter(([key]) => (payload as Record<string, unknown>)[key] === false)
-          .map(([, label]) => label);
-        update("setup", missing.length ? `The web endpoint reached Convex. Missing: ${missing.join(", ")}.` : "The web endpoint reached Convex. Bolinao pilot setup is incomplete.");
-      }
-      else if (response.status === 503 && status === "backend_unavailable") update("failed", "The web endpoint could not read readiness from Convex.");
-      else update("failed", `The public health endpoint returned an unexpected response (HTTP ${response.status}).`);
+      if ((response.ok && status === "ready") || (response.status === 503 && status === "setup_required")) update("ready", "The website is up and can reach Kadao's data.");
+      else if (response.status === 503 && status === "backend_unavailable") update("failed", "The website is up but cannot reach Kadao's data. Tell your developer.");
+      else update("failed", `The website gave an unexpected answer (code ${response.status}). Tell your developer.`);
     }).catch(() => update("failed", controller.signal.aborted
-      ? "The public health endpoint timed out."
-      : "The public health endpoint did not respond with valid health data."))
+      ? "The website took too long to answer. Check your internet, then try again."
+      : "The website did not answer. Check your internet, then try again."))
       .finally(() => window.clearTimeout(timeout));
     return () => {
       disposed = true;
@@ -84,47 +73,67 @@ export function PlatformHealth() {
     };
   }, [refresh]);
 
-  const checks = health && !(health instanceof Error) ? health.checks : [];
+  const broken = health instanceof Error;
+  const checks = health && !broken ? [...(website ? [website] : []), ...health.checks] : website ? [website] : [];
+  const todo = checks.filter((check): check is Check & { status: keyof typeof BADGE } => check.status !== "ready" && check.status !== "paused")
+    .sort((a, b) => Number(b.status === "failed") - Number(a.status === "failed"));
+  const working = checks.filter(({ status }) => status === "ready");
+  const paused = checks.filter(({ status }) => status === "paused");
+  const loading = health === undefined || !website;
+
   return (
     <div className="space-y-5">
-      <Card className="space-y-3 p-5 sm:p-7">
-        <h2 className="text-xl font-bold">Core services{health && !(health instanceof Error) ? ` · ${health.tenant}` : ""}</h2>
-        <p className="text-sm text-muted">Review the prerequisites on blocked checks. First-time operations setup requires an published fee schedule. These checks do not place bookings or test live payments.</p>
-        {health instanceof Error && <p role="alert" className="text-sm text-danger">The admin health API could not load. Check the deployment and Convex logs.</p>}
-        {health === undefined && <p role="status" className="text-sm text-muted">Checking tenant setup…</p>}
-        {!endpoint && <p role="status" className="text-sm text-muted">Checking the public endpoint?</p>}
-        <Button type="button" disabled={!endpoint} variant="outline" onClick={() => { setEndpoint(null); setRefresh((value) => value + 1); }}>
-          Recheck public endpoint
-        </Button>
+      <Card as="section" aria-labelledby="system-now" className="p-5 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="system-now" className="flex items-center gap-3 text-xl font-bold">
+            {loading ? null : todo.length ? <CircleAlert className="size-10 shrink-0 rounded-full bg-warning-soft p-2 text-warning" aria-hidden="true" />
+              : <CircleCheck className="size-10 shrink-0 rounded-full bg-success-soft p-2 text-success" aria-hidden="true" />}
+            {loading ? "Checking…" : todo.length ? `${todo.length} ${todo.length === 1 ? "thing needs" : "things need"} you` : "Everything is ready"}
+          </h2>
+          <Button type="button" disabled={!website} variant="outline" onClick={() => { setWebsite(null); setRefresh((value) => value + 1); }}>Check again</Button>
+        </div>
+        {broken ? <div className="mt-4"><Alert>The checks could not load. Reload the page; if it stays, tell your developer.</Alert></div> : null}
+        {loading ? <Loading label="Checking…" className="mt-4" /> : todo.length ? (
+          <ul className="mt-5 space-y-3">
+            {todo.map((check) => {
+              const fix = check.status === "blocked" ? FIRST[check.id] ?? FIX[check.id] : FIX[check.id];
+              return (
+                <li key={check.id} className="flex flex-wrap items-center gap-3 rounded-card border border-line p-4">
+                  <div className="min-w-0 flex-1 basis-56">
+                    <h3 className="flex flex-wrap items-center gap-2 font-bold text-ink">{check.label} <Pill tone={BADGE[check.status].tone}>{BADGE[check.status].label}</Pill></h3>
+                    <p className="text-sm text-muted">{check.detail}</p>
+                  </div>
+                  {fix ? <Link href={fix.href} className={btn.outline}>{fix.label}</Link> : null}
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
       </Card>
-      {checks.length > 0 && <section aria-label="Readiness summary" className="grid gap-3 sm:grid-cols-3">
-        <DashboardMetric label="Ready" value={checks.filter(({ status }) => status === "ready").length} />
-        <DashboardMetric label="Needs attention" value={checks.filter(({ status }) => status !== "ready" && status !== "paused").length} />
-        <DashboardMetric label="Paused" value={checks.filter(({ status }) => status === "paused").length} />
-      </section>}
+
+      {working.length ? (
+        <Card as="section" className="overflow-hidden">
+          <Collapsible>
+            <CollapsibleTrigger className="group flex w-full items-center gap-3 px-5 py-5 text-left sm:px-8">
+              <CircleCheck size={20} className="shrink-0 text-success" aria-hidden="true" />
+              <h2 className="flex-1 font-bold">{working.length} working{paused.length ? `, ${paused.length} not in use` : ""}</h2>
+              <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-muted transition-transform group-data-[state=open]:rotate-180" />
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <ul className="divide-y divide-line border-t border-line px-5 sm:px-8">
+                {[...working, ...paused].map((check) => (
+                  <li key={check.id} className="flex items-start gap-3 py-3 text-sm">
+                    {check.status === "ready" ? <CircleCheck size={18} className="mt-0.5 shrink-0 text-success" aria-label="Working" /> : <CirclePause size={18} className="mt-0.5 shrink-0 text-muted" aria-label="Not in use" />}
+                    <span><b className="text-ink">{check.label}</b><span className="block text-muted">{check.detail}</span></span>
+                  </li>
+                ))}
+              </ul>
+            </CollapsibleContent>
+          </Collapsible>
+        </Card>
+      ) : null}
+
       <EmailHealthCard canEdit />
-      <ul className="grid gap-3 md:grid-cols-2">
-        {[...checks, ...(endpoint ? [endpoint] : [])].map((check) => {
-          const action = destinations[check.id];
-          const badge = badges[check.status];
-          return (
-            <li key={check.id}>
-              <Card className="h-full space-y-2 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-bold">{check.label}</h3>
-                  <Pill tone={badge.tone}>{badge.label}</Pill>
-                </div>
-                <p className="text-sm text-muted">{check.detail}</p>
-                {impact[check.id] && check.status !== "ready" && check.status !== "paused" && <p className="text-sm"><span className="font-semibold">Affected</span> {impact[check.id]}</p>}
-                {check.status === "blocked" && (check.id === "settings"
-                  ? <Link href="/admin/fees" className={btn.outline}>Set up and publish fees first</Link>
-                  : <Link href="/admin/settings" className={btn.outline}>Publish Operations settings</Link>)}
-                {action && (check.status === "setup" || check.status === "failed" || check.status === "unknown") && <Link href={action.href} className={btn.outline}>{action.label}</Link>}
-              </Card>
-            </li>
-          );
-        })}
-      </ul>
     </div>
   );
 }

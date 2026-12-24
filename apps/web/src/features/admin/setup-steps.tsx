@@ -28,11 +28,11 @@ export function SetupSteps({ here }: { here?: SetupStep }) {
       text: fees.published ? `Version ${fees.published.version} is published.` : feesDone ? "Done." : fees.pendingVersion !== null ? `Draft version ${fees.pendingVersion} is saved but not published.` : "What Kadao charges. ₱0 is fine.",
     },
     {
-      id: "settings", title: "Operations settings", href: "/admin/settings", done: launch.settingsReady, action: "Publish settings",
+      id: "settings", title: "Booking rules", href: "/admin/settings", done: launch.settingsReady, action: "Publish rules",
       text: launch.settingsReady ? "Published and in use." : "Not in use yet. Until then your fees are not used, and nobody can book.",
     },
     {
-      id: "rates", title: "Ride rates", href: "/admin/rates", done: launch.faresReady, action: "Publish rates",
+      id: "rates", title: "Ride prices", href: "/admin/rates", done: launch.faresReady, action: "Publish prices",
       text: launch.faresReady ? "Published and in use." : "Not published yet. Until then tourists can only save a ride and be reminded.",
     },
   ];
@@ -44,7 +44,7 @@ export function SetupSteps({ here }: { here?: SetupStep }) {
     <Section variant="admin" title={`Bookings are not fully open yet: ${left} step${left === 1 ? "" : "s"} left`}>
       {demand?.waiting ? <p className="mb-3 text-sm text-ink"><b>{demand.waiting} saved {demand.waiting === 1 ? "ride is" : "rides are"} waiting.</b>{demand.places.length ? ` Most asked: ${demand.places.map((p) => `${p.name} (${p.count})`).join(", ")}.` : ""}</p> : null}
       <ol className="space-y-3">
-        {steps.map((step, i) => step.done ? null : (
+        {steps.filter((step) => !step.done).map((step, i) => (
           <li key={step.id} className={cn("flex flex-wrap items-center gap-3 rounded-card border p-4", step.id === next ? "border-primary bg-primary-soft" : "border-line")}>
             <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-sm font-bold text-ink ring-1 ring-line">
               {i + 1}

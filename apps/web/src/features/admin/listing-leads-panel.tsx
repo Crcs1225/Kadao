@@ -109,7 +109,7 @@ function ListingTable({ rows }: { rows: Row[] }) {
             className="mt-3 min-w-[52rem]" headClassName="" bodyClassName="" />
 
       )}
-      <p className="mt-3 text-xs text-muted">Add a free listing&apos;s Facebook, Instagram, website or phone in the Data Console (Resorts or Restaurants). A new restaurant made there has no owner and is approved on the Restaurants page.</p>
+      <p className="mt-3 text-xs text-muted">Add a free listing&apos;s Facebook, Instagram, website or phone on the All records page (Resorts or Restaurants). A new restaurant made there has no owner and is approved on the Restaurants page.</p>
     </section>
   );
 }

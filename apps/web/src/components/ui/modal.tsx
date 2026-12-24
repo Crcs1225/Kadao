@@ -34,8 +34,13 @@ export function Modal({ ref, title, description, labelledBy, defaultOpen = false
     setOpen(next);
     if (!next) onClose?.();
   };
-  // Next.js keeps a page you left, hidden: a dialog left open there must not stay over the next page.
-  useEffect(() => () => setOpen(false), []);
+  // Next.js keeps a page you left, hidden: a dialog left open there must not stay over the next page. A `defaultOpen` one
+  // is still mounted by its parent, so it comes back with the page; staying closed would leave its button dead.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- undoes the cleanup below when the hidden page is shown again
+    if (defaultOpen) setOpen(true);
+    return () => setOpen(false);
+  }, [defaultOpen]);
   useImperativeHandle(ref, () => ({ showModal: () => setOpen(true), close: () => change(false), open }));
   // Wider dialogs: Kadao passes max-w-*; shadcn's own width applies from `sm`, so mirror it there.
   const widths = (className ?? "").split(/\s+/).filter((c) => /^max-w-/.test(c)).map((c) => `sm:${c}`);

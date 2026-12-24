@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
+import { dayText } from "@kadao/core";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
 import { useMemo, useState } from "react";
@@ -19,6 +20,7 @@ import { DataTable, dataColumns } from "@/components/ui/data-table";
 type Share = FunctionReturnType<typeof api.driverSettlements.payday>["drivers"][number];
 const shareCol = dataColumns<Share>();
 type Method = "cash" | "gcash" | "maya" | "bank";
+const STATUS_LABEL: Record<string, string> = { pending: "Waiting for approval", suspended: "Suspended", rejected: "Rejected" };
 const ACCOUNT_LABEL = { gcash: "GCash", maya: "Maya", bank: "Bank" } as const;
 
 /**
@@ -39,7 +41,7 @@ export function DriverFeeShares() {
       cell: ({ row: { original: r } }) => (
         <>
           <span className="font-semibold">{r.name}</span> <span className="text-xs text-muted">{r.plate} · license {r.licenseNo || "—"}</span>
-          {r.status !== "approved" ? <span className="ml-1"><Pill>{r.status}</Pill></span> : null}
+          {r.status !== "approved" ? <span className="ml-1"><Pill tone="warning">{STATUS_LABEL[r.status] ?? r.status}</Pill></span> : null}
         </>
       ),
     }),
@@ -98,7 +100,7 @@ export function DriverFeeShares() {
     <Section variant="admin" title="Driver weekly pay" count={rows.length}>
       <p className="mb-2 text-sm text-muted">
         Drivers are paid every Monday for the week before (Monday to Sunday). Send each driver what is due to their own account, then record it here with the reference.
-        This week&apos;s trips are paid on {manilaDate(data.nextPayday)}.
+        This week&apos;s trips are paid on {dayText(manilaDate(data.nextPayday), true)}.
       </p>
       <dl className="mb-4 grid gap-2 text-sm sm:grid-cols-4">
         <div><dt className="text-muted">Due now</dt><dd className="text-lg font-bold tabular-nums text-ink">{pesoExact(totals.due)}</dd></div>
@@ -110,7 +112,7 @@ export function DriverFeeShares() {
       {done ? <p role="status" className="mb-3 text-sm font-semibold text-success">{done}</p> : null}
       {rows.length === 0 ? <p className="text-sm text-muted">No driver has earnings yet.</p> : (
         <DataTable label="Driver weekly pay" data={rows} columns={columns} getRowId={(r) => r.driverId} empty="No drivers."
-          className="w-full min-w-[46rem] [&_td]:py-2" headClassName="text-xs uppercase text-muted" bodyClassName="divide-y divide-line" rowClassName={() => "align-top"} />
+          className="w-full min-w-[46rem] [&_td]:py-2" bodyClassName="divide-y divide-line" rowClassName={() => "align-top"} />
       )}
     </Section>
   );

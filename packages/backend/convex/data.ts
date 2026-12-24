@@ -51,7 +51,7 @@ const TEXT = { max: 2000 };
 
 const TABLES = {
   destinations: {
-    label: "Destinations", group: "Places", description: "Places tourists can book a ride to. Fares live in the fare table.",
+    label: "Destinations", group: "Places", description: "Places tourists can book a ride to. Ride prices come from the Ride prices page and the pin.",
     fields: [
       { name: "slug", label: "Slug", type: "string", createOnly: true },
       { name: "name", label: "Name", type: "string" },
@@ -117,7 +117,7 @@ const TABLES = {
       { name: "capacity", label: "Capacity", type: "integer", min: 1, max: 50 },
     ],
   },
-  profiles: { label: "Accounts", group: "People", description: "Everyone with a Kadao account. Suspensions happen on the driver and incident pages.", manageAt: "/admin/drivers", masked: ["phone", "birthday", "address", "emergencyContact", "photoId", "alertEmail", "alertEmailCheck"] },
+  profiles: { label: "Accounts", group: "People", description: "Everyone with a Kadao account. Change, suspend or invite people on the Users page.", manageAt: "/admin/users", masked: ["phone", "birthday", "address", "emergencyContact", "photoId", "alertEmail", "alertEmailCheck"] },
   drivers: { label: "Drivers", group: "People", description: "Independent drivers under contract with Kadao.", manageAt: "/admin/drivers", masked: ["photoId", "payoutAccount", "licenseNo", "registrationNo"] },
   guides: { label: "Guides", group: "People", description: "Local tour guides.", manageAt: "/admin/guides" },
   notifications: {
@@ -173,7 +173,7 @@ const TABLES = {
   refundTransfers: { label: "Refunds to send back", group: "Money", description: "QR payments staff send back to the customer's GCash or Maya.", manageAt: "/admin/refunds", masked: ["paidReference", "reference"] },
   ledgerEntries: { label: "Credit ledger", group: "Money", description: "Append-only credit ledger. Never edited." },
   settingsVersions: { label: "Settings versions", group: "Rules & records", description: "Versioned fees and queue rules.", manageAt: "/admin/settings" },
-  fareTables: { label: "Fare tables", group: "Rules & records", description: "Older TODA fare tables (rides now use Ride Rates). Read only." },
+  fareTables: { label: "Fare tables", group: "Rules & records", description: "Older TODA fare tables (rides now use the Ride prices page). Read only." },
   tenants: { label: "Town", group: "Rules & records", description: "This town's settings and emergency numbers." },
   auditLog: { label: "Activity log", group: "Rules & records", description: "Append-only record of admin and system actions.", manageAt: "/admin/activity" },
 } as const satisfies Partial<Record<TableNames, TableSpec>>;
@@ -266,6 +266,19 @@ export const tables = query({
   },
 });
 
+/** Reads for names, so a long list or a download stays cheap. The ids after these show as ids. */
+const MAX_NAMES = 200;
+
+/** The name behind a stored id: a person, a place or a driver. */
+async function linkedName(ctx: QueryCtx, id: string, tenantId: Id<"tenants">): Promise<string | null> {
+  const driverId = ctx.db.normalizeId("drivers", id);
+  const profileId = driverId ? (await ctx.db.get(driverId))?.profileId : ctx.db.normalizeId("profiles", id);
+  const resortId = ctx.db.normalizeId("resorts", id);
+  const restaurantId = ctx.db.normalizeId("restaurants", id);
+  const named = profileId ? await ctx.db.get(profileId) : resortId ? await ctx.db.get(resortId) : restaurantId ? await ctx.db.get(restaurantId) : null;
+  return named && named.tenantId === tenantId ? named.name : null;
+}
+
 /**
  * One page of a table: newest first unless sorted, with search across every visible field and an
  * optional "field contains" filter. Reads at most SCAN_CAP rows.
@@ -309,9 +322,17 @@ export const browse = query({
     columns.add("_creationTime");
 
     const start = args.page * args.pageSize;
+    const pageRows = matched.slice(start, start + args.pageSize);
+    const ids = new Set(pageRows.flatMap((row) => visible(row).flatMap(([key, value]) => (/Id$/.test(key) && key !== "tenantId" && typeof value === "string" ? [value] : []))));
+    const names: Record<string, string> = {};
+    for (const id of [...ids].slice(0, MAX_NAMES)) {
+      const name = await linkedName(ctx, id, me.tenantId);
+      if (name) names[id] = name;
+    }
     return {
+      names,
       columns: [...columns],
-      rows: matched.slice(start, start + args.pageSize).map((row) => mask(table, row)),
+      rows: pageRows.map((row) => mask(table, row)),
       total: matched.length,
       scanned: rows.length,
       truncated,
@@ -329,10 +350,8 @@ export const record = query({
     const names: Record<string, string> = {};
     for (const [key, value] of Object.entries(row)) {
       if (typeof value !== "string" || key === "_id" || (spec(table).masked ?? []).includes(key)) continue;
-      const profileId = ctx.db.normalizeId("profiles", value);
-      const resortId = ctx.db.normalizeId("resorts", value);
-      const named = profileId ? await ctx.db.get(profileId) : resortId ? await ctx.db.get(resortId) : null;
-      if (named && named.tenantId === me.tenantId) names[key] = named.name;
+      const name = await linkedName(ctx, value, me.tenantId);
+      if (name) names[key] = name;
     }
     return { row: mask(table, row), names };
   },

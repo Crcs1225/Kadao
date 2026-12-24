@@ -79,6 +79,6 @@ export async function recordDriverStrike(ctx: MutationCtx, booking: Doc<"booking
   }
   if (!driverCancelsNeedReview(strikes, queue.driverAlertStrikes)) return;
   const profile = await ctx.db.get("profiles", driver.profileId);
-  const body = `${profile?.name ?? "A driver"} (${driver.plate}) cancelled or missed ${strikes} accepted trips in the last ${queue.driverAlertDays} days. Review them in Drivers.`;
+  const body = `${profile?.name ?? "A driver"} (${driver.plate}) cancelled or missed ${strikes} accepted trips in the last ${queue.driverAlertDays} days. Look at them on the Drivers page.`;
   await notifyActiveRoles(ctx, booking.tenantId, ["admin", "super_admin"], "Driver cancels to review", body);
 }

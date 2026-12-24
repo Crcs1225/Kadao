@@ -47,7 +47,7 @@ export function ResortsPanel() {
     <div className="space-y-5">
       <PermitQueue />
       <Section variant="admin" title="Featured stays">
-        <p className="text-sm text-muted">Pin a listing from its actions menu to feature it on the mobile home screen.</p>
+        <p className="text-sm text-muted">Shown first on the home screen of the app. To add one, open the ⋯ menu of a stay below and press “Pin to mobile home”.</p>
         {pinError ? <Alert>{pinError}</Alert> : null}
         {featured === undefined ? <PageLoading /> : featured.length ? (
           <ol className="mt-3 divide-y divide-line">
@@ -63,8 +63,8 @@ export function ResortsPanel() {
       </Section>
       <Section variant="admin" title="Stay listings" action={<AddListingButton kind="resort" />}>
         <p className="text-sm text-muted">
-          The tier follows the permit: on file and valid is Verified (the blue badge, ranked first), in process or expired is Permit pending, none is Unverified. Guests can book online in every tier.
-          A free listing has no owner account; tourists reach the place through its own contacts.
+          A stay with a valid permit gets the blue Verified badge and is shown first. Guests can book the others too.
+          A free listing has no owner account, so tourists contact the place directly.
         </p>
         <div className="mt-4"><OwnershipFilter value={ownership} onChange={setOwnership} /></div>
         <div className="-mx-5 mt-4 border-t border-line sm:-mx-8">
@@ -85,7 +85,7 @@ export function ResortsPanel() {
                   {
                     label: "Promos",
                     value: r.promos.length
-                      ? <ul className="space-y-0.5">{r.promos.map((p) => <li key={p.id}>{p.name}: {p.flatAmount !== undefined ? peso(p.flatAmount) : `${p.percent}%`} off<span className="block text-xs text-muted">{p.from} to {p.through}</span></li>)}</ul>
+                      ? <ul className="space-y-0.5">{r.promos.map((p) => <li key={p.id}>{p.name}: {p.flatAmount !== undefined ? peso(p.flatAmount) : `${p.percent}%`} off<span className="block text-xs text-muted">{dayText(p.from)} to {dayText(p.through, true)}</span></li>)}</ul>
                       : <span className="text-muted">None</span>,
                   },
                 ]}

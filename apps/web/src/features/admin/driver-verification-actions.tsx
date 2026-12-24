@@ -7,8 +7,10 @@ import { useMutation } from "convex/react";
 import { Check, Eye, X } from "lucide-react";
 import { useRef } from "react";
 
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Alert } from "@/components/ui/console-ui";
 
+import { rejectDriver } from "./drivers-panel";
 import { useAction } from "./use-action";
 import { Button } from "@/components/ui/button";
 import { Modal, type ModalHandle } from "@/components/ui/modal";
@@ -30,6 +32,7 @@ export function DriverVerificationActions({ driver }: { driver: Driver }) {
   const dialog = useRef<ModalHandle>(null);
   const setStatus = useMutation(api.adminDrivers.setDriverStatus);
   const { error, pending, run } = useAction();
+  const confirm = useConfirm();
   const name = driver.name || driver.username;
 
   return (
@@ -37,7 +40,7 @@ export function DriverVerificationActions({ driver }: { driver: Driver }) {
       <div className="flex items-center justify-center gap-1">
         <Tooltip><TooltipTrigger asChild><Button type="button" variant="ghost" size="icon-sm" className={`${iconButton} text-primary hover:bg-primary-soft`} aria-label={`Review ${name}`} onClick={() => dialog.current?.showModal()}><Eye size={16} aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>Review driver</TooltipContent></Tooltip>
         <Tooltip><TooltipTrigger asChild><Button type="button" variant="ghost" size="icon-sm" className={`${iconButton} text-success hover:bg-success-soft`} aria-label={`Approve ${name}`} disabled={pending} onClick={() => void run(() => setStatus({ driverId: driver._id, status: "approved" }))}><Check size={16} aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>Approve driver</TooltipContent></Tooltip>
-        <Tooltip><TooltipTrigger asChild><Button type="button" variant="ghost" size="icon-sm" className={`${iconButton} text-danger hover:bg-danger-soft`} aria-label={`Reject ${name}`} disabled={pending} onClick={() => void run(() => setStatus({ driverId: driver._id, status: "rejected" }))}><X size={16} aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>Reject driver</TooltipContent></Tooltip>
+        <Tooltip><TooltipTrigger asChild><Button type="button" variant="ghost" size="icon-sm" className={`${iconButton} text-danger hover:bg-danger-soft`} aria-label={`Reject ${name}`} disabled={pending} onClick={async () => { if (await confirm(rejectDriver(name))) void run(() => setStatus({ driverId: driver._id, status: "rejected" })); }}><X size={16} aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>Reject driver</TooltipContent></Tooltip>
       </div>
       {error ? <Alert>{error}</Alert> : null}
       <Modal title={`Verification details for ${name}`} ref={dialog} className="max-w-[26rem]">

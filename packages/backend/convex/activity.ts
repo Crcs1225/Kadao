@@ -3,43 +3,13 @@ import { ConvexError, v } from "convex/values";
 
 import { query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
+import { actionLabel } from "./lib/activityLabels";
 import { requirePermission } from "./lib/auth";
 
 /**
  * P1-17: the activity (audit) log for admins. Newest first, filterable by area (the changed
  * table), by who did it (a person or the system) and by time. Read-only: nothing can edit it.
  */
-
-/** Readable names for the actions written by `audit()`. Unknown actions show their code. */
-const ACTION_LABELS: Record<string, string> = {
-  "settings.create_version": "New settings version",
-  "service.launch_changed": "Service availability changed",
-  "fares.create_draft": "Fare draft created",
-  "fares.update_draft": "Fare draft edited",
-  "fares.approve": "Fare table approved",
-  "driver.create_account": "Driver account created",
-  "partner.applied": "Applied to work with Kadao",
-  "partner.approved": "Application approved",
-  "partner.declined": "Application declined",
-  "partner.created": "Partner account created",
-  "driver.photo_changed": "Driver changed their photo",
-  "driver.set_status": "Driver status changed",
-  "driver.auto_suspend": "Driver paused after a serious report",
-  "resort.set_permit": "Resort permit set",
-  "guide.set_status": "Guide status changed",
-  "report.resolve": "Report resolved",
-  "data.create": "Record created",
-  "data.update": "Record edited",
-  "data.delete": "Record deleted",
-  "data.reveal": "Hidden field viewed",
-  "role.grant": "Role granted",
-  "user.reveal_details": "Personal details viewed",
-  "user.update_details": "Profile details updated",
-  "refund.sent": "Cash-out sent",
-  "refund.rejected": "Cash-out declined",
-  "restaurant.set_status": "Restaurant status changed",
-  "restaurant.set_location": "Restaurant map pin changed",
-};
 
 const filters = {
   /** Matches the action, area, record id, details or who did it (within each page read). */
@@ -89,7 +59,7 @@ async function withActors(ctx: QueryCtx, rows: Doc<"auditLog">[]) {
     _id: row._id,
     at: row._creationTime,
     action: row.action,
-    label: ACTION_LABELS[row.action] ?? row.action,
+    label: actionLabel(row.action),
     entity: row.entity,
     entityId: row.entityId,
     detail: row.detail,

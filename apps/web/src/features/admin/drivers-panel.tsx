@@ -1,6 +1,6 @@
 "use client";
 
-import { dayText } from "@kadao/core";
+import { countOf, dayText } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, usePaginatedQuery } from "convex/react";
@@ -10,6 +10,7 @@ import type { FunctionReturnType } from "convex/server";
 
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Alert, Pill } from "@/components/ui/console-ui";
 
 import { Card } from "@/components/ui/card";
@@ -26,11 +27,12 @@ import { cn } from "@/lib/cn";
 
 const PAPERS = {
   valid: { tone: "success", label: "Papers valid" }, expiring: { tone: "warning", label: "Expiring soon" },
-  expired: { tone: "danger", label: "Expired: no offers" }, missing: { tone: "neutral", label: "Add expiry dates" },
+  expired: { tone: "danger", label: "Expired: no offers" }, missing: { tone: "neutral", label: "No dates yet" },
 } as const;
 
 type Driver = FunctionReturnType<typeof api.adminDrivers.driverPage>["page"][number];
 const col = dataColumns<Driver>();
+const DRIVER_STATUS = { pending: "To verify", approved: "Approved", suspended: "Suspended", rejected: "Rejected" } as const;
 const DRIVER_TONE = { pending: "warning", approved: "success", suspended: "danger", rejected: "neutral" } as const;
 
 const FILTERS = ["all", "pending", "approved", "suspended", "rejected"] as const;
@@ -38,6 +40,7 @@ const FILTERS = ["all", "pending", "approved", "suspended", "rejected"] as const
 export function DriversPanel() {
   const setStatus = useMutation(api.adminDrivers.setDriverStatus);
   const { error, pending, run } = useAction();
+  const confirm = useConfirm();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const { results: rows, status: pageStatus, loadMore } = usePaginatedQuery(api.adminDrivers.driverPage, {
@@ -49,18 +52,18 @@ export function DriversPanel() {
       header: "Driver",
       cell: ({ row: { original: d } }) => (
         <>
-          <b>{d.name}</b> <span className="text-xs text-muted">@{d.username}</span>
-          {!d.hasSmartphone ? <span className="ml-1 text-xs text-warning">· no smartphone</span> : null}
+          <b className="block">{d.name}</b><span className="text-xs text-muted">@{d.username}</span>
+          {!d.hasSmartphone ? <span className="block text-xs text-warning">No smartphone</span> : null}
         </>
       ),
     }),
     col.accessor("plate", {
       header: "License / plate",
-      cell: ({ row: { original: d } }) => <><span className="whitespace-nowrap">{d.licenseNo}</span> · <span className="whitespace-nowrap">{d.plate}</span></>,
+      cell: ({ row: { original: d } }) => <><span className="block whitespace-nowrap">{d.licenseNo}</span><span className="whitespace-nowrap text-xs text-muted">{d.plate}</span></>,
     }),
-    col.accessor("papersState", { header: "Papers", cell: ({ row: { original: d } }) => <PapersCell driverId={d._id} papers={d.papers} state={d.papersState} /> }),
-    col.accessor("status", { header: "Status", cell: ({ getValue }) => <Pill tone={DRIVER_TONE[getValue()]}>{getValue()}</Pill> }),
-    col.accessor("rating", { header: "Rating", cell: ({ row: { original: d } }) => d.tripCount > 0 ? `${d.rating.toFixed(1)} ★ · ${d.tripCount} trips` : "—" }),
+    col.accessor("papersState", { header: "Papers", meta: { className: "min-w-36 whitespace-normal" }, cell: ({ row: { original: d } }) => <PapersCell driverId={d._id} papers={d.papers} state={d.papersState} /> }),
+    col.accessor("status", { header: "Status", cell: ({ getValue }) => <Pill tone={DRIVER_TONE[getValue()]}>{DRIVER_STATUS[getValue()]}</Pill> }),
+    col.accessor("rating", { header: "Rating", cell: ({ row: { original: d } }) => d.tripCount > 0 ? <>{d.rating.toFixed(1)} ★<span className="block text-xs text-muted">{countOf(d.tripCount, "trip")}</span></> : "—" }),
     col.display({
       id: "actions", header: "Actions", meta: { align: "right", className: "space-x-2 whitespace-nowrap" },
       cell: ({ row: { original: d } }) => (
@@ -71,25 +74,29 @@ export function DriversPanel() {
             </Button>
           ) : null}
           {d.status === "pending" ? (
-            <Button disabled={pending} variant="outline" onClick={() => void run(() => setStatus({ driverId: d._id, status: "rejected" }))}>Reject</Button>
+            <Button disabled={pending} variant="outline" onClick={async () => {
+              if (await confirm(rejectDriver(d.name))) void run(() => setStatus({ driverId: d._id, status: "rejected" }));
+            }}>Reject</Button>
           ) : null}
           {d.status === "approved" ? (
-            <Button disabled={pending} variant="outline" onClick={() => void run(() => setStatus({ driverId: d._id, status: "suspended" }))}>Suspend</Button>
+            <Button disabled={pending} variant="outline" onClick={async () => {
+              if (await confirm({ title: `Suspend ${d.name}?`, body: "They get no more rides until you press Reinstate.", confirmLabel: "Suspend", danger: true })) void run(() => setStatus({ driverId: d._id, status: "suspended" }));
+            }}>Suspend</Button>
           ) : null}
         </>
       ),
     }),
-  ]), [pending, run, setStatus]);
+  ]), [pending, run, confirm, setStatus]);
 
   return (
-    <Card as="section" className="overflow-hidden rounded-[2.5rem]" aria-label="Driver verification queue">
+    <Card as="section" className="overflow-hidden rounded-[2.5rem]" aria-label="All drivers">
       <div className="space-y-5 border-b border-line px-5 py-6 sm:px-8">
-        <DashboardHeading title="Driver Verification Queue" icon={<UserCheck className="text-primary" aria-hidden="true" />} />
+        <DashboardHeading title="All drivers" icon={<UserCheck className="text-primary" aria-hidden="true" />} />
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Choices value={String(filter)} className="flex flex-wrap gap-2" aria-label="Verification status filters">
             {FILTERS.map((status) => (
-              <Choice plain key={status} value={String(status)} onClick={() => setFilter(status)} className={`min-h-10 capitalize rounded-full px-3 text-sm font-bold transition ${filter === status ? "bg-primary text-white" : "bg-primary-soft text-ink hover:bg-primary/20"}`}>
-                {status}
+              <Choice plain key={status} value={String(status)} onClick={() => setFilter(status)} className={`min-h-10 rounded-full px-3 text-sm font-bold transition ${filter === status ? "bg-primary text-white" : "bg-primary-soft text-ink hover:bg-primary/20"}`}>
+                {status === "all" ? "All" : DRIVER_STATUS[status]}
               </Choice>
             ))}
           </Choices>
@@ -108,6 +115,9 @@ export function DriversPanel() {
     </Card>
   );
 }
+
+/** Asked before a driver is turned down, here and on the dashboard. */
+export const rejectDriver = (name: string) => ({ title: `Reject ${name}?`, body: "They are told they were not approved. You can still approve them later.", confirmLabel: "Reject", danger: true });
 
 /** R-07: license and OR/CR expiry dates, recorded after checking the papers in person. */
 function PapersCell({ driverId, papers, state }: { driverId: Id<"drivers">; papers: { licenseExpiresOn: string; registrationExpiresOn: string } | null; state: keyof typeof PAPERS }) {

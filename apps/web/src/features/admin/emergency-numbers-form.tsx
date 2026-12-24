@@ -22,7 +22,7 @@ export function EmergencyNumbers() {
   return (
     <Section variant="admin" title="Emergency numbers">
       <p className="mb-4 text-sm text-muted">Shown on the SOS page after 911. People can call a number only after someone here has called it and ticked the box.</p>
-      {saved === undefined ? <Loading /> : <Form key={JSON.stringify(saved)} saved={saved.filter((n) => n.number !== "911").map((n) => ({ ...n, number: /d/.test(n.number) ? n.number : "" }))} />}
+      {saved === undefined ? <Loading /> : <Form key={JSON.stringify(saved)} saved={saved.filter((n) => n.number !== "911").map((n) => ({ ...n, number: /\d/.test(n.number) ? n.number : "" }))} />}
     </Section>
   );
 }
