@@ -14,6 +14,7 @@ import { Alert } from "@/components/ui/console-ui";
 import { Input } from "@/components/ui/input";
 import type { BlogImage } from "@/features/blog/blog-body";
 import { errorText } from "@/lib/errors";
+import { preparePhoto } from "@/lib/photo";
 
 import { bodyToDoc, docToBody } from "./blog-doc";
 
@@ -69,7 +70,7 @@ export function BlogRichEditor({ body, onChange, savedImages }: { body: string; 
     setUploading((n) => n + chosen.length);
     for (const file of chosen) {
       try {
-        const id = await upload({ purpose: "blog_image", bytes: await file.arrayBuffer(), mime: file.type });
+        const id = await upload({ purpose: "blog_image", ...await preparePhoto(file) });
         editor.chain().focus(touched.current ? undefined : "end").insertContent({ type: "image", attrs: { src: URL.createObjectURL(file), alt: "", blogId: id } }).run();
       } catch (error) {
         setProblem(`${file.name}: ${errorText(error)}`);
@@ -92,7 +93,7 @@ export function BlogRichEditor({ body, onChange, savedImages }: { body: string; 
       {problem ? <Alert>{problem}</Alert> : null}
       <p className="text-xs text-muted">
         {body.length.toLocaleString()} / {BLOG_LIMITS.body.toLocaleString()} characters · {photoCount} / {BLOG_LIMITS.images} photos.
-        {" "}Photos: JPG, PNG or WebP up to 5 MB, your own or ones you may use. Click a photo to write its caption.
+        {" "}Photos: JPG, PNG or WebP up to 15 MB, your own or ones you may use. Click a photo to write its caption.
       </p>
     </div>
   );

@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 
 const uploads: unknown[] = [];
 vi.mock("convex/react", () => ({ useAction: () => async (args: unknown) => { uploads.push(args); return `photo${uploads.length}abc`; } }));
+// jsdom cannot draw a picture, so the shrinking step is replaced.
+vi.mock("@/lib/photo", () => ({ preparePhoto: async () => ({ bytes: new ArrayBuffer(4), mime: "image/jpeg" }), preparePhotos: async (files: File[]) => files.map(() => ({ bytes: new ArrayBuffer(4), mime: "image/jpeg" })) }));
 globalThis.URL.createObjectURL = () => "blob:local-photo";
 
 
@@ -34,7 +36,7 @@ describe("BlogRichEditor", () => {
     const file = new File([new Uint8Array([137, 80, 78, 71])], "lighthouse.png", { type: "image/png" });
     fireEvent.change(screen.getByLabelText("Photos for the text"), { target: { files: [file] } });
     await waitFor(() => expect(seen.body).toContain("](image:photo1abc)"));
-    expect(uploads[0]).toMatchObject({ purpose: "blog_image", mime: "image/png" });
+    expect(uploads[0]).toMatchObject({ purpose: "blog_image", mime: "image/jpeg" });
     expect(seen.body.startsWith("First paragraph.")).toBe(true);
     // The new photo is selected, so its caption box opens right away.
     fireEvent.change(screen.getByPlaceholderText("What the photo shows"), { target: { value: "Dusk" } });

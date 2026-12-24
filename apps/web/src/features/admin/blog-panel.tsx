@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Loading } from "@/components/ui/loading";
 import { Textarea } from "@/components/ui/textarea";
 import { manilaDateTime } from "@/lib/format";
+import { preparePhoto } from "@/lib/photo";
 
 import { BlogRichEditor } from "./blog-rich-editor";
 import { useAction } from "./use-action";
@@ -105,7 +106,7 @@ function EditorForm({ post, knownTags, onDone }: { post: NonNullable<ReturnType<
     let coverId: Id<"_storage"> | undefined;
     if (cover) {
       if (uploaded.current?.file !== cover) {
-        uploaded.current = { file: cover, id: await upload({ purpose: "blog_cover", bytes: await cover.arrayBuffer(), mime: cover.type }) };
+        uploaded.current = { file: cover, id: await upload({ purpose: "blog_cover", ...await preparePhoto(cover) }) };
       }
       coverId = uploaded.current.id;
     }
@@ -161,7 +162,7 @@ function EditorForm({ post, knownTags, onDone }: { post: NonNullable<ReturnType<
         <Checkbox checked={featured} onCheckedChange={(v) => setFeatured(v === true)} /> Featured (shown first on the blog; the newest 3 featured posts appear)
       </label>
       <div className="grid min-w-0 gap-2">
-        <span className="text-sm font-semibold text-ink">Cover photo <span className="font-normal text-muted">(JPG, PNG or WebP, up to 5 MB; use your own photo or one you may use)</span></span>
+        <span className="text-sm font-semibold text-ink">Cover photo <span className="font-normal text-muted">(JPG, PNG or WebP, up to 15 MB; use your own photo or one you may use)</span></span>
         {coverPreview || (post?.coverUrl && !removeCover)
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={coverPreview ?? post!.coverUrl!} alt={coverAlt} className="aspect-[16/9] w-full max-w-md rounded-2xl object-cover" /> : null}

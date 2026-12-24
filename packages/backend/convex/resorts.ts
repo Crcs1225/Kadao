@@ -20,8 +20,9 @@ import { terminalPlace } from "./lib/rideRoutes";
 import { notifyBooking } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { requireInTown, requireNotAboutMe, requireNotMyListing } from "./lib/town";
-import { assertFewOpenRequests, assertStay, availableResortOwner, bookingContact, bookingPromotions, findStayRoom, nights, ownResort, payStay, presentGuestStay, presentOwnerStay, presentStay, presentStayReview, promotionQuote, reviewableStay, stayAnswerBy, stayFacts, stayPayBy, withStayPhotos } from "./lib/stays";
+import { assertFewOpenRequests, assertStay, availableResortOwner, bookingContact, bookingPromotions, findStayRoom, nights, ownResort, payStay, presentGuestStay, presentOwnerStay, presentStay, presentStayReview, promotionQuote, reviewableStay, stayAnswerBy, stayFacts, stayPayBy } from "./lib/stays";
 import { partnerLetDown } from "./lib/reliability";
+import { storePhotos } from "./media";
 import { payDeadlinePassed } from "./lib/deadlines";
 import { listingContacts } from "./listingLeads";
 
@@ -671,7 +672,7 @@ export const replaceGallery = action({
   returns: v.null(),
   handler: async (ctx, { photos }): Promise<null> => {
     const resortId: Id<"resorts"> = await ctx.runQuery(internal.resorts.galleryAccess, {});
-    return await withStayPhotos(ctx, photos, 4, (ids) => ctx.runMutation(internal.resorts.commitGallery, { resortId, photos: ids }));
+    return await storePhotos(ctx, photos, { limit: 4, code: "invalid_stay_photos" }, (ids) => ctx.runMutation(internal.resorts.commitGallery, { resortId, photos: ids }));
   },
 });
 
@@ -703,7 +704,7 @@ export const replaceRoomPhotos = action({
   returns: v.null(),
   handler: async (ctx, { roomId, photos }): Promise<null> => {
     await ctx.runQuery(internal.resorts.roomPhotoAccess, { roomId });
-    return await withStayPhotos(ctx, photos, 4, (ids) => ctx.runMutation(internal.resorts.commitRoomPhotos, { roomId, photos: ids }));
+    return await storePhotos(ctx, photos, { limit: 4, code: "invalid_stay_photos" }, (ids) => ctx.runMutation(internal.resorts.commitRoomPhotos, { roomId, photos: ids }));
   },
 });
 
@@ -725,7 +726,7 @@ export const addGalleryPhotos = action({
   returns: v.null(),
   handler: async (ctx, { photos }): Promise<null> => {
     const resortId: Id<"resorts"> = await ctx.runQuery(internal.resorts.galleryAccess, {});
-    return await withStayPhotos(ctx, photos, 4, (ids) => ctx.runMutation(internal.resorts.appendGalleryPhotos, { resortId, photos: ids }));
+    return await storePhotos(ctx, photos, { limit: 4, code: "invalid_stay_photos" }, (ids) => ctx.runMutation(internal.resorts.appendGalleryPhotos, { resortId, photos: ids }));
   },
 });
 
@@ -767,7 +768,7 @@ export const submitStayReview = action({
   returns: v.null(),
   handler: async (ctx, { photos, ...review }): Promise<null> => {
     await ctx.runQuery(internal.resorts.reviewAccess, { stayId: review.stayId });
-    return await withStayPhotos(ctx, photos, 3, (ids) => ctx.runMutation(internal.resorts.commitStayReview, { ...review, photos: ids }));
+    return await storePhotos(ctx, photos, { limit: 3, code: "invalid_stay_photos" }, (ids) => ctx.runMutation(internal.resorts.commitStayReview, { ...review, photos: ids }));
   },
 });
 
