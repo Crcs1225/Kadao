@@ -34,8 +34,6 @@ const HIDDEN = new Set([
   "notDriverIds", "riderLocation", "noShowLocation",
   // Which reminders the jobs already sent, and failed code attempts.
   "permitNotice", "papersReminder", "expiryNotifiedOn", "notice", "terminalCodeAttempts",
-  // What staff marked for themselves.
-  "flagged", "confirmed",
   // Files are counted instead (see `photoCount`).
   "photoId", "photoIds", "photos", "proofId", "fileId", "files", "gallery", "profilePhotoId", "permitFileId",
 ]);
@@ -70,6 +68,7 @@ const section = <T extends TableNames>(table: T, name: string, read: (ctx: Query
   section: name,
   read: async (ctx: QueryCtx, me: Me) => (await read(ctx, me)).map((doc) => change(shown(table, doc as unknown as Row & { _id: string; _creationTime: number }))),
 });
+/** For what staff marked for themselves. */
 const without = (...keys: string[]) => (row: Row) => Object.fromEntries(Object.entries(row).filter(([key]) => !keys.includes(key)));
 /** For records shared with a customer: only the fields about the partner's own work. */
 const only = (...keys: string[]) => (row: Row) => Object.fromEntries(Object.entries(row).filter(([key]) => key === "id" || key === "createdAt" || keys.includes(key)));
@@ -155,7 +154,7 @@ export const PERSONAL_RECORDS: Partial<Record<TableNames, PersonalRecord>> = {
     erase: "The rating and words stay, without the name.",
   },
   reports: {
-    download: section("reports", "tripReports", (ctx, me) => ctx.db.query("reports").withIndex("by_reporterId_and_driverId_and_serious", (q) => q.eq("reporterId", me._id)).take(ROWS)),
+    download: section("reports", "tripReports", (ctx, me) => ctx.db.query("reports").withIndex("by_reporterId_and_driverId_and_serious", (q) => q.eq("reporterId", me._id)).take(ROWS), without("confirmed")),
     erase: "A safety record: kept, without the name.",
   },
   sosEvents: {
@@ -279,7 +278,7 @@ export const PERSONAL_RECORDS: Partial<Record<TableNames, PersonalRecord>> = {
     erase: MONEY,
   },
   refundRequests: {
-    download: section("refundRequests", "cashOuts", (ctx, me) => ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(ROWS)),
+    download: section("refundRequests", "cashOuts", (ctx, me) => ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(ROWS), without("flagged")),
     erase: "A payment record. The payout name and number stay until the accountant confirms they can go (deepening plan, 1.3).",
   },
 

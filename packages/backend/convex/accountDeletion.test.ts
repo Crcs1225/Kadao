@@ -84,6 +84,12 @@ async function busyTourist(email: string) {
     await ctx.db.insert("chatMessages", { ...base, threadKey: `stay:${stayId}`, senderId: staff._id, body: "The gate code is 4411" });
     await ctx.db.insert("stayRefundRequests", { ...base, stayId, resortId: resort._id, touristId: p._id, reason: "Storm", status: "approved", decidedBy: staff._id });
     await ctx.db.insert("refundRequests", { ...base, profileId: p._id, amount: 5000, reason: "Trip cancelled", payout: { method: "gcash", accountName: "Dana Cruz", accountNumber: "09170000001" }, status: "sent", source: "customer", flagged: false, decidedBy: staff._id });
+    const driver = (await ctx.db.query("drivers").first())!;
+    await ctx.db.insert("reports", { ...base, bookingId: null, reporterId: p._id, driverId: driver._id, category: "other", serious: false, text: "Late pickup", photoIds: [], status: "resolved", confirmed: true });
+    const restaurant = (await ctx.db.query("restaurants").first())!;
+    await ctx.db.insert("restaurantOrders", {
+      ...base, restaurantId: restaurant._id, touristId: p._id, date: "2026-12-26", time: "12:00", pax: 2, note: "", items: [], quote: { itemsTotal: 0, bookingFee: 0, total: 0 }, status: "served", code: "K-ORDER", phaseAt: { confirmed: 1234 },
+    });
     return { profile: p._id, staff: staff._id, photo, review, inquiry, stayId };
   });
   return { t, me, ids };
@@ -98,6 +104,10 @@ describe("a person's records", () => {
     expect(records.chatMessagesSent).toMatchObject([{ body: "We arrive at noon" }]);
     expect(records.stayRefundRequests).toMatchObject([{ reason: "Storm" }]);
     expect(records.cashOuts).toMatchObject([{ payout: { accountNumber: "••••0001" } }]);
+    // A staff finding stays out; an order's own times are in.
+    expect(records.tripReports).toMatchObject([{ text: "Late pickup" }]);
+    expect(records.tripReports![0]).not.toHaveProperty("confirmed");
+    expect(records.restaurantOrders).toMatchObject([{ phaseAt: { confirmed: 1234 } }]);
     const text = JSON.stringify(records);
     expect(text).not.toContain(ids.staff);
     expect(text).not.toContain(ids.photo);
