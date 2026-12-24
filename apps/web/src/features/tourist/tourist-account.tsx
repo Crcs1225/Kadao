@@ -9,9 +9,10 @@ import { useRef, useState } from "react";
 
 import { Card } from "@/components/ui/card";
 import { AccountSettings } from "@/features/auth/account-settings";
+import { DownloadMyData } from "@/features/auth/download-my-data";
 import { errorText } from "@/lib/errors";
 
-import { DeleteAccount, DownloadMyData } from "./delete-account";
+import { DeleteAccount } from "./delete-account";
 import { ErrorNote, PageTitle } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
 import { Input } from "@/components/ui/input";

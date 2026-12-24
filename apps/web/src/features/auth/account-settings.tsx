@@ -7,6 +7,7 @@ import { Check, CheckCircle2, Circle, Eye, EyeOff } from "lucide-react";
 import { useContext, useState } from "react";
 import { useClerk } from "@clerk/nextjs";
 import { ClerkSessionContext } from "./clerk-convex-provider";
+import { DownloadMyData } from "./download-my-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -20,10 +21,11 @@ const MESSAGES: Record<string, string> = {
   NOT_LOGGED_IN: "Your session ended. Sign in again.",
 };
 
-/** Change password for the signed-in account. Other sessions are signed out. `section`: part of a page that has its own title. */
+/** Sign-in settings of the signed-in account. `section`: part of a page that has its own title (and its own "Your data"). */
 export function AccountSettings({ section = false }: { section?: boolean }) {
   const Heading = section ? "h2" : "h1";
-  return useContext(ClerkSessionContext) ? <ClerkSettings Heading={Heading} /> : <LegacyAccountSettings Heading={Heading} />;
+  const settings = useContext(ClerkSessionContext) ? <ClerkSettings Heading={Heading} /> : <LegacyAccountSettings Heading={Heading} />;
+  return section ? settings : <div className="space-y-8">{settings}<div className="max-w-md"><DownloadMyData /></div></div>;
 }
 
 function ClerkSettings({ Heading }: { Heading: "h1" | "h2" }) {

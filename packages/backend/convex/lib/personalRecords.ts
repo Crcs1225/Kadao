@@ -28,8 +28,10 @@ const HIDDEN = new Set([
   "clerkTokenIdentifier", "uploadBudget", "riderToken", "qrSecret", "token", "requestHash", "tripCodeFailures", "tripCodeLockedUntil", "clientEventId", "clerkInvitationId",
   // Other people: which drivers were tried, where the driver or rider was.
   "notDriverIds", "riderLocation", "noShowLocation",
+  // Which reminders the jobs already sent, and failed code attempts.
+  "permitNotice", "papersReminder", "expiryNotifiedOn", "notice", "terminalCodeAttempts",
   // Files are counted instead (see `photoCount`).
-  "photoId", "photoIds", "photos", "proofId", "fileId", "files",
+  "photoId", "photoIds", "photos", "proofId", "fileId", "files", "gallery", "profilePhotoId", "permitFileId",
 ]);
 /** Fields that name the staff member or partner who acted, from the table's own rule ("decision.by" → by, inside decision). */
 const actorFields = (table: TableNames) => new Set(TABLE_RULES[table].actor ?? []);
@@ -41,7 +43,8 @@ function clean(value: unknown, actors: ReadonlySet<string>, path: string): unkno
   for (const [key, inner] of Object.entries(value)) {
     const at = path ? `${path}.${key}` : key;
     if (HIDDEN.has(key) || actors.has(at)) continue;
-    out[key] = clean(inner, actors, at);
+    // Only the last digits of a payout account are written in the file.
+    out[key] = key === "accountNumber" && typeof inner === "string" ? `••••${inner.slice(-4)}` : clean(inner, actors, at);
   }
   return out;
 }
@@ -62,10 +65,19 @@ const section = <T extends TableNames>(table: T, name: string, read: (ctx: Query
   read: async (ctx: QueryCtx, me: Me) => (await read(ctx, me)).map((doc) => change(shown(table, doc as unknown as Row & { _id: string; _creationTime: number }))),
 });
 const without = (...keys: string[]) => (row: Row) => Object.fromEntries(Object.entries(row).filter(([key]) => !keys.includes(key)));
-const maskedAccount = (row: Row) => {
-  const payout = row.payout as Doc<"refundRequests">["payout"];
-  return { ...row, payout: { ...payout, accountNumber: `••••${payout.accountNumber.slice(-4)}` } };
-};
+/** For records shared with a customer: only the fields about the partner's own work. */
+const only = (...keys: string[]) => (row: Row) => Object.fromEntries(Object.entries(row).filter(([key]) => key === "id" || key === "createdAt" || keys.includes(key)));
+
+const myDriver = (ctx: QueryCtx, me: Me) => ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).unique();
+const myGuide = (ctx: QueryCtx, me: Me) => ctx.db.query("guides").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).unique();
+const myResorts = (ctx: QueryCtx, me: Me) => ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", me.tenantId).eq("ownerId", me._id)).take(20);
+const myRestaurants = (ctx: QueryCtx, me: Me) => ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).take(20);
+/** The person's places and guide page: what payouts, deductions and strikes are recorded against. */
+async function myBusinesses(ctx: QueryCtx, me: Me) {
+  const [guide, resorts, restaurants] = await Promise.all([myGuide(ctx, me), myResorts(ctx, me), myRestaurants(ctx, me)]);
+  return [...(guide ? [guide] : []), ...resorts, ...restaurants].map((doc) => doc._id);
+}
+const each = async <I, T>(ids: I[], read: (id: I) => Promise<T[]>) => (await Promise.all(ids.map(read))).flat();
 
 const STAFF_CLOSE = "Partners' accounts are closed by staff, after bookings and pay are settled.";
 const MONEY = "A payment record: kept, without the name, for tax and accounting.";
@@ -261,8 +273,7 @@ export const PERSONAL_RECORDS: Partial<Record<TableNames, PersonalRecord>> = {
     erase: MONEY,
   },
   refundRequests: {
-    // Only the last digits of the account number are written in the file.
-    download: section("refundRequests", "cashOuts", (ctx, me) => ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(ROWS), maskedAccount),
+    download: section("refundRequests", "cashOuts", (ctx, me) => ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(ROWS)),
     erase: "A payment record. The payout name and number stay until the accountant confirms they can go (deepening plan, 1.3).",
   },
 
@@ -272,16 +283,62 @@ export const PERSONAL_RECORDS: Partial<Record<TableNames, PersonalRecord>> = {
     erase: (ctx, me) => deleteApplicationsOf(ctx, me._id),
   },
   // Kadao Trusted papers go in me.deleteAccount, with the listing they belong to.
-  partnerPapers: { download: "Partner records: next step of the plan.", erase: "Deleted with the listing's papers (me.deleteAccount)." },
-  drivers: { download: "Partner records: next step of the plan.", erase: STAFF_CLOSE },
-  guides: { download: "Partner records: next step of the plan.", erase: STAFF_CLOSE },
-  resorts: { download: "Partner records: next step of the plan.", erase: STAFF_CLOSE },
-  restaurants: { download: "Partner records: next step of the plan.", erase: STAFF_CLOSE },
+  partnerPapers: {
+    download: section("partnerPapers", "trustedPapers", async (ctx, me) => {
+      const driver = await myDriver(ctx, me);
+      return await each<string, Doc<"partnerPapers">>([...(driver ? [driver._id] : []), ...await myBusinesses(ctx, me)], (id) =>
+        ctx.db.query("partnerPapers").withIndex("by_listingId_and_status", (q) => q.eq("listingId", id)).take(100));
+    }),
+    erase: "Deleted with the listing's papers (me.deleteAccount).",
+  },
+  drivers: { download: section("drivers", "driverProfile", async (ctx, me) => { const d = await myDriver(ctx, me); return d ? [d] : []; }), erase: STAFF_CLOSE },
+  guides: { download: section("guides", "guideProfile", async (ctx, me) => { const g = await myGuide(ctx, me); return g ? [g] : []; }), erase: STAFF_CLOSE },
+  resorts: { download: section("resorts", "resorts", myResorts), erase: STAFF_CLOSE },
+  restaurants: { download: section("restaurants", "restaurants", myRestaurants), erase: STAFF_CLOSE },
 };
 
-/** Every section of the person's download, newest records first. */
+/**
+ * Work on Kadao: records about a partner that name their driver, guide or place row instead of the person. Customers
+ * stay out of them (no names, contacts, notes or places they were picked up).
+ */
+const WORK = [
+  section("bookings", "tripsDriven", async (ctx, me) => {
+    const driver = await myDriver(ctx, me);
+    return driver ? await ctx.db.query("bookings").withIndex("by_driverId", (q) => q.eq("driverId", driver._id)).order("desc").take(ROWS) : [];
+  }, (row) => ({ ...only("kind", "status", "pickupAt", "destinationSlug", "arrivedAt", "finishedAt", "lateCancel")(row), driverShare: (row.quote as Doc<"bookings">["quote"]).driverShare })),
+  section("reviews", "driverRatings", async (ctx, me) => {
+    const driver = await myDriver(ctx, me);
+    return driver ? await ctx.db.query("reviews").withIndex("by_driverId", (q) => q.eq("driverId", driver._id)).order("desc").take(ROWS) : [];
+  }, only("rating", "comment")),
+  section("driverSettlements", "driverPayouts", async (ctx, me) => {
+    const driver = await myDriver(ctx, me);
+    return driver ? await ctx.db.query("driverSettlements").withIndex("by_driverId", (q) => q.eq("driverId", driver._id)).order("desc").take(ROWS) : [];
+  }),
+  section("tripEvents", "missedTrips", async (ctx, me) => {
+    const driver = await myDriver(ctx, me);
+    return driver ? await each(["driver_cancelled", "driver_late"] as const, (type) => ctx.db.query("tripEvents").withIndex("by_tenantId_and_driverId_and_type_and_occurredAt", (q) =>
+      q.eq("tenantId", driver.tenantId).eq("driverId", driver._id).eq("type", type)).order("desc").take(ROWS)) : [];
+  }, only("type", "occurredAt")),
+  section("guideBookings", "toursGuided", async (ctx, me) => {
+    const guide = await myGuide(ctx, me);
+    return guide ? await ctx.db.query("guideBookings").withIndex("by_guideId_and_status", (q) => q.eq("guideId", guide._id)).take(ROWS) : [];
+  }, only("date", "startTime", "groupSize", "request", "quote", "status", "itinerary", "fee")),
+  section("guideReviews", "guideRatings", async (ctx, me) => {
+    const guide = await myGuide(ctx, me);
+    return guide ? await ctx.db.query("guideReviews").withIndex("by_guideId", (q) => q.eq("guideId", guide._id)).order("desc").take(ROWS) : [];
+  }, only("rating", "comment", "reply")),
+  section("businessPayouts", "businessPayouts", async (ctx, me) => await each(await myBusinesses(ctx, me), (id) =>
+    ctx.db.query("businessPayouts").withIndex("by_businessId", (q) => q.eq("business.id", id)).order("desc").take(ROWS)), without("sequence", "runningTotals")),
+  section("businessDeductions", "businessDeductions", async (ctx, me) => await each(await myBusinesses(ctx, me), (id) =>
+    ctx.db.query("businessDeductions").withIndex("by_businessId", (q) => q.eq("business.id", id)).order("desc").take(ROWS))),
+  section("partnerStrikes", "missedBookings", async (ctx, me) => await each(await myBusinesses(ctx, me), (id) =>
+    ctx.db.query("partnerStrikes").withIndex("by_partnerId_and_occurredAt", (q) => q.eq("partner.id", id)).order("desc").take(ROWS))),
+];
+
+/** Every section of the person's download. */
 export async function downloadRecords(ctx: QueryCtx, me: Me): Promise<Record<string, Row[]>> {
   const sections = Object.values(PERSONAL_RECORDS).map((r) => r.download).filter((d) => typeof d !== "string");
+  sections.push(...WORK);
   return Object.fromEntries(await Promise.all(sections.map(async (d) => [d.section, await d.read(ctx, me)] as const)));
 }
 
