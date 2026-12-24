@@ -28,6 +28,13 @@ describe("partner reliability (decided 2026-12-11)", () => {
     const sent = await alerts();
     expect(sent.length).toBeGreaterThan(0);
     expect(sent[0]!.body).toContain("3 bookings in the last 30 days");
+    // Each one is in the activity log once: who cancelled and why, or that Kadao closed it.
+    const log = await t.run(async (ctx) => (await ctx.db.query("auditLog").collect()).filter((a) => a.entity === "guideBookings"));
+    expect(log.map((a) => [a.action, a.detail, a.actorId !== null])).toEqual([
+      ["guide_booking.cancelled_by_guide", "Family emergency today.", true],
+      ["guide_booking.cancelled_by_guide", "Family emergency today.", true],
+      ["guide_booking.not_answered", "", false],
+    ]);
     expect((await admin.query(api.adminPartners.guides, { onDate: plusDays(0) })).find((g) => g._id === lornaId)?.recentStrikes).toBe(3);
   });
 

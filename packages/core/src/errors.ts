@@ -226,6 +226,7 @@ const MESSAGES: Record<string, string> = {
   invalid_rate_card: "Some rates are out of range. Check the highlighted values.",
   invalid_rates: "Rates must be whole pesos above zero (and at most ₱20,000).",
   invalid_rating: "Choose 1 to 5 stars.",
+  invalid_cancel_reason: "Write a reason of 3 to 300 characters.",
   invalid_reason: "Write a short reason (at least 3 characters).",
   invalid_reference: "Enter the transfer reference from GCash, Maya or the bank.",
   invalid_refund_amount: "Enter part of the deposit: more than ₱0 and less than the whole deposit. For all of it, choose a full refund.",

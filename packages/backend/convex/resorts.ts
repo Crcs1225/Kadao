@@ -21,7 +21,7 @@ import { notifyBooking } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { requireInTown, requireNotAboutMe, requireNotMyListing } from "./lib/town";
 import { assertFewOpenRequests, assertStay, availableResortOwner, bookingContact, bookingPromotions, findStayRoom, nights, ownResort, payStay, presentGuestStay, presentOwnerStay, presentStay, presentStayReview, promotionQuote, reviewableStay, stayAnswerBy, stayFacts, stayPayBy } from "./lib/stays";
-import { partnerLetDown } from "./lib/reliability";
+import { cancelReason, partnerLetDown } from "./lib/reliability";
 import { storePhotos } from "./media";
 import { payDeadlinePassed } from "./lib/deadlines";
 import { listingContacts } from "./listingLeads";
@@ -358,17 +358,15 @@ export const cancelByPlace = mutation({
     // A driver may already be on the way to this guest.
     if (stay.pickupBookingId) throw new ConvexError({ code: "stay_has_pickup" });
     if (await manualPaymentWaiting(ctx, stay._id)) throw new ConvexError({ code: "customer_payment_pending" });
-    const reason = args.reason.trim();
-    if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
+    const reason = cancelReason(args.reason);
     const refund = stay.chargeId ? await refundInFull(ctx, stay.chargeId) : null;
     // The guest had asked for the deposit back: this answers it.
     const asked = await openStayRefund(ctx, stay._id);
     if (asked && refund) await ctx.db.patch("stayRefundRequests", asked._id, { status: "approved", decidedBy: me._id, decidedAt: Date.now(), note: reason, amount: refund.toMethod + refund.toCredit });
     await ctx.db.patch("resortBookings", stay._id, { status: "cancelled", closed: { by: "partner", reason } });
-    await partnerLetDown(ctx, { tenantId: stay.tenantId, partner: { kind: "resort", id: resort._id }, name: resort.name, type: "cancelled", booking: `resortBookings:${stay._id}`, notices: [
+    await partnerLetDown(ctx, { tenantId: stay.tenantId, partner: { kind: "resort", id: resort._id }, name: resort.name, type: "cancelled", table: "resortBookings", booking: stay._id, log: { actorId: me._id, detail: reason }, notices: [
       { to: stay.touristId, title: "The place cancelled your stay", body: `${resort.name} cancelled ${dayRange(stay.checkIn, stay.checkOut)}: ${reason}${refund ? ` ${refundSentence(refund)}` : ""}` },
     ] });
-    await audit(ctx, { tenantId: stay.tenantId, actorId: me._id, action: "stay.cancelled_by_place", entity: "resortBookings", entityId: stay._id, detail: reason });
     return null;
   },
 });
@@ -385,7 +383,7 @@ export const closeUnanswered = internalMutation({
     const dates = dayRange(stay.checkIn, stay.checkOut);
     const guest = { to: stay.touristId, title: "The place did not answer", body: `${resort?.name ?? "The place"} did not answer your request for ${dates}, so it was closed. You paid nothing. Try another place.` };
     if (!resort) { if (guest.to) await notifyBooking(ctx, stay.tenantId, guest.to, guest.title, guest.body); }
-    else await partnerLetDown(ctx, { tenantId: stay.tenantId, partner: { kind: "resort", id: resort._id }, name: resort.name, type: "no_answer", booking: `resortBookings:${stay._id}`, notices: [
+    else await partnerLetDown(ctx, { tenantId: stay.tenantId, partner: { kind: "resort", id: resort._id }, name: resort.name, type: "no_answer", table: "resortBookings", booking: stay._id, log: { actorId: null }, notices: [
       guest, { to: resort.ownerId, title: "Booking request closed", body: `You did not answer the request for ${dates} in time.` },
     ] });
     return null;

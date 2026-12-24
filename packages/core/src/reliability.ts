@@ -5,4 +5,6 @@
  * same backend module (lib/reliability.ts).
  */
 export type PartnerStrikeType = "cancelled" | "no_answer" | "not_fulfilled";
+/** The reason a partner gives for cancelling, for every kind of booking: the customer reads it. */
+export const CANCEL_REASON = { min: 3, max: 300 } as const;
 export const partnerNeedsReview = (strikes: number, alertStrikes: number) => strikes >= alertStrikes;

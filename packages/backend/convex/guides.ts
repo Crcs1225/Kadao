@@ -15,7 +15,7 @@ import { requireInTown, requireNotMyListing } from "./lib/town";
 import { feeDue, feeView, settleOnCancel } from "./guideFees";
 import { releaseToBusiness } from "./lib/gateway";
 import { manualPaymentWaiting } from "./lib/manualPayment";
-import { partnerLetDown } from "./lib/reliability";
+import { cancelReason, partnerLetDown } from "./lib/reliability";
 
 /**
  * P2-01 / P2-02: local tour guides. A guide is listed when the admin approved them and they are visible;
@@ -506,16 +506,14 @@ export const cancelByGuide = mutation({
     const b = await ctx.db.get("guideBookings", args.guideBookingId);
     if (!b || b.guideId !== guide._id) throw new ConvexError({ code: "request_not_found" });
     if (!partnerMayCancel.guide({ status: b.status, checkedInAt: b.checkedInAt, startsAt: startInstant(b.date, b.startTime) }, Date.now())) throw new ConvexError({ code: "cannot_cancel", status: b.status });
-    const reason = args.reason.trim();
-    if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
+    const reason = cancelReason(args.reason);
     const money = await settleOnCancel(ctx, b, "guide");
     await ctx.db.patch("guideBookings", b._id, { status: "cancelled", closed: { by: "partner", reason } });
     const day = await ctx.db.query("guideDays").withIndex("by_guideId_and_date", (q) => q.eq("guideId", guide._id).eq("date", b.date)).first();
     if (day) await ctx.db.delete("guideDays", day._id);
-    await partnerLetDown(ctx, { tenantId: b.tenantId, partner: { kind: "guide", id: guide._id }, name: me.name, type: "cancelled", booking: `guideBookings:${b._id}`, notices: [
+    await partnerLetDown(ctx, { tenantId: b.tenantId, partner: { kind: "guide", id: guide._id }, name: me.name, type: "cancelled", table: "guideBookings", booking: b._id, log: { actorId: me._id, detail: reason }, notices: [
       { to: b.touristId, title: "Your guide cancelled", body: `${me.name} cannot guide you on ${dayText(b.date)}: ${reason} You can ask another guide.${money}` },
     ] });
-    await audit(ctx, { tenantId: b.tenantId, actorId: me._id, action: "guide_booking.cancelled_by_guide", entity: "guideBookings", entityId: b._id, detail: reason });
     return null;
   },
 });
@@ -532,7 +530,7 @@ export const closeUnanswered = internalMutation({
     const name = (g && (await ctx.db.get("profiles", g.profileId))?.name) ?? "The guide";
     const tourist = { to: b.touristId, title: "Your guide did not answer", body: `${name} did not answer your request for ${dayText(b.date)}, so it was closed. Try another guide.` };
     if (!g) await notifyBooking(ctx, b.tenantId, tourist.to, tourist.title, tourist.body);
-    else await partnerLetDown(ctx, { tenantId: b.tenantId, partner: { kind: "guide", id: g._id }, name, type: "no_answer", booking: `guideBookings:${b._id}`, notices: [
+    else await partnerLetDown(ctx, { tenantId: b.tenantId, partner: { kind: "guide", id: g._id }, name, type: "no_answer", table: "guideBookings", booking: b._id, log: { actorId: null }, notices: [
       tourist, { to: g.profileId, title: "Tour request closed", body: `You did not answer the request for ${dayText(b.date)} in time.` },
     ] });
     return null;

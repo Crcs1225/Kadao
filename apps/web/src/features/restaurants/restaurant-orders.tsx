@@ -14,7 +14,7 @@ import { fareCentavos } from "@/features/admin/money-input";
 import { useAction } from "@/features/admin/use-action";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { Loading } from "@/components/ui/loading";
-import { canRecordNoShow, canStartCooking, clockLabel, COOK_WINDOW_MS, countOf, dayText, NO_SHOW_GRACE_MS } from "@kadao/core";
+import { CANCEL_REASON, canRecordNoShow, canStartCooking, clockLabel, COOK_WINDOW_MS, countOf, dayText, NO_SHOW_GRACE_MS } from "@kadao/core";
 import { useNow } from "@/lib/use-now";
 import { pinMapsUrl } from "@/lib/maps";
 import { LoadOlder } from "@/features/tourist/tourist-ui";
@@ -230,7 +230,7 @@ function EventCard({ e }: { e: EventRow }) {
           {cancelling ? (
             <div className="space-y-2">
               <label className="block text-sm font-semibold text-ink">Why you cancel (the customer sees this)
-                <Input className="mt-1" maxLength={500} value={reason} onChange={(ev) => setReason(ev.target.value)} />
+                <Input className="mt-1" maxLength={CANCEL_REASON.max} value={reason} onChange={(ev) => setReason(ev.target.value)} />
               </label>
               {e.payment ? <p className="text-xs text-muted">The customer gets the deposit and Kadao&apos;s fee back in full.</p> : null}
               <div className="flex gap-2">

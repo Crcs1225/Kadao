@@ -12,7 +12,7 @@ import { localDate } from "./lib/time";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { idempotentMutation } from "./lib/idempotency";
 import { addNotification, notifyBooking } from "./lib/notifications";
-import { partnerLetDown } from "./lib/reliability";
+import { cancelReason, partnerLetDown } from "./lib/reliability";
 import { requireNotMyListing } from "./lib/town";
 
 /**
@@ -254,7 +254,7 @@ async function ownEvent(ctx: QueryCtx, eventId: Id<"restaurantEvents">) {
   const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
   const e = await ctx.db.get("restaurantEvents", eventId);
   if (!r || !e || e.restaurantId !== r._id) throw new ConvexError({ code: "request_not_found" });
-  return { r, e };
+  return { me, r, e };
 }
 
 /** The place marks an accepted event done (from its date on): a paid deposit is released to it. */
@@ -276,19 +276,18 @@ export const cancelByPlace = mutation({
   args: { eventId: v.id("restaurantEvents"), reason: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { r, e } = await ownEvent(ctx, args.eventId);
+    const { me, r, e } = await ownEvent(ctx, args.eventId);
     if (!partnerMayCancel.event({ status: e.status, completed: e.completedAt !== undefined })) throw new ConvexError({ code: "cannot_cancel" });
     // The customer already sent the deposit: Kadao checks it first, then the place can cancel and refund it.
     if (await manualPaymentWaiting(ctx, e._id)) throw new ConvexError({ code: "customer_payment_pending" });
-    const reason = args.reason.trim();
-    if (reason.length < 3 || reason.length > 500) throw new ConvexError({ code: "invalid_reason" });
+    const reason = cancelReason(args.reason);
     let back = "";
     if (e.chargeId) {
       const refund = await refundInFull(ctx, e.chargeId);
       back = ` ${refundSentence(refund)}`;
     }
     await ctx.db.patch("restaurantEvents", e._id, { status: "cancelled", cancelledBy: "restaurant", reply: reason });
-    await partnerLetDown(ctx, { tenantId: e.tenantId, partner: { kind: "restaurant", id: r._id }, name: r.name, type: "cancelled", booking: `restaurantEvents:${e._id}`, notices: [
+    await partnerLetDown(ctx, { tenantId: e.tenantId, partner: { kind: "restaurant", id: r._id }, name: r.name, type: "cancelled", table: "restaurantEvents", booking: e._id, log: { actorId: me._id, detail: reason }, notices: [
       { to: e.touristId, title: "Event cancelled by the place", body: `${r.name} cancelled ${e.occasion} on ${dayText(e.date)}: ${reason}${back}` },
     ] });
     return null;
