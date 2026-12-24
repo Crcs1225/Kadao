@@ -501,7 +501,7 @@ export const deleteAccount = mutation({
       await ctx.db.patch("bookings", b._id, { status: "cancelled" });
     }
     for (const o of await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(RECENT)) {
-      if (o.status === "pending_payment") await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled" });
+      if (o.status === "pending_payment") await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", cancelledBy: "customer" });
     }
     await eraseRecords(ctx, me);
     // Kadao Trusted papers (DTI, BIR, NBI clearance…) and their files go with the account.

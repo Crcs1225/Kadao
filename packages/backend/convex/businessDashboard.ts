@@ -118,7 +118,7 @@ export const resort = query({
       id: b._id, guest: b.manualGuest?.name ?? firstName(b.touristId ? (await ctx.db.get("profiles", b.touristId))?.name : undefined),
       checkIn: b.checkIn, checkOut: b.checkOut, room: b.roomId ? roomName.get(b.roomId) ?? null : null,
       amount: b.stayQuote?.stayTotal ?? b.stayPrice?.total ?? null,
-      status: b.completedAt !== undefined ? "Completed" : b.status === "confirmed" ? "Confirmed" : "Requested",
+      status: b.completedAt !== undefined ? ("Completed" as const) : b.status === "confirmed" ? ("Confirmed" as const) : ("Requested" as const),
     })));
     const week = Array.from({ length: 7 }, (_, i) => localDate(Date.parse(`${today}T12:00:00+08:00`) + i * DAY_MS));
     const inventory = rooms.map((room) => ({

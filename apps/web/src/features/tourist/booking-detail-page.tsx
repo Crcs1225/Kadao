@@ -29,7 +29,7 @@ const HERO: Record<string, { icon: typeof Search; tone: string; title: string; b
   pending_payment: { icon: CreditCard, tone: "text-warning", title: "Waiting for payment", body: "Pay to send your ride to drivers." },
   offering: { icon: Search, tone: "text-primary", title: "Finding your driver", body: "Your trip is offered to drivers in turn. You get a notification when one accepts." },
   booked: { icon: Search, tone: "text-primary", title: "Finding your driver", body: "We are asking drivers for your ride now. You get a notification when one accepts, and a full refund if nobody can take it." },
-  confirmed: { icon: CheckCircle2, tone: "text-success", title: "Driver confirmed", body: "Your driver picks you up at the time below. Show your ride QR to start." },
+  confirmed: { icon: CheckCircle2, tone: "text-success", title: "Driver assigned", body: "Your driver picks you up at the time below. Show your ride QR to start." },
   scheduled: { icon: CheckCircle2, tone: "text-success", title: "Ride scheduled", body: "We'll find your driver before your pickup time." },
   accepted: { icon: CheckCircle2, tone: "text-success", title: "Driver assigned", body: "Your driver is on the way. Show your ride QR to start." },
   arrived: { icon: CheckCircle2, tone: "text-success", title: "Your driver has arrived", body: "Show your ride QR to start." },

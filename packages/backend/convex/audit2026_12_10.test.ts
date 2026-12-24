@@ -468,7 +468,7 @@ describe("the next person to act is told", () => {
     const { tourist, bookingId } = await acceptedCharter(3 * DAY);
     const today = localDate(Date.now());
     const row = (await tourist.query(api.myBookings.list, { type: "ride", today })).rows.find((r) => r.key === `b:${bookingId}`)!;
-    expect(row).toMatchObject({ phase: "upcoming", status: "Driver confirmed" });
+    expect(row).toMatchObject({ phase: "upcoming", status: "Driver assigned" });
     expect((await tourist.query(api.live.mine, { today })).rides.map((r) => r.bookingId)).not.toContain(bookingId);
   });
 });

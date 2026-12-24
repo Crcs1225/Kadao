@@ -1,4 +1,4 @@
-import { countOf, dayRange, dayText, needsCheckInScan } from '@kadao/core';
+import { countOf, dayRange, dayText, needsCheckInScan, ownerStayWords, pickupWords } from '@kadao/core';
 import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
@@ -29,7 +29,7 @@ import { cn } from '@/lib/cn';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
 
-import { PICKUP_STATUS, shortDay } from './shared';
+import { shortDay } from './shared';
 import { CheckInScanButton } from '@/features/check-in/check-in-scan-button';
 
 type Dash = NonNullable<ReturnType<typeof useQuery<typeof api.resorts.dashboard>>>;
@@ -94,7 +94,7 @@ export function ResortTodayScreen() {
             {biz.pickups.map((p) => (
               <Box key={p.id} className="flex-row items-center justify-between gap-2 py-1">
                 <Text className="flex-1 text-sm">{`${p.pickup} · ${dayText(p.date)}`}</Text>
-                <Badge label={PICKUP_STATUS[p.status] ?? p.status} />
+                <Badge label={pickupWords(p.status).label} />
               </Box>
             ))}
           </SectionCard>
@@ -240,7 +240,7 @@ function ConfirmedStays({ today }: { today: string }) {
               <Text weight="bold" className="flex-1">
                 {s.guestName ?? s.guestFirstName}
               </Text>
-              <Badge label={ready ? 'Ready to complete' : 'Confirmed'} tone={ready ? 'warning' : 'primary'} />
+              <Badge label={ownerStayWords(ready ? 'to_complete' : 'confirmed').label} tone={ownerStayWords(ready ? 'to_complete' : 'confirmed').tone} />
             </Box>
             <Text className="text-xs text-muted">{`${s.roomName ?? 'Room'} · ${dayRange(s.checkIn, s.checkOut)}${s.depositPaid ? ' · deposit paid' : ''}`}</Text>
             <Box className="flex-row gap-2">
@@ -264,7 +264,7 @@ function ConfirmedStays({ today }: { today: string }) {
                   }, () => act(`c${s._id}`, () => completeStay({ resortBookingId: s._id }), 'Stay completed'))}
                 />
               ) : s.pickupStatus ? (
-                <Badge label={PICKUP_STATUS[s.pickupStatus] ?? s.pickupStatus} />
+                <Badge label={pickupWords(s.pickupStatus).label} />
               ) : !s.isManual && s.checkIn === today ? (
                 <Button
                   title="Book a pick-up ride"

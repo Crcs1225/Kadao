@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { isFreshPoint } from "@kadao/core";
+import { isFreshPoint, orderWords } from "@kadao/core";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Bike, Car, ChefHat, LocateFixed, LocateOff, Phone, Radio } from "lucide-react";
@@ -22,7 +22,6 @@ const LiveMap = dynamic(() => import("@/features/maps/live-map").then((m) => m.L
 
 type Live = FunctionReturnType<typeof api.live.mine>;
 
-const KITCHEN: Record<string, string> = { confirmed: "Confirmed", preparing: "Being prepared", cooking: "Cooking", ready: "Ready" };
 
 /**
  * Everything happening now on one live map: your driver coming to you or taking you to your
@@ -108,7 +107,7 @@ export function LivePage() {
           {live.kitchen.map((k) => (
             <li key={k.orderId} className={`${card} space-y-2`}>
               <p className="flex items-center gap-2 text-xs font-bold tracking-wider text-muted uppercase"><ChefHat size={14} aria-hidden /> Food</p>
-              <p className="text-lg font-extrabold text-ink">{KITCHEN[k.status] ?? k.status} · {k.restaurant}</p>
+              <p className="text-lg font-extrabold text-ink">{orderWords(k).label} · {k.restaurant}</p>
               <p className="text-sm text-muted">Order {k.code} · {{ dine_in: "Dine-in", pickup: "Pickup", delivery: "Delivery" }[k.fulfillment]} at {k.time}{k.status === "ready" && k.fulfillment !== "delivery" ? " · come any time" : ""}</p>
               <Link href={`/dashboard/restaurants/orders/${k.orderId}`} className="text-sm font-bold text-primary underline">Follow the order</Link>
             </li>

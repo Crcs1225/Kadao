@@ -7,9 +7,9 @@ import { Star, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
-import { closedNote } from "@kadao/core";
+import { closedNote, guideStatusWords, guideWords } from "@kadao/core";
 import { errorText } from "@/lib/errors";
-import { manilaDateTime, pesoExact } from "@/lib/format";
+import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 
 import { ToursTabs } from "./tours-tabs";
 import { button, card, ErrorNote, LoadOlder, PageTitle } from "./tourist-ui";
@@ -18,16 +18,11 @@ import { Loading } from "@/components/ui/loading";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { CheckInPassButton } from "@/features/check-in/check-in-pass";
+import { Pill } from "@/components/ui/console-ui";
 
 type GuideBooking = NonNullable<ReturnType<typeof useQuery<typeof api.guides.myBookings>>>[number];
 
-const STATUS: Record<GuideBooking["status"], { label: string; tone: string }> = {
-  requested: { label: "Waiting for the guide", tone: "bg-warning-soft text-warning" },
-  accepted: { label: "Confirmed", tone: "bg-success-soft text-success" },
-  declined: { label: "Declined", tone: "bg-cream text-muted" },
-  cancelled: { label: "Cancelled", tone: "bg-cream text-muted" },
-  completed: { label: "Done", tone: "bg-primary-soft text-primary" },
-};
+const STATUSES: GuideBooking["status"][] = ["requested", "accepted", "declined", "cancelled", "completed"];
 const dayLabel = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 /** The tourist's guide requests and tours: cancel before the day, rate after it. */
@@ -47,7 +42,7 @@ export function GuideBookingsPage() {
         <span className="sr-only">Filter guide tours by status</span>
         <Select value={filter} onValueChange={(v) => setFilter(v as typeof filter)}><SelectTrigger className="min-h-11 rounded-2xl px-4"><SelectValue /></SelectTrigger><SelectContent>
           <SelectItem value="all">All statuses</SelectItem>
-          {Object.entries(STATUS).map(([value, info]) => <SelectItem key={value} value={value}>{info.label}</SelectItem>)}
+          {STATUSES.map((value) => <SelectItem key={value} value={value}>{guideStatusWords(value).label}</SelectItem>)}
         </SelectContent></Select>
       </label>
       {status === "LoadingFirstPage" ? (
@@ -77,7 +72,7 @@ function Row({ b }: { b: GuideBooking }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Accepted is not confirmed until Kadao's fee is paid.
-  const s = b.feeDue ? { label: "Fee to pay", tone: "bg-warning-soft text-warning" } : STATUS[b.status];
+  const s = guideWords({ ...b, closedBy: b.closed?.by }, manilaToday());
   const canCancel = b.canCancel;
   const act = (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -95,7 +90,7 @@ function Row({ b }: { b: GuideBooking }) {
             {dayLabel(b.date)} · {b.startTime} · {b.groupSize} pax
           </p>
         </div>
-        <span className={`rounded-full px-3 py-1 text-xs font-bold ${s.tone}`}>{s.label}</span>
+        <Pill tone={s.tone}>{s.label}</Pill>
       </div>
       <div className="mt-3 rounded-2xl bg-cream p-3 text-sm">
         {b.quote.lines.map((l) => (

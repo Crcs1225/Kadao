@@ -1165,6 +1165,8 @@ export default defineSchema({
     /** The restaurant must accept or decline before this time, or the order expires (full refund). */
     respondBy: v.optional(v.number()),
     declineReason: v.optional(v.string()),
+    /** Who cancelled it, saved since 2026-12-25; older cancelled orders have none and just say "Cancelled". */
+    cancelledBy: v.optional(v.union(v.literal("customer"), v.literal("restaurant"), v.literal("kadao"))),
     code: v.string(),
     /** When the restaurant scanned the customer's check-in QR (checkIns.ts): the proof the customer came. */
     checkedInAt: v.optional(v.number()),

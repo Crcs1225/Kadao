@@ -437,7 +437,7 @@ function StatusHero({ status }: { status: string }) {
       title: 'Finding your driver',
       body: 'We are asking drivers for your ride now. You get a notification when one accepts, and a full refund if nobody can take it.',
     },
-    confirmed: { Glyph: CheckCircle, tone: 'text-success', title: 'Driver confirmed', body: 'Your driver picks you up at the time below. Show your ride QR to start.' },
+    confirmed: { Glyph: CheckCircle, tone: 'text-success', title: 'Driver assigned', body: 'Your driver picks you up at the time below. Show your ride QR to start.' },
     scheduled: { Glyph: CheckCircle, tone: 'text-success', title: 'Ride scheduled', body: "We'll find your driver before your pickup time." },
     accepted: { Glyph: CheckCircle, tone: 'text-success', title: 'Driver assigned', body: 'Your driver is on the way. Show your ride QR to start.' },
     arrived: { Glyph: CheckCircle, tone: 'text-success', title: 'Your driver has arrived', body: 'Show your ride QR to start.' },

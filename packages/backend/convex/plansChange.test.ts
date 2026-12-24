@@ -99,7 +99,7 @@ describe("a partner cancels after accepting", () => {
     await expect(tourist.mutation(api.restaurantOrders.cancelByRestaurant, { orderId: order._id, reason: "Not my place" })).rejects.toThrow(/forbidden/);
     await owner.mutation(api.restaurantOrders.cancelByRestaurant, { orderId: order._id, reason: "The gas ran out." });
     expect(await chargeOf(t, order._id)).toMatchObject({ status: "refunded" });
-    expect(await t.run((ctx) => ctx.db.get("restaurantOrders", order._id))).toMatchObject({ status: "cancelled", declineReason: "The gas ran out." });
+    expect(await t.run((ctx) => ctx.db.get("restaurantOrders", order._id))).toMatchObject({ status: "cancelled", cancelledBy: "restaurant", declineReason: "The gas ran out." });
     await expect(owner.mutation(api.restaurantOrders.cancelByRestaurant, { orderId: order._id, reason: "Again please" })).rejects.toThrow(/cannot_cancel/);
     const served = await newOrder();
     await t.run((ctx) => ctx.db.patch("restaurantOrders", served._id, { status: "served" }));
