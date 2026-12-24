@@ -122,7 +122,7 @@ it("finds a restaurant far down the admin list on the first page of a search, an
   const id = await t.run(async (ctx) => {
     const { _id, _creationTime, ownerId, ...base } = (await ctx.db.query("restaurants").filter((q) => q.eq(q.field("name"), "Kubo sa Dagat")).first())!;
     void _id; void _creationTime;
-    for (let i = 0; i < 45; i++) await ctx.db.insert("restaurants", { ...base, ownerId: null, name: `Carinderia ${i}` });
+    for (let i = 0; i < 45; i++) await ctx.db.insert("restaurants", { ...base, ownerId: null, name: `Test Eatery ${i}` });
     return await ctx.db.insert("restaurants", { ...base, ownerId, name: "Kadao Resto" });
   });
   const page = (extra: object, cursor: string | null = null) => admin.query(api.restaurants.adminPage, { ...extra, paginationOpts: { numItems: 10, cursor } });
@@ -135,7 +135,7 @@ it("finds a restaurant far down the admin list on the first page of a search, an
 
   const names: string[] = [];
   for (let cursor: string | null = null, done = false; !done;) {
-    const result: Awaited<ReturnType<typeof page>> = await page({ search: "carinderia" }, cursor);
+    const result: Awaited<ReturnType<typeof page>> = await page({ search: "test eatery" }, cursor);
     names.push(...result.page.map((r) => r.name));
     cursor = result.continueCursor;
     done = result.isDone;
