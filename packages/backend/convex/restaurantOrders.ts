@@ -16,6 +16,7 @@ import { randomCodeChars } from "./lib/bookingRules";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { addNotification, notifyBooking } from "./lib/notifications";
 import { partnerLetDown } from "./lib/reliability";
+import { requireNotMyListing } from "./lib/town";
 
 /**
  * P2-13 restaurant pre-orders (docs/roadmap/phase-2-expand-bolinao.md). The tourist pays the whole
@@ -114,6 +115,7 @@ export const create = idempotentMutation("restaurantOrders.create", {
     const r = await ctx.db.get("restaurants", args.restaurantId);
     // Only listed restaurants take orders (pending and hidden ones are not shown to tourists).
     if (!r || r.tenantId !== me.tenantId || !r.ownerId || r.status !== "approved") throw new ConvexError({ code: "restaurant_not_found" });
+    requireNotMyListing(me, r.ownerId);
     const ownerProfile = await ctx.db.get("profiles", r.ownerId);
     // A suspended owner cannot answer orders, so none are taken.
     if (!ownerProfile || ownerProfile.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });

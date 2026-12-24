@@ -56,7 +56,7 @@ function GuideProfileContent() {
         <div className="space-y-6 lg:col-span-3">
           <section className={card}>
             <div className="flex items-center gap-4">
-              <span className="flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent text-2xl font-extrabold text-white">{g.name.slice(0, 1)}</span>
+              <span className="flex size-16 items-center justify-center rounded-2xl bg-primary-soft text-2xl font-extrabold text-primary">{g.name.slice(0, 1)}</span>
               <div>
                 <h1 className="text-3xl font-extrabold tracking-tight text-ink">{g.name}{g.trusted ? <TrustedBadge className="ml-2" /> : null}</h1>
                 {g.ratingCount > 0 ? (

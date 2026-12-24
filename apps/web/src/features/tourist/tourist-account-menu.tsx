@@ -66,7 +66,7 @@ export function TouristAccountMenu({ profile, showDashboard = false }: { profile
           <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-extrabold text-primary">{initials || "K"}</span>
           <span className="min-w-0">
             <span className="block max-w-24 truncate text-sm font-bold text-ink sm:max-w-36">{name ?? "Account"}</span>
-            <span className="block max-w-24 truncate text-[10px] font-semibold uppercase tracking-wider text-muted sm:max-w-36">{activeRole === "tourist" ? "Explorer" : dashboardLabels[activeRole]}</span>
+            <span className="block max-w-24 truncate text-xs text-muted sm:max-w-36">{activeRole === "tourist" ? "Traveler" : dashboardLabels[activeRole]}</span>
           </span>
           <ChevronDown size={14} className="ml-1 shrink-0 text-muted transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
         </DropdownMenuTrigger>

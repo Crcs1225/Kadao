@@ -18,7 +18,8 @@ import { manualPaymentWaiting } from "./lib/manualPayment";
 import { charterBookingFields, firstBookableVehicle, priceCharter, rateCardFor, townDistance } from "./rideRates";
 import { terminalPlace } from "./lib/rideRoutes";
 import { notifyBooking } from "./lib/notifications";
-import { requireInTown } from "./lib/town";
+import { notifyActiveRoles } from "./lib/notify";
+import { requireInTown, requireNotAboutMe, requireNotMyListing } from "./lib/town";
 import { assertFewOpenRequests, assertStay, availableResortOwner, bookingContact, bookingPromotions, findStayRoom, nights, ownResort, payStay, presentGuestStay, presentOwnerStay, presentStay, presentStayReview, promotionQuote, reviewableStay, stayAnswerBy, stayFacts, stayPayBy, withStayPhotos } from "./lib/stays";
 import { partnerLetDown } from "./lib/reliability";
 import { payDeadlinePassed } from "./lib/deadlines";
@@ -77,6 +78,7 @@ export const request = idempotentMutation("resorts.request", {
     const resort = await ctx.db.get("resorts", args.resortId);
     const room = await ctx.db.get("rooms", args.roomId);
     if (!resort || resort.tenantId !== me.tenantId || !room || room.resortId !== resort._id) throw new ConvexError({ code: "unknown_resort" });
+    requireNotMyListing(me, resort.ownerId);
     assertStay(args.checkIn, args.checkOut);
     const owner = await availableResortOwner(ctx, resort);
     if (!owner) throw new ConvexError({ code: "resort_not_on_kadao" });
@@ -754,6 +756,8 @@ export const commitStayReview = internalMutation({
     if (!Number.isInteger(rating) || rating < 1 || rating > 5 || !comment.trim() || comment.length > 2_000) throw new ConvexError({ code: "invalid_stay_review" });
     await ctx.db.insert("stayReviews", { tenantId: me.tenantId, resortId: stay.resortId, stayId,
       authorId: me._id, rating, comment: comment.trim(), photos, status: "pending" });
+    const resort = await ctx.db.get("resorts", stay.resortId);
+    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "Stay review to check", `A guest rated ${resort?.name ?? "a stay"} ${rating} of 5. Check it in Resorts before it is shown.`);
     return null;
   },
 });
@@ -811,6 +815,7 @@ export const moderateReview = mutation({
     const me = await requirePermission(ctx, "verification:manage");
     const row = await ctx.db.get("stayReviews", id);
     if (!row || row.tenantId !== me.tenantId || row.status !== "pending" || (!approve && !reason)) throw new ConvexError({ code: "stay_review_unavailable" });
+    requireNotAboutMe(me, row.authorId, (await ctx.db.get("resorts", row.resortId))?.ownerId);
     const status = approve ? "approved" : "rejected";
     await ctx.db.patch("stayReviews", id, { status, moderationReason: approve ? undefined : reason });
     if (approve) {

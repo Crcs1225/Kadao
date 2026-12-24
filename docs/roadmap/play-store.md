@@ -23,7 +23,7 @@ What the Play Console asks for, with the answers for Kadao. Rules checked on 202
 ## Store listing
 
 - **App name:** Kadao
-- **Pictures:** `docs/marketing/play-store` (icon 512, banner 1024 × 500, six phone pictures 1080 × 1920), made on 2026-12-23 from build 15 against kadao.app. No customer names and no close-ups of businesses' own photos. Take `phone-5-ride` again when bookings open: its button now says "Remind me when a ride is available".
+- **Pictures:** `docs/marketing/play-store` (icon 512, banner 1024 × 500, six phone pictures 1080 × 1920), made on 2026-12-23 from build 15 against kadao.app. No customer names and no close-ups of businesses' own photos. Take `phone-5-ride` again when bookings open: its button now says "Remind me when a ride is available". Six foldable pictures (`fold-*`: two 1:1, two 4:3, two 10:16) were made on 2026-12-24 on an Android emulator with the staging data; sample ratings are left out.
 - **Category:** Travel & Local
 - **Short description (80 max):** Rides, stays, food and local guides in Bolinao, Pangasinan, in one app.
 - **Contact:** support@kadao.app, https://kadao.app

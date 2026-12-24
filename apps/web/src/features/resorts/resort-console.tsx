@@ -88,14 +88,14 @@ function ListingPage({ d }: { d: Dashboard }) {
         <DashboardMetric label="Pickup location" value={d.resort.location ? "Set" : "Not set"} hint="Resort entrance" icon={<MapPin size={20} className="text-primary" aria-hidden />} />
       </div>
       <Section variant="admin" title="Verification" action={<Button type="button" variant="outline" onClick={() => permitDialog.current?.showModal()}>Manage permit</Button>}>
-        <div className="flex flex-wrap items-center gap-3"><Pill tone={tier.tone}>{tier.label}</Pill><p className="text-sm text-muted">{d.resort.permit?.status === "on_file" ? `Business permit on file until ${d.resort.permit.expiresOn ?? "not specified"}.` : d.resort.permit ? "Business permit in process." : "Add a business permit to get the Verified badge."}</p></div>
+        <div className="flex flex-wrap items-center gap-3"><Pill tone={tier.tone}>{tier.label}</Pill><p className="text-sm text-muted">{d.resort.permit?.status === "on_file" ? `Business permit on file ${d.resort.permit.expiresOn ? `until ${dayText(d.resort.permit.expiresOn, true)}` : "(no expiry date)"}.` : d.resort.permit ? "Business permit in process." : "Add a business permit to get the Verified badge."}</p></div>
         <Modal title="" ref={permitDialog} labelledBy="permit-dialog-title" className="max-w-2xl">
           <div className="flex items-center justify-between"><h2 id="permit-dialog-title" className="text-xl font-bold">Business permit</h2><Button type="button" aria-label="Close" variant="ghost" size="icon" onClick={() => permitDialog.current?.close()}><X size={20} aria-hidden /></Button></div>
           <PermitUpload />
         </Modal>
       </Section>
       <StayOwnerTools resort={d.resort} rooms={d.rooms} part="listing" />
-      <div className="rounded-[2rem] border border-primary/20 bg-primary-soft p-6 sm:p-8">
+      <div className="rounded-[2rem] bg-white p-6 shadow-soft sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="text-xl font-bold text-ink">Online booking deposit</h2><p className="mt-1 max-w-2xl text-sm text-muted">Choose how much guests pay online after you confirm their stay. The remainder is due at check-in.</p></div><Pill tone="primary">{d.resort.depositPercent === null ? "Town default" : `${d.resort.depositPercent}% deposit`}</Pill></div>
         <DepositForm current={d.resort.depositPercent} />
       </div>

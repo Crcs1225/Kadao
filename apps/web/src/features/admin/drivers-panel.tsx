@@ -1,5 +1,6 @@
 "use client";
 
+import { dayText } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, usePaginatedQuery } from "convex/react";
@@ -119,7 +120,7 @@ function PapersCell({ driverId, papers, state }: { driverId: Id<"drivers">; pape
     return (
       <div className="space-y-1">
         <Pill tone={PAPERS[state].tone}>{PAPERS[state].label}</Pill>
-        {papers ? <p className="text-xs text-muted">License {papers.licenseExpiresOn} · OR/CR {papers.registrationExpiresOn}</p> : null}
+        {papers ? <p className="text-xs text-muted">License until {papers.licenseExpiresOn ? dayText(papers.licenseExpiresOn, true) : "not set"} · OR/CR until {papers.registrationExpiresOn ? dayText(papers.registrationExpiresOn, true) : "not set"}</p> : null}
         <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 underline text-xs text-primary" onClick={() => setOpen(true)}>{papers ? "Update dates" : "Add dates"}</Button>
       </div>
     );

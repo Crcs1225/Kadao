@@ -18,7 +18,7 @@ export function AdminPanelPage({ section, action, children }: { section: AdminSe
           </NavigationLink>
         </div>
       </AdminPageHeader>
-      <div className="min-w-0 flex-1 bg-cream p-4 sm:p-8">{children}</div>
+      <div className="min-w-0 flex-1 bg-slate-50 p-4 sm:p-8">{children}</div>
     </>
   );
 }

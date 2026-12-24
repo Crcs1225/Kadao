@@ -70,8 +70,9 @@ function CustomerCell({ c }: { c: Customer }) {
   );
 }
 
-export function RefundsPanel() {
-  const [tab, setTab] = useState<Tab>("sendBack");
+/** `open`: the list a link asks for (`?tab=`); "missed" is the stays and tours nobody scanned, inside Stay deposits. */
+export function RefundsPanel({ open }: { open?: string }) {
+  const [tab, setTab] = useState<Tab>(open === "missed" ? "stays" : TABS.find((t) => t.id === open)?.id ?? "sendBack");
   const [cashout, setCashout] = useState<{ customer: Customer; balance: number } | null>(null);
   const overview = useQuery(api.refunds.overview, {});
   const balances = useQuery(api.refunds.balances, {});
@@ -102,7 +103,7 @@ export function RefundsPanel() {
         </div>
         {tab === "sendBack" ? <SendBack /> : null}
         {tab === "requests" ? <Requests /> : null}
-        {tab === "stays" ? <StayRefunds /> : null}
+        {tab === "stays" ? <StayRefunds initial={open === "missed" ? "unscanned" : "requested"} /> : null}
         {tab === "balances" ? <Balances onCashout={(b) => setCashout({ customer: b, balance: b.cashable })} /> : null}
         {tab === "cancelled" ? <Cancelled onCashout={(customer, balance) => setCashout({ customer, balance })} /> : null}
         {tab === "history" ? <History /> : null}

@@ -19,7 +19,7 @@ function Face({ name, photoUrl }: { name: string; photoUrl: string | null }) {
     // Signed Convex storage URL, so a plain <img>.
     // eslint-disable-next-line @next/next/no-img-element
     ? <img src={photoUrl} alt="" className="size-16 shrink-0 rounded-2xl object-cover" />
-    : <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-accent text-2xl font-extrabold text-white">{name.slice(0, 1)}</span>;
+    : <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-2xl bg-primary-soft text-2xl font-extrabold text-primary">{name.slice(0, 1)}</span>;
 }
 
 /** Guides listed without a Kadao account: tourists reach them through their own contacts. */

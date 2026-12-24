@@ -13,6 +13,7 @@ import { manualPaymentWaiting } from "./lib/manualPayment";
 import { idempotentMutation } from "./lib/idempotency";
 import { addNotification, notifyBooking } from "./lib/notifications";
 import { partnerLetDown } from "./lib/reliability";
+import { requireNotMyListing } from "./lib/town";
 
 /**
  * P2-16: event-space inquiries (birthdays, reunions, team dinners). The customer sends the date,
@@ -66,6 +67,7 @@ export const request = idempotentMutation("restaurantEvents.request", {
     await requireOpenService(ctx, me.tenantId, "restaurants");
     const r = await ctx.db.get("restaurants", args.restaurantId);
     if (!r || r.tenantId !== me.tenantId || r.status !== "approved" || !r.ownerId) throw new ConvexError({ code: "restaurant_not_found" });
+    requireNotMyListing(me, r.ownerId);
     const owner = await ctx.db.get("profiles", r.ownerId);
     if (!r.acceptsEvents || !owner || owner.suspended) throw new ConvexError({ code: "events_unavailable" });
     const at = eventAt(args.date, args.time);

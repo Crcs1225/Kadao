@@ -11,6 +11,7 @@ import { privateMediaUrl } from "./lib/privateMedia";
 import { canBrowseService, tenantBySlug } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 import { myPartner, partnerDoc, partnerName, partnerOwner, partnerVerified, refreshTrusted, trustedNow } from "./lib/trust";
+import { requireNotAboutMe } from "./lib/town";
 import { attachOwnedUpload } from "./media";
 
 /**
@@ -199,6 +200,7 @@ export const decide = mutation({
     if (!row || row.tenantId !== me.tenantId || row.status !== "submitted") throw new ConvexError({ code: "permit_not_waiting" });
     const doc = await partnerDoc(ctx, row.kind, row.listingId);
     const owner = doc ? partnerOwner(row.kind, doc) : null;
+    requireNotAboutMe(me, owner);
     const label = EXTRA_PAPER_LABEL[row.paper];
     if (args.accept) {
       if (row.expiresOn < localDate(Date.now())) throw new ConvexError({ code: "permit_upload_expired" });
@@ -230,6 +232,7 @@ export const record = mutation({
     allowedPaper(args.kind, args.paper);
     const doc = await partnerDoc(ctx, args.kind, args.listingId);
     if (!doc || doc.tenantId !== me.tenantId) throw new ConvexError({ code: "listing_not_found" });
+    requireNotAboutMe(me, partnerOwner(args.kind, doc));
     if (!validExpiry(args.expiresOn)) throw new ConvexError({ code: "invalid_paper_expiry" });
     const id = await ctx.db.insert("partnerPapers", {
       tenantId: me.tenantId, kind: args.kind, listingId: doc._id, paper: args.paper, expiresOn: args.expiresOn, status: "approved", sentBy: me._id, sentAt: Date.now(), decidedBy: me._id,

@@ -65,7 +65,6 @@ function Hero() {
   return (
     <section className="relative isolate overflow-hidden bg-cream text-ink" aria-labelledby="hero-title">
       <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(to_right,#BDB2FF_1px,transparent_1px),linear-gradient(to_bottom,#BDB2FF_1px,transparent_1px)] bg-[size:3rem_3rem] opacity-30 [mask-image:radial-gradient(ellipse_70%_60%_at_70%_45%,#000_55%,transparent_100%)]" />
-      <div aria-hidden className="absolute -right-24 top-1/3 -z-10 size-[28rem] rounded-full bg-pink/60 blur-3xl" />
       <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 pb-20 pt-24 sm:px-8 sm:pt-32 lg:min-h-[min(48rem,100svh)] lg:grid-cols-[minmax(0,36rem)_1fr] lg:gap-6 lg:pb-24 lg:pt-36">
         <div className="max-w-xl">
           <Badge className="mb-4 gap-2 bg-pink/80 px-3 py-1.5 font-extrabold tracking-wide sm:text-sm">

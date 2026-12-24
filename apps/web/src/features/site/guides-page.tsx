@@ -126,7 +126,7 @@ function LocalGuides() {
               <HeartButton kind="guide" targetId={g._id} name={g.name} className="absolute top-4 right-4 z-10" />
               <Link href={`/guides/${g._id}`} className="block h-full rounded-[2rem] border border-line bg-white p-7 shadow-soft transition hover:-translate-y-1 hover:ring-1 hover:ring-primary/30">
                 <span className="flex items-center gap-3">
-                  <span className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent text-lg font-extrabold text-white">{g.name.slice(0, 1)}</span>
+                  <span className="flex size-12 items-center justify-center rounded-2xl bg-primary-soft text-lg font-extrabold text-primary">{g.name.slice(0, 1)}</span>
                   <span>
                     <span className="block text-lg font-bold text-ink">{g.name}{g.trusted ? <TrustedBadge className="ml-2" /> : null}</span>
                   </span>

@@ -240,7 +240,7 @@ function MenuRow({ item, onEdit }: { item: Item; onEdit: () => void }) {
       {item.photoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img loading="lazy" decoding="async" src={item.photoUrl} alt="" className="size-14 rounded-xl object-cover" />
-      ) : <span className="grid size-14 place-items-center rounded-xl bg-cream text-[10px] text-muted">No photo</span>}
+      ) : <span className="grid size-14 place-items-center rounded-xl bg-cream text-xs text-muted">No photo</span>}
       <div className="min-w-40 flex-1">
         <p className="font-semibold text-ink">{item.name} <span className="font-bold tabular-nums">· {pesoExact(item.price)}</span></p>
         <p className="text-xs text-muted">{[item.description, item.serves && item.serves > 1 ? `good for ${item.serves}` : ""].filter(Boolean).join(" · ")}</p>
@@ -353,10 +353,10 @@ function ServicesSection({ mine }: { mine: Mine }) {
         </fieldset>
         <fieldset className="space-y-3">
           <legend className="mb-2 font-bold text-ink">Event place</legend>
-          {box(events, setEvents, "Take event inquiries", "Groups ask for a date; you answer with your package and deposit terms. Nothing is paid in Kadao yet.")}
+          {box(events, setEvents, "Take event inquiries", "Groups ask for a date; you answer with your package and deposit terms. Once they accept, they pay your deposit on Kadao.")}
           {events ? (
             <div className="ml-8 grid gap-3">
-              <label className="block text-sm font-semibold text-ink">Most guests<Input className="mt-1 max-w-32" inputMode="numeric" value={capacity} onChange={(e) => { setCapacity(e.target.value) }} /></label>
+              <label className="block text-sm font-semibold text-ink"><span className="block">Most guests</span><Input className="mt-1 max-w-32" inputMode="numeric" value={capacity} onChange={(e) => { setCapacity(e.target.value) }} /></label>
               <label className="block text-sm font-semibold text-ink">About the space<Textarea className="mt-1 h-24 py-2" value={details} maxLength={600} placeholder="Air-conditioned hall, sound system…" onChange={(e) => { setDetails(e.target.value) }} /></label>
             </div>
           ) : null}

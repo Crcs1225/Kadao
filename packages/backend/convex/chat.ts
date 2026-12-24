@@ -9,7 +9,7 @@ import { requirePermission, requireProfile } from "./lib/auth";
 import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { chatThread } from "./schema";
-import { inTown, requireInTown } from "./lib/town";
+import { inTown, requireInTown, requireNotAboutMe } from "./lib/town";
 
 /**
  * Booking chat (decided 2026-12-09). Each chat belongs to one booking and has two people: the tourist
@@ -391,10 +391,18 @@ export const closeReport = mutation({
     const me = await requirePermission(ctx, "dispute:resolve");
     const report = await ctx.db.get("chatReports", reportId);
     requireInTown(report, me, "chat_not_found");
+    if (report.status === "closed") return null;
+    const chat = await resolve(ctx, report.thread, Date.now());
+    requireNotAboutMe(me, report.reporterId, chat?.tourist.profileId, chat?.other?.profileId);
     const text = resolution.trim();
     if (text.length < 3 || text.length > 500) throw new ConvexError({ code: "invalid_chat_report" });
     await ctx.db.patch("chatReports", reportId, { status: "closed", resolution: text, closedBy: me._id });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "chat.close_report", entity: "chatReports", entityId: reportId, detail: text });
+    // The note itself can name the other person, so it stays with the staff: the reporter only hears that Kadao looked at it.
+    await addNotification(ctx, {
+      tenantId: report.tenantId, profileId: report.reporterId, title: "Your chat report was reviewed",
+      body: "Kadao read the chat and closed your report. Write to support@kadao.app if you need more help.",
+    });
     return null;
   },
 });

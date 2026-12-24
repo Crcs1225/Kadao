@@ -1,6 +1,6 @@
 "use client";
 
-import { dayText, parseOptionalPesos, parsePesos } from "@kadao/core";
+import { clockLabel, countOf, dayText, parseOptionalPesos, parsePesos } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
@@ -9,13 +9,13 @@ import { useState } from "react";
 
 import { DatePicker } from "@/components/ui/date-picker";
 import { CancelWithReason } from "@/components/ui/cancel-with-reason";
-import { DashboardColumns } from "@/components/ui/dashboard";
+import { DashboardColumns, DashboardMetric, dashboardCard } from "@/components/ui/dashboard";
 import { ShareListingCard } from "@/features/business/share-listing-card";
-import { VerificationChecklist } from "@/features/business/verification-checklist";
+import { MyVerifiedBadge, VerificationChecklist } from "@/features/business/verification-checklist";
 import { PartnerTrafficCard } from "@/features/business/partner-traffic-card";
 import { TrustPapersCard } from "@/features/business/trust-papers-card";
 
-import { button, card, ErrorNote } from "@/features/tourist/tourist-ui";
+import { ErrorNote } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { PageLoading } from "@/components/ui/loading";
@@ -30,6 +30,7 @@ import { needsCheckInScan } from "@kadao/core";
 type Dashboard = NonNullable<ReturnType<typeof useQuery<typeof api.guides.dashboard>>>;
 type Booking = Dashboard["requests"][number];
 
+const section = `${dashboardCard} scroll-mt-24 p-5 sm:p-6`;
 const toPesos = (c: number | null) => (c === null ? "" : String(c / 100));
 const dayLabel = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const requestLabel = (b: Pick<Booking, "request">) => (b.request.kind === "fullDay" ? "Full-day package" : `${b.request.hours} h guiding${b.request.photoAddOn ? " + photographer" : ""}`);
@@ -56,70 +57,52 @@ export function GuideDashboard() {
             : "Tourists can find you and request the days you open.";
 
   return (
-    <div className="mx-auto max-w-[88rem] space-y-6">
-      <header className="grid min-w-0 overflow-hidden rounded-[2rem] border border-line bg-white shadow-soft lg:grid-cols-[1.25fr_1fr]">
-        <div className="flex min-w-0 gap-4 p-5 sm:p-7">
-          <Avatar aria-hidden className="size-16 shrink-0 rounded-3xl"><AvatarFallback className="rounded-3xl bg-primary-soft text-2xl font-extrabold text-primary">{d.name.trim()[0]}</AvatarFallback></Avatar>
+    <div className="mx-auto max-w-[88rem] space-y-5">
+      <header className={`${dashboardCard} grid gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-center`}>
+        <div className="flex min-w-0 gap-4">
+          <Avatar aria-hidden className="size-14 shrink-0 rounded-2xl"><AvatarFallback className="rounded-2xl bg-primary-soft text-xl font-extrabold text-primary">{d.name.trim()[0]}</AvatarFallback></Avatar>
           <div className="min-w-0">
-            <h1 className="break-words text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{d.name}</h1>
-            <p className="mt-1 text-sm font-semibold text-primary">{d.specialties.join(" / ") || "Local guide"}</p>
-            {d.certificate && <p className="mt-2 text-xs text-muted">LGU certificate {d.certificate.number} · expires {dayText(d.certificate.expiresOn, true)}</p>}
-            {d.bio && <p className="mt-3 text-sm leading-relaxed text-muted">{d.bio}</p>}
-            <a href="#profile" className={`${button.outline} mt-4`}>Edit profile</a>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><h1 className="break-words text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{d.name}</h1><MyVerifiedBadge /></div>
+            <p className="mt-1 text-sm text-muted">{d.specialties.join(" · ") || "Local guide"}</p>
+            <a href="#profile" className="mt-1 inline-flex min-h-9 items-center text-sm font-semibold text-primary hover:underline">Edit profile and rates</a>
           </div>
         </div>
-        <div className="bg-ink p-5 text-white sm:p-7">
-          <p className="text-sm font-semibold text-white/75">Monthly earnings · cash</p>
-          <p className="mt-2 text-4xl font-extrabold tabular-nums">{pesoExact(d.monthEarnings)}</p>
-          <div className="mt-5 grid grid-cols-2 gap-4 border-t border-white/20 pt-4">
-            <div><p className="text-xs text-white/75">Tours served</p><p className="text-xl font-bold">{d.toursServed}</p></div>
-            <div><p className="text-xs text-white/75">Average rating</p><p className="text-xl font-bold">{d.ratingCount ? d.rating.toFixed(1) : "?"}</p></div>
-          </div>
-        </div>
-      </header>
-
-      <VerificationChecklist links={{ certificate: "#profile", rates: "#profile" }} />
-      <div className="grid gap-5 lg:grid-cols-2"><TrustPapersCard /><PartnerTrafficCard /></div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <section className={`${card} space-y-2`}>
+        <div className={`rounded-2xl p-4 ${d.listed ? "bg-success-soft" : "bg-warning-soft"}`}>
           <label className="flex cursor-pointer items-center justify-between gap-3">
-            <span><span className="block text-xs font-semibold text-muted">Current visibility</span><span className="font-bold text-ink">{d.listed ? "Publicly online" : "Hidden from tourists"}</span></span>
+            <span className="font-bold text-ink">{d.listed ? "Shown to tourists" : "Hidden from tourists"}</span>
             <Switch aria-label="Show me to tourists" checked={d.visible} disabled={d.status !== "approved"}
               onCheckedChange={(checked) => {
                 setError(null);
                 void setVisible({ visible: checked === true }).catch((err: unknown) => setError(errorText(err)));
               }} />
           </label>
-        </section>
-        <a href="#cert" className={`${card} flex items-center gap-3 hover:border-primary`}>
-          <BadgeCheck className="text-primary" size={22} aria-hidden />
-          <span><span className="block text-xs font-semibold text-muted">LGU status</span><span className="font-bold text-ink">{!d.certificate ? "No certificate (optional)" : !d.certificateValid ? "Certificate expired" : d.status === "approved" && !d.certificateUnchecked ? "Certificate checked" : "Waiting for the admin"}</span></span>
-        </a>
-      </div>
-      <p className={`rounded-2xl px-4 py-3 text-sm ${d.listed ? "bg-success-soft text-success" : "bg-warning-soft text-ink"}`}>{statusNote}</p>
+          <p className="mt-1 text-sm text-ink/75">{statusNote}</p>
+        </div>
+      </header>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
 
+      <section aria-label="Your numbers" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <DashboardMetric label="Earned this month" value={pesoExact(d.monthEarnings)} hint="Cash from tours" />
+        <DashboardMetric label="Tours served" value={d.toursServed} hint="All time" />
+        <DashboardMetric label="Average rating" value={d.ratingCount ? d.rating.toFixed(1) : "—"} hint={countOf(d.ratingCount, "rating")} />
+        <DashboardMetric label="LGU certificate" value={<span className="text-lg xl:text-xl">{!d.certificate ? "None yet" : !d.certificateValid ? "Expired" : d.status === "approved" && !d.certificateUnchecked ? "Checked" : "Being checked"}</span>}
+          hint={<a href="#cert" className="font-semibold text-primary hover:underline">{!d.certificate ? "Add it (optional)" : `${d.certificateValid ? "Until" : "Since"} ${dayText(d.certificate.expiresOn, true)}`}</a>} />
+      </section>
+
       <DashboardColumns>
-        <div className="min-w-0 space-y-6 lg:col-span-2">
-          <Calendar calendar={d.calendar} />
+        <div className="min-w-0 space-y-5 lg:col-span-2">
           <Requests requests={d.requests} />
           <Upcoming upcoming={d.upcoming} today={today} />
+          <Calendar calendar={d.calendar} />
+          <ProfileEditor key={`${d.bio}|${d.specialties.join()}|${JSON.stringify(d.rates)}`} bio={d.bio} specialties={d.specialties} rates={d.rates} />
+          <PartnerTrafficCard />
         </div>
-        <div className="min-w-0 space-y-6">
-          <section className={card} aria-labelledby="service-rates">
-            <h2 id="service-rates" className="text-lg font-bold text-ink">Service rates</h2>
-            <dl className="mt-3 divide-y divide-line text-sm">
-              {([["Basic guiding / hour", d.rates.hourly], ["Photography add-on", d.rates.photoAddOn], ["Full-day package", d.rates.fullDayPackage]] as const).map(([label, rate]) => (
-                <div className="flex items-center justify-between gap-2 py-2" key={label}><dt className="text-muted">{label}</dt><dd className="font-bold text-ink">{rate === null ? "Not offered" : pesoExact(rate)}</dd></div>
-              ))}
-            </dl>
-            <a className={`${button.outline} mt-3 w-full`} href="#profile">Manage rates</a>
-          </section>
-          <ShareListingCard path={`/guides/${d.guideId}`} name={d.name} listed={d.listed} />
+        <div className="min-w-0 space-y-5">
+          <VerificationChecklist links={{ certificate: "#cert", rates: "#profile" }} />
           <Reviews reviews={d.reviews} />
           <Certificate certificate={d.certificate} valid={d.certificateValid} checked={d.status === "approved" && !d.certificateUnchecked} />
-          <ProfileEditor key={`${d.bio}|${d.specialties.join()}|${JSON.stringify(d.rates)}`} bio={d.bio} specialties={d.specialties} rates={d.rates} />
+          <TrustPapersCard />
+          <ShareListingCard path={`/guides/${d.guideId}`} name={d.name} listed={d.listed} />
         </div>
       </DashboardColumns>
     </div>
@@ -128,7 +111,7 @@ export function GuideDashboard() {
 
 function Requests({ requests }: { requests: Booking[] }) {
   return (
-    <section className={card} aria-labelledby="requests">
+    <section className={section} aria-labelledby="requests">
       <h2 id="requests" className="mb-4 flex items-center gap-2 text-lg font-bold text-ink">
         Booking requests {requests.length > 0 ? <span className="rounded-full bg-primary px-2 text-xs text-white">{requests.length} new</span> : null}
       </h2>
@@ -161,10 +144,10 @@ function RequestRow({ r }: { r: Booking }) {
     <li className="rounded-2xl bg-cream p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-bold text-ink">
-          {r.touristFirstName} · <Users size={14} className="inline" aria-hidden /> {r.groupSize} pax
+          {r.touristFirstName} · <Users size={14} className="inline" aria-hidden /> {countOf(r.groupSize, "person", "people")}
         </p>
         <p className="text-sm font-semibold text-ink">
-          {dayLabel(r.date)} · {r.startTime}
+          {dayLabel(r.date)} · {clockLabel(r.startTime)}
         </p>
       </div>
       <p className="mt-1 text-sm text-muted">
@@ -194,7 +177,7 @@ function Upcoming({ upcoming, today }: { upcoming: Booking[]; today: string }) {
   const cancel = useMutation(api.guides.cancelByGuide);
   const [error, setError] = useState<string | null>(null);
   return (
-    <section className={card} aria-labelledby="upcoming">
+    <section className={section} aria-labelledby="upcoming">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 id="upcoming" className="text-lg font-bold text-ink">Your tours</h2>
         {upcoming.some((b) => b.date === today) ? <CheckInScanButton label="Scan to start a tour" /> : null}
@@ -209,7 +192,7 @@ function Upcoming({ upcoming, today }: { upcoming: Booking[]; today: string }) {
             <li key={b._id} className="flex flex-wrap items-center gap-3 py-3">
               <span className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                 <span className="block font-semibold text-ink">
-                  {dayLabel(b.date)} · {b.startTime} · {b.touristFirstName} ({b.groupSize} pax)
+                  {dayLabel(b.date)} · {clockLabel(b.startTime)} · {b.touristFirstName} ({countOf(b.groupSize, "person", "people")})
                 </span>
                 <span className="block text-xs text-muted">
                   {requestLabel(b)} · {pesoExact(b.quote.total)} cash{b.itinerary ? ` · ${b.itinerary}` : ""}
@@ -251,7 +234,7 @@ function Calendar({ calendar }: { calendar: Dashboard["calendar"] }) {
   // Align the grid to weekdays: blank cells before the first day.
   const lead = new Date(`${calendar[0]!.date}T00:00:00Z`).getUTCDay();
   return (
-    <section className={card} aria-labelledby="calendar">
+    <section className={section} aria-labelledby="calendar">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 id="calendar" className="flex items-center gap-2 text-lg font-bold text-ink">
           <CalendarDays size={18} className="text-primary" aria-hidden /> Availability
@@ -266,7 +249,7 @@ function Calendar({ calendar }: { calendar: Dashboard["calendar"] }) {
       {error ? <div className="mb-3"><ErrorNote>{error}</ErrorNote></div> : null}
       <div className="grid grid-cols-7 gap-1.5 text-center text-xs" role="group" aria-label="Next five weeks">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((w) => (
-          <div key={w} className="font-bold uppercase text-muted">{w}</div>
+          <div key={w} className="font-semibold text-muted">{w}</div>
         ))}
         {Array.from({ length: lead }, (_, i) => <div key={`lead-${i}`} />)}
         {calendar.map((c) => (
@@ -296,7 +279,7 @@ function Calendar({ calendar }: { calendar: Dashboard["calendar"] }) {
 
 function Reviews({ reviews }: { reviews: Dashboard["reviews"] }) {
   return (
-    <section className={card} aria-labelledby="reviews">
+    <section className={section} aria-labelledby="reviews">
       <h2 id="reviews" className="mb-4 text-lg font-bold text-ink">Recent reviews</h2>
       {reviews.length === 0 ? (
         <p className="text-sm text-muted">Ratings from completed tours appear here.</p>
@@ -324,7 +307,7 @@ function ReviewRow({ r }: { r: Dashboard["reviews"][number] }) {
       {r.comment ? <p className="mt-2 text-sm text-ink">&ldquo;{r.comment}&rdquo;</p> : null}
       {r.reply ? (
         <p className="mt-3 rounded-xl bg-white p-3 text-sm text-ink">
-          <span className="block text-xs font-bold uppercase tracking-widest text-muted">Your reply</span>
+          <span className="block text-xs font-semibold text-muted">Your reply</span>
           {r.reply}
         </p>
       ) : open ? (
@@ -358,23 +341,23 @@ function Certificate({ certificate, valid, checked }: { certificate: Dashboard["
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <section className={card} aria-labelledby="cert">
+    <section className={section} aria-labelledby="cert">
       <h2 id="cert" className="flex items-center gap-2 text-lg font-bold text-ink">
         <BadgeCheck size={18} className="text-primary" aria-hidden /> LGU certificate
       </h2>
       {certificate ? (
         <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
           <div>
-            <dt className="text-[10px] font-bold uppercase tracking-widest text-muted">Number</dt>
+            <dt className="text-xs text-muted">Number</dt>
             <dd className="font-semibold text-ink">{certificate.number}</dd>
           </div>
           <div>
-            <dt className="text-[10px] font-bold uppercase tracking-widest text-muted">Expires</dt>
+            <dt className="text-xs text-muted">Expires</dt>
             <dd className={`font-semibold ${valid ? "text-ink" : "text-danger"}`}>{dayText(certificate.expiresOn, true)}</dd>
           </div>
           <div className="col-span-2">
-            <dt className="text-[10px] font-bold uppercase tracking-widest text-muted">Status</dt>
-            <dd className="font-semibold text-ink">{!valid ? "Expired" : checked ? "Verified by the admin" : "Waiting for the admin"}</dd>
+            <dt className="text-xs text-muted">Status</dt>
+            <dd className="font-semibold text-ink">{!valid ? "Expired" : checked ? "Checked by Kadao" : "Waiting for the admin"}</dd>
           </div>
         </dl>
       ) : (
@@ -395,7 +378,7 @@ function Certificate({ certificate, valid, checked }: { certificate: Dashboard["
             .finally(() => setPending(false));
         }}
  >
-        <p className="text-xs font-bold uppercase tracking-widest text-muted">{certificate ? "Renewed certificate" : "Add your certificate"}</p>
+        <p className="text-sm font-semibold text-ink">{certificate ? "Renewed certificate" : "Add your certificate"}</p>
         <Input className="min-h-11 rounded-2xl px-4" placeholder="Certificate number" value={number} maxLength={40} onChange={(e) => setNumber(e.target.value)} aria-label="Certificate number" />
         <DatePicker className="min-h-11 rounded-2xl px-4" value={expiresOn} min={manilaToday()} onChange={(day) => setExpiresOn(day)} aria-label="Expiry date" />
         {error ? <ErrorNote>{error}</ErrorNote> : null}
@@ -417,7 +400,7 @@ function ProfileEditor({ bio, specialties, rates }: Pick<Dashboard, "bio" | "spe
     setState({ ...state, saved: false });
   };
   return (
-    <section className={card} aria-labelledby="profile">
+    <section className={section} aria-labelledby="profile">
       <h2 id="profile" className="scroll-mt-24 text-lg font-bold text-ink">Profile and rates</h2>
       <form
         className="mt-4 space-y-3"
@@ -442,17 +425,17 @@ function ProfileEditor({ bio, specialties, rates }: Pick<Dashboard, "bio" | "spe
         }}
  >
         <label className="block">
-          <span className="mb-1 block text-xs font-bold uppercase tracking-widest text-muted">About you</span>
+          <span className="mb-1 block text-sm font-semibold text-ink">About you</span>
           <Textarea className={`min-h-11 rounded-2xl px-4 min-h-24 py-2`} maxLength={500} value={form.bio} onChange={(e) => set({ bio: e.target.value })} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-bold uppercase tracking-widest text-muted">Specialties (comma-separated, up to 5)</span>
+          <span className="mb-1 block text-sm font-semibold text-ink">Specialties (comma-separated, up to 5)</span>
           <Input className="min-h-11 rounded-2xl px-4" value={form.specialties} onChange={(e) => set({ specialties: e.target.value })} />
         </label>
-        <div className="grid gap-3">
+        <div className="grid items-end gap-3 sm:grid-cols-3">
           <RateField label="Guiding per hour (₱)" value={form.hourly} onChange={(hourly) => set({ hourly })} required />
-          <RateField label="Photographer add-on per tour (₱, optional)" value={form.photoAddOn} onChange={(photoAddOn) => set({ photoAddOn })} />
-          <RateField label="Full-day package, photos included (₱, optional)" value={form.fullDayPackage} onChange={(fullDayPackage) => set({ fullDayPackage })} />
+          <RateField label="Photos, per tour (₱, optional)" value={form.photoAddOn} onChange={(photoAddOn) => set({ photoAddOn })} />
+          <RateField label="Full day with photos (₱, optional)" value={form.fullDayPackage} onChange={(fullDayPackage) => set({ fullDayPackage })} />
         </div>
         <p className="flex items-center gap-2 text-xs text-muted">
           <Clock3 size={12} aria-hidden /> Tourists pay you in cash at the tour. Leave an option empty if you don&apos;t offer it.
@@ -470,7 +453,7 @@ function ProfileEditor({ bio, specialties, rates }: Pick<Dashboard, "bio" | "spe
 function RateField({ label, value, onChange, required }: { label: string; value: string; onChange: (v: string) => void; required?: boolean }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-xs font-semibold text-muted">{label}</span>
+      <span className="mb-1 block text-sm font-semibold text-ink">{label}</span>
       <Input className="min-h-11 rounded-2xl px-4" type="number" min="1" step="1" inputMode="numeric" required={required} value={value} onChange={(e) => onChange(e.target.value)} />
     </label>
   );
