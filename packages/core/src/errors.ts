@@ -25,6 +25,13 @@ const PERSONAL_DETAILS: Record<string, string> = {
   time: "Choose a time.",
   nights: "Enter the nights (1 to 365), or leave it empty.",
   amount: "Enter the amount in pesos, or leave it empty.",
+  // Problems testers report.
+  whatHappened: "Write what happened (5 to 1,000 characters).",
+  steps: "Write the steps to make it happen again (5 to 2,000 characters).",
+  expected: "Write what you expected (3 to 1,000 characters).",
+  phoneModel: "Enter the phone model (2 to 80 characters).",
+  appVersion: "Keep the app version under 40 characters.",
+  screenshots: "Add up to 3 screenshots.",
   // Blog posts (admin editor).
   title: "Enter a title (3 to 120 characters).",
   slug: "Use only lower-case letters, numbers and dashes in the web address.",
@@ -334,6 +341,7 @@ const MESSAGES: Record<string, string> = {
   record_not_found: "This record no longer exists.",
   refund_already_open: "There is already an open cash-out request. It has to be answered first.",
   refund_not_open: "This request was already answered.",
+  bug_report_limit: "You sent the most problem reports for today. Thank you! Please send the next one tomorrow.",
   report_not_found: "That report was not found.",
   report_too_long: "Keep the report under 1,000 characters.",
   request_expired: "The scheduled start time has passed.",

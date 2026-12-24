@@ -113,7 +113,7 @@ export const waiting = query({
     const [
       sos, urgentReports, otherReports, qrPayments, refundsToSend, cashouts, stayRefunds, missedStays, missedTours, claims, chats,
       applications, drivers, guides, certificates, restaurants, stayPermits, restaurantPermits, trustedPapers, stayReviews, photos,
-      accessRequests, inquiries, accountRequests,
+      accessRequests, inquiries, accountRequests, bugReports,
     ] = await Promise.all([
       n(ctx.db.query("sosEvents").withIndex("by_tenantId_and_acknowledgedAt", (q) => q.eq("tenantId", tenantId).eq("acknowledgedAt", undefined)).take(L)),
       n(ctx.db.query("reports").withIndex("by_tenantId_and_status_and_serious", (q) => q.eq("tenantId", tenantId).eq("status", "open").eq("serious", true)).take(L)),
@@ -139,6 +139,7 @@ export const waiting = query({
       n(ctx.db.query("partnerLeads").withIndex("by_tenantId_and_status_and_submittedAt", (q) => q.eq("tenantId", tenantId).eq("status", "new")).take(L)),
       n(ctx.db.query("listingInquiries").withIndex("by_tenantId_and_status_and_at", (q) => q.eq("tenantId", tenantId).eq("status", "new")).take(L)),
       n(ctx.db.query("accountRequests").withIndex("by_tenantId_and_status_and_submittedAt", (q) => q.eq("tenantId", tenantId).eq("status", "open")).take(L)),
+      n(ctx.db.query("bugReports").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "new")).take(L)),
     ]);
     const disputes = otherReports.filter((r) => DISPUTE_CATEGORIES.includes(r.category)).length;
     return {
@@ -146,7 +147,7 @@ export const waiting = query({
       counts: {
         sos, urgentReports, reports: otherReports.length - disputes, disputes, qrPayments, refundsToSend, cashouts, stayRefunds,
         missedScans: Math.min(missedStays + missedTours, WAITING_LIMIT), claims, chats, applications, drivers, guides, certificates, restaurants,
-        stayPermits, restaurantPermits, trustedPapers, stayReviews, photos, accessRequests, inquiries, accountRequests,
+        stayPermits, restaurantPermits, trustedPapers, stayReviews, photos, accessRequests, inquiries, accountRequests, bugReports,
       },
     };
   },

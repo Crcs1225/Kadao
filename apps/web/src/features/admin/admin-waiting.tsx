@@ -3,7 +3,7 @@
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { AlertTriangle, Award, Building2, Camera, ChevronRight, CircleCheck, FileCheck, Handshake, Inbox, MessageSquare, QrCode, ScanLine, Send, ShieldAlert, Siren, Star, Undo2, UserCheck, UserCog, Users, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Award, Bug, Building2, Camera, ChevronRight, CircleCheck, FileCheck, Handshake, Inbox, MessageSquare, QrCode, ScanLine, Send, ShieldAlert, Siren, Star, Undo2, UserCheck, UserCog, Users, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,6 +40,7 @@ export const WAITING_ITEMS: readonly Item[] = [
   { key: "inquiries", label: "Customer inquiries", hint: "Pass on to the business", href: "/admin/listing-inquiries", icon: Send },
   { key: "accessRequests", label: "Join requests", hint: "Businesses that want to join", href: "/admin/leads", icon: Inbox },
   { key: "accountRequests", label: "Account change requests", hint: "Answer the person", href: "/admin/users", icon: UserCog },
+  { key: "bugReports", label: "Bug reports", hint: "Problems testers found", href: "/admin/bug-reports", icon: Bug },
 ];
 
 /** Counts of everything waiting. Skipped for anyone who is not an admin. */

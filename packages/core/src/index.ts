@@ -1,4 +1,5 @@
 export * from "./booking";
+export * from "./bugReports";
 export * from "./ledger";
 export * from "./money";
 export * from "./pricing";

@@ -5,6 +5,7 @@ import { ConvexError, v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
+import { deleteBugReportsOf } from "./lib/bugReports";
 import { deleteSpotPhotosOf } from "./lib/spotPhotos";
 import { env, internalAction, internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
@@ -530,6 +531,7 @@ export const deleteAccount = mutation({
     for (const b of await ctx.db.query("chatBlocks").withIndex("by_blockedId", (q) => q.eq("blockedId", me._id)).take(500)) await ctx.db.delete("chatBlocks", b._id);
     await deleteApplicationsOf(ctx, me._id);
     await deleteSpotPhotosOf(ctx, me._id);
+    await deleteBugReportsOf(ctx, me._id);
     // Kadao Trusted papers (DTI, BIR, NBI clearance…) and their files go with the account.
     const listings = await partnerListingsOf(ctx, me);
     for (const request of await ctx.db.query("accountRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(100)) {
@@ -573,7 +575,7 @@ export const purgeDeletedAccountSpotPhotos = internalMutation({
 
 const EXPORT_ROWS = 500;
 /** Internal or other people's fields left out of a person's own export. */
-const NOT_EXPORTED = new Set(["tenantId", "touristId", "profileId", "userId", "clerkTokenIdentifier", "uploadBudget", "riderToken", "tripCodeFailures", "tripCodeLockedUntil", "photoId", "photos", "authorId", "requestHash", "proofId", "reviewedBy", "sentBy"]);
+const NOT_EXPORTED = new Set(["tenantId", "touristId", "profileId", "userId", "clerkTokenIdentifier", "uploadBudget", "riderToken", "tripCodeFailures", "tripCodeLockedUntil", "photoId", "photoIds", "photos", "authorId", "reporterId", "requestHash", "proofId", "reviewedBy", "sentBy"]);
 
 function exported<T extends { _id: string; _creationTime: number }>(doc: T) {
   const out: Record<string, unknown> = { id: doc._id, createdAt: new Date(doc._creationTime).toISOString() };
@@ -630,6 +632,7 @@ export const exportData = query({
       cashOuts: cashOuts.map((r) => ({ ...exported(r), payout: { method: r.payout.method, accountName: r.payout.accountName, accountNumber: `••••${r.payout.accountNumber.slice(-4)}` } })),
       qrPayments: mine(await ctx.db.query("manualPayments").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(EXPORT_ROWS)),
       refundsToWallet: mine(await ctx.db.query("refundTransfers").withIndex("by_profileId_and_status", (q) => q.eq("profileId", me._id)).take(EXPORT_ROWS)),
+      problemReports: mine(await ctx.db.query("bugReports").withIndex("by_reporterId", (q) => q.eq("reporterId", me._id)).order("desc").take(EXPORT_ROWS)),
       favorites: mine(favorites),
       sosAlerts: mine(sos),
       notifications: mine(notifications),
