@@ -24,6 +24,7 @@ import { InviteBusinessField, inviteBusinessArgs, NO_BUSINESS, type InviteBusine
 import { useAction } from "./use-action";
 import { roleLabel } from "@/lib/role-labels";
 import { Loading } from "@/components/ui/loading";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
@@ -97,7 +98,7 @@ type DirectoryUser = FunctionReturnType<typeof api.adminUsers.list>["page"][numb
 const userCol = dataColumns<DirectoryUser>();
 const USER_COLUMNS = userCol.columns([
   userCol.accessor("name", { header: "Account", cell: ({ row: { original: user } }) => <><p className="font-semibold">{user.name}</p><p className="break-all text-xs text-muted">{user.username}</p></> }),
-  userCol.accessor((user) => roleLabel[user.activeRole], { id: "role", header: "Role" }),
+  userCol.accessor((user) => [user.activeRole, ...user.roles.filter((r) => r !== user.activeRole)].map((r) => roleLabel[r]).join(", "), { id: "role", header: "Roles" }),
   userCol.accessor((user) => user.suspended ? "Suspended" : user.linked ? "Active" : "No sign-in yet", {
     id: "access", header: "Status",
     cell: ({ row: { original: user }, getValue }) => <Pill tone={user.suspended ? "danger" : user.linked ? "success" : "neutral"}>{getValue()}</Pill>,
@@ -244,6 +245,7 @@ function UserDetailRecord({ profileId }: { profileId: string }) {
   const [details, setDetails] = useState<PersonalDetails | null>(null);
   const [requestedSuspension, setRequestedSuspension] = useState<boolean | null>(null);
   const [resetting, setResetting] = useState(false);
+  const [changingRoles, setChangingRoles] = useState(false);
   return (
     <div className="space-y-5">
       <Breadcrumb>
@@ -264,6 +266,7 @@ function UserDetailRecord({ profileId }: { profileId: string }) {
             </div>
             <p className="text-sm"><span className="font-semibold">Roles</span> · {user.roles.map((role) => roleLabel[role]).join(", ")}</p>
             <div className="flex flex-wrap gap-2">
+              {user.rolesChangeable && <Button type="button" aria-haspopup="dialog" onClick={() => setChangingRoles(true)}>Change roles</Button>}
               {user.detailsManageable && <Button type="button" aria-haspopup="dialog" variant="outline" disabled={revealing} onClick={() => void runReveal(async () => {
                 setDetails(await reveal({ profileId: user.id }));
               })}>{revealing ? "Opening details…" : "View or edit profile details"}</Button>}
@@ -292,12 +295,68 @@ function UserDetailRecord({ profileId }: { profileId: string }) {
               {user.moreResorts ? <p>More are on the Stays page.</p> : null}
             </LinkedRecord>
           ) : null}
+          {changingRoles && <ChangeRoles user={user} onClose={() => setChangingRoles(false)} />}
           {resetting && <ResetPassword user={user} onClose={() => setResetting(false)} />}
           {details && <EditProfileDetails profileId={user.id} details={details} onClose={() => setDetails(null)} />}
           {requestedSuspension !== null && <EditAccountAccess user={user} suspended={requestedSuspension} onClose={() => setRequestedSuspension(null)} />}
         </>
       )}
     </div>
+  );
+}
+
+const ROLE_HINT: Partial<Record<Role, string>> = {
+  tourist: "Books and travels. Always kept.",
+  driver: "Fills in the driver form; you approve it on the Drivers page.",
+  guide: "Fills in the guide form; you approve it on the Guides page.",
+  resort: "Adds their place, or you choose them as the owner on the Stays page.",
+  restaurant: "Adds their restaurant, or you choose them as the owner on the Restaurants page.",
+  admin: "Sees customers, bookings and payments. Works at once.",
+  super_admin: "Controls everything, including fees, roles and other admins. Works at once.",
+  lgu_viewer: "Sees the town's reports only.",
+  accountant: "Processes refunds.",
+};
+
+function ChangeRoles({ user, onClose }: { user: User; onClose: () => void }) {
+  const save = useMutation(api.adminUsers.setRoles);
+  const confirm = useConfirm();
+  const { error, pending, run } = useAction();
+  // The roles as they were when the dialog opened: the server refuses to overwrite someone else's change.
+  const [before] = useState<Role[]>(user.roles);
+  const [roles, setRoles] = useState<Role[]>(user.roles);
+  const unchanged = roles.length === before.length && roles.every((r) => before.includes(r));
+  // The dispatcher role is not used any more: shown only to take it away.
+  const offered = (Object.keys(roleLabel) as Role[]).filter((r) => r !== "toda_dispatcher" || before.includes(r));
+  return (
+    <AdminDialog title={`Roles of ${user.name}`} pending={pending} onClose={onClose}>
+      <form className="space-y-4" onSubmit={async (event) => {
+        event.preventDefault();
+        if (pending) return;
+        const powerful = roles.filter((r) => (r === "admin" || r === "super_admin") && !before.includes(r)).map((r) => roleLabel[r]);
+        if (powerful.length && !(await confirm({
+          title: `Make ${user.name} ${powerful.join(" and ")}?`,
+          body: `${user.username} will see customer and payment information right away. Only do this for someone you fully trust.`, confirmLabel: "Yes, give access",
+        }))) return;
+        if (await run(() => save({ profileId: user.id, roles, expected: before }))) onClose();
+      }}>
+        <p className="text-sm text-muted">Tick every role this person should have. They switch between them in their account.</p>
+        <fieldset disabled={pending} className="space-y-3">
+          <legend className="sr-only">Roles</legend>
+          {offered.map((r) => (
+            <label key={r} className="flex items-start gap-3 text-sm">
+              <Checkbox className="mt-0.5" aria-label={roleLabel[r]} checked={roles.includes(r)} disabled={pending || (r === "tourist" && before.includes(r))}
+                onCheckedChange={(on) => setRoles((now) => on === true ? [...now, r] : now.filter((x) => x !== r))} />
+              <span><span className="font-semibold">{roleLabel[r]}</span>{ROLE_HINT[r] ? <span className="block text-xs text-muted">{ROLE_HINT[r]}</span> : null}</span>
+            </label>
+          ))}
+        </fieldset>
+        {error ? <Alert>{error}</Alert> : null}
+        <div className={dialogActions}>
+          <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Cancel</Button>
+          <Button type="submit" disabled={pending || unchanged || !roles.length}>{pending ? "Saving…" : "Save roles"}</Button>
+        </div>
+      </form>
+    </AdminDialog>
   );
 }
 
