@@ -15,7 +15,7 @@ import { Button, Card, Chip, Confetti, ErrorText, Header, Input, Label, Loading,
 import { ProfilePhoto } from '@/features/account/profile-photo';
 import { errorMessage } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { PhotoTooBig, pickImage, usePhotoUpload, type PickedImage } from '@/lib/photo-upload';
+import { pickImage, usePaperUpload, type PickedImage } from '@/lib/photo-upload';
 import { useProfile } from '@/lib/session';
 import { manilaToday } from '@/lib/time';
 
@@ -65,7 +65,7 @@ function Form({ kind, mine, declined }: { kind: PartnerKind; mine: Mine; decline
   const form = PARTNER_FORMS[kind];
   const apply = useMutation(api.partners.apply);
   const setPhone = useMutation(api.me.setPhone);
-  const upload = usePhotoUpload();
+  const upload = usePaperUpload();
   const [today] = useState(() => manilaToday());
   const [values, setValues] = useState<Record<string, string>>(() => ({ ...Object.fromEntries(form.fields.filter((f) => f.type === 'number').map((f) => [f.key, '4'])), ...declined?.values }));
   const [phone, setPhoneText] = useState(mine.phone ?? '');
@@ -83,8 +83,12 @@ function Form({ kind, mine, declined }: { kind: PartnerKind; mine: Mine; decline
   const set = (key: string, value: string) => setValues((v) => ({ ...v, [key]: value }));
 
   async function pick(key: string, from: 'camera' | 'library') {
-    const image = await pickImage(from);
-    if (image) setPapers((p) => ({ ...p, [key]: image }));
+    try {
+      const image = await pickImage(from);
+      if (image) setPapers((p) => ({ ...p, [key]: image }));
+    } catch (e) {
+      setError(t(errorMessage(e)));
+    }
   }
 
   async function submit() {
@@ -98,13 +102,13 @@ function Form({ kind, mine, declined }: { kind: PartnerKind; mine: Mine; decline
       for (const f of form.files) {
         const image = papers[f.key];
         if (!image) continue;
-        const fileId = sent.current.get(image.uri) ?? await upload(image, 'partner_paper');
+        const fileId = sent.current.get(image.uri) ?? await upload(image);
         sent.current.set(image.uri, fileId);
         files.push({ key: f.key, fileId });
       }
       await apply({ kind, values: check.values, files, acceptTerms: true });
     } catch (e) {
-      setError(e instanceof PhotoTooBig ? t('Choose a photo under 5 MB.') : errorMessage(e));
+      setError(t(errorMessage(e)));
       setBusy(false);
     }
   }
