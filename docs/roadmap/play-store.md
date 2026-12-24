@@ -17,7 +17,7 @@ What the Play Console asks for, with the answers for Kadao. Rules checked on 202
 | P-2 | Firebase project with an Android app `ph.kadao.app`; `google-services.json` in the app and the FCM V1 key uploaded with `npx eas-cli credentials` | Without it no phone alert arrives on Android, so drivers miss offers while the app is closed |
 | P-3 | Clerk production: Native API on, `ph.kadao.app` registered, `kadao://sso-callback` allowed (R-16) | Without it nobody can sign in with the website's account |
 | P-4 | Publish production fees, operations settings and ride rates (R-01) | Reviewers and tourists cannot book until then; `/healthz` says `setup_required` |
-| P-5 | Test accounts for Google's reviewers (one tourist, one driver), not used by anyone else | App access form. The sign-in must work without a code sent to somebody's email |
+| P-5 | Sign-ins for Google's reviewers: `google_review_tourist`, `_driver`, `_guide`, `_resort`, `_restaurant`, made with `npx convex run reviewAccounts:setup` (see `packages/backend/convex/reviewAccounts.ts`). They live in their own town (`store-review`) with sample listings, so a reviewer never reaches a real customer or business. Running it again sets new passwords; `reviewAccounts:suspend` turns them off. Passwords go only in the Play Console, never in the repo. Never give out a staff login: tell Google that the staff screens are internal | Sign-in details form. The sign-in must work without a code sent to somebody's email, for every type of user |
 | P-6 | 30-second video for background location, on an Android phone | Location permission form (below) |
 
 ## Store listing
