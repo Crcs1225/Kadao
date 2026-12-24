@@ -58,8 +58,60 @@ describe("download my data", () => {
     const tourist = await signInAs(t, "tourist");
     const data = await tourist.query(api.me.exportData, {});
     expect(data.account).toMatchObject({ username: "tourist", roles: expect.arrayContaining(["tourist"]) });
-    expect(Array.isArray(data.rides)).toBe(true);
+    expect(Array.isArray(data.records.rides)).toBe(true);
     const text = JSON.stringify(data);
     expect(text).not.toMatch(/"touristId"|"tenantId"|"clerkTokenIdentifier"|"uploadBudget"/);
+  });
+});
+
+/** A tourist with one record of the kinds the download used to miss. */
+async function busyTourist(email: string) {
+  const t = await seededBackend();
+  const me = await signUpTourist(t, email);
+  const ids = await t.run(async (ctx) => {
+    const p = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", email)).unique())!;
+    const staff = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "admin")).unique())!;
+    const base = { tenantId: p.tenantId };
+    const resort = (await ctx.db.query("resorts").first())!;
+    const stayId = await ctx.db.insert("resortBookings", { ...base, resortId: resort._id, roomId: null, touristId: p._id, checkIn: "2026-01-02", checkOut: "2026-01-03", status: "declined", pickupBookingId: null, contact: { phone: "09170000001" } });
+    const photo = await ctx.storage.store(new Blob(["photo"]));
+    const review = await ctx.db.insert("stayReviews", { ...base, resortId: resort._id, stayId, authorId: p._id, rating: 5, comment: "Lovely beach", photos: [photo], status: "approved" });
+    const inquiry = await ctx.db.insert("listingInquiries", {
+      ...base, kind: "resort", listingId: "x", listingName: "Sea Inn", name: "Dana Cruz", mobile: "09170000001", dateFrom: null, dateTo: null, time: null, guests: 2, message: "Is there parking?",
+      status: "new", sentBy: null, inSummary: false, nights: null, amount: null, note: "Staff: called twice", source: null, medium: null, handledBy: staff._id, handledAt: null, day: "2026-12-25", at: 1, profileId: p._id,
+    });
+    await ctx.db.insert("chatMessages", { ...base, threadKey: `stay:${stayId}`, senderId: p._id, body: "We arrive at noon" });
+    await ctx.db.insert("chatMessages", { ...base, threadKey: `stay:${stayId}`, senderId: staff._id, body: "The gate code is 4411" });
+    await ctx.db.insert("stayRefundRequests", { ...base, stayId, resortId: resort._id, touristId: p._id, reason: "Storm", status: "approved", decidedBy: staff._id });
+    await ctx.db.insert("refundRequests", { ...base, profileId: p._id, amount: 5000, reason: "Trip cancelled", payout: { method: "gcash", accountName: "Dana Cruz", accountNumber: "09170000001" }, status: "sent", source: "customer", flagged: false, decidedBy: staff._id });
+    return { profile: p._id, staff: staff._id, photo, review, inquiry, stayId };
+  });
+  return { t, me, ids };
+}
+
+describe("a person's records", () => {
+  it("the download has what they wrote and records about them, and nothing of other people", async () => {
+    const { me, ids } = await busyTourist("all.data@example.com");
+    const { records } = await me.query(api.me.exportData, {});
+    expect(records.stayReviews).toMatchObject([{ comment: "Lovely beach", photoCount: 1 }]);
+    expect(records.inquiries).toMatchObject([{ message: "Is there parking?" }]);
+    expect(records.chatMessagesSent).toMatchObject([{ body: "We arrive at noon" }]);
+    expect(records.stayRefundRequests).toMatchObject([{ reason: "Storm" }]);
+    expect(records.cashOuts).toMatchObject([{ payout: { accountNumber: "••••0001" } }]);
+    const text = JSON.stringify(records);
+    expect(text).not.toContain(ids.staff);
+    expect(text).not.toContain(ids.photo);
+    expect(text).not.toMatch(/gate code|called twice|qrSecret/);
+  });
+
+  it("deletion removes inquiries and review photos, and keeps the review's words", async () => {
+    const { t, me, ids } = await busyTourist("erase.me@example.com");
+    await me.mutation(api.me.deleteAccount, { confirm: "DELETE" });
+    await t.run(async (ctx) => {
+      expect(await ctx.db.get("listingInquiries", ids.inquiry)).toBeNull();
+      expect(await ctx.db.get("stayReviews", ids.review)).toMatchObject({ comment: "Lovely beach", rating: 5, photos: [] });
+      expect(await ctx.db.system.get("_storage", ids.photo)).toBeNull();
+      expect((await ctx.db.get("resortBookings", ids.stayId))?.contact).toBeUndefined();
+    });
   });
 });

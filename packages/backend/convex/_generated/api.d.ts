@@ -70,6 +70,7 @@ import type * as lib_payableKinds from "../lib/payableKinds.js";
 import type * as lib_payables from "../lib/payables.js";
 import type * as lib_payoutAccount from "../lib/payoutAccount.js";
 import type * as lib_personalDetails from "../lib/personalDetails.js";
+import type * as lib_personalRecords from "../lib/personalRecords.js";
 import type * as lib_privateMedia from "../lib/privateMedia.js";
 import type * as lib_refundTransfer from "../lib/refundTransfer.js";
 import type * as lib_reliability from "../lib/reliability.js";
@@ -207,6 +208,7 @@ declare const fullApi: ApiFromModules<{
   "lib/payables": typeof lib_payables;
   "lib/payoutAccount": typeof lib_payoutAccount;
   "lib/personalDetails": typeof lib_personalDetails;
+  "lib/personalRecords": typeof lib_personalRecords;
   "lib/privateMedia": typeof lib_privateMedia;
   "lib/refundTransfer": typeof lib_refundTransfer;
   "lib/reliability": typeof lib_reliability;

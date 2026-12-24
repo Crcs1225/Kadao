@@ -5,14 +5,13 @@ import { ConvexError, v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { deleteBugReportsOf } from "./lib/bugReports";
 import { deleteSpotPhotosOf } from "./lib/spotPhotos";
 import { env, internalAction, internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
-import { deleteApplicationsOf } from "./partners";
 import { role, travelInterest, tenantSettings } from "./schema";
 import { audit } from "./lib/audit";
 import { requireProfile, signedInProfile } from "./lib/auth";
+import { downloadRecords, eraseRecords } from "./lib/personalRecords";
 import { birthdayProblem, personalDetailsFields, validatePersonalDetails } from "./lib/personalDetails";
 import { availableCredit, creditParts } from "./lib/ledger";
 import { localDate } from "./lib/time";
@@ -504,39 +503,9 @@ export const deleteAccount = mutation({
     for (const o of await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(RECENT)) {
       if (o.status === "pending_payment") await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled" });
     }
-    for (const kind of ["stay", "restaurant", "dish", "tour", "guide"] as const) {
-      for (const f of await ctx.db.query("favorites").withIndex("by_profileId_and_kind", (q) => q.eq("profileId", me._id).eq("kind", kind)).take(500)) {
-        await ctx.db.delete("favorites", f._id);
-      }
-    }
-    for (const n of await ctx.db.query("notifications").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(1000)) {
-      await ctx.db.delete("notifications", n._id);
-    }
-    for (const r of await ctx.db.query("rideRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(500)) await ctx.db.delete("rideRequests", r._id);
-    // Inquiries they sent stay with the place (admins answer them), but no longer point at the account (G-10).
-    for (const i of await ctx.db.query("listingInquiries").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(500)) {
-      await ctx.db.patch("listingInquiries", i._id, { profileId: undefined, followUpOn: undefined });
-    }
-    // Their share code stops working (links they shared still open, credited to no one).
-    for (const c of await ctx.db.query("shareCodes").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(5)) await ctx.db.delete("shareCodes", c._id);
-    // This phone gets no more alerts, and contact details copied onto bookings go too.
-    for (const token of await ctx.db.query("pushTokens").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(100)) await ctx.db.delete("pushTokens", token._id);
-    for (const s of await ctx.db.query("resortBookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).take(1000)) {
-      if (s.contact) await ctx.db.patch("resortBookings", s._id, { contact: undefined });
-    }
-    for (const o of await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).take(1000)) {
-      if (o.deliveryAddress || o.deliveryPin) await ctx.db.patch("restaurantOrders", o._id, { deliveryAddress: undefined, deliveryPin: undefined });
-    }
-    for (const b of await ctx.db.query("chatBlocks").withIndex("by_blockerId_and_blockedId", (q) => q.eq("blockerId", me._id)).take(500)) await ctx.db.delete("chatBlocks", b._id);
-    for (const b of await ctx.db.query("chatBlocks").withIndex("by_blockedId", (q) => q.eq("blockedId", me._id)).take(500)) await ctx.db.delete("chatBlocks", b._id);
-    await deleteApplicationsOf(ctx, me._id);
-    await deleteSpotPhotosOf(ctx, me._id);
-    await deleteBugReportsOf(ctx, me._id);
+    await eraseRecords(ctx, me);
     // Kadao Trusted papers (DTI, BIR, NBI clearance…) and their files go with the account.
     const listings = await partnerListingsOf(ctx, me);
-    for (const request of await ctx.db.query("accountRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(100)) {
-      await ctx.db.delete("accountRequests", request._id);
-    }
     if (me.photoId) await ctx.storage.delete(me.photoId);
     // A Clerk sign-in is deleted at Clerk too (when the deployment has its Backend API key).
     const clerkSubject = me.clerkTokenIdentifier?.split("|").at(-1);
@@ -573,44 +542,14 @@ export const purgeDeletedAccountSpotPhotos = internalMutation({
   },
 });
 
-const EXPORT_ROWS = 500;
-/** Internal or other people's fields left out of a person's own export. */
-const NOT_EXPORTED = new Set(["tenantId", "touristId", "profileId", "userId", "clerkTokenIdentifier", "uploadBudget", "riderToken", "tripCodeFailures", "tripCodeLockedUntil", "photoId", "photoIds", "photos", "authorId", "reporterId", "requestHash", "proofId", "reviewedBy", "sentBy"]);
-
-function exported<T extends { _id: string; _creationTime: number }>(doc: T) {
-  const out: Record<string, unknown> = { id: doc._id, createdAt: new Date(doc._creationTime).toISOString() };
-  for (const [key, value] of Object.entries(doc)) {
-    if (key !== "_id" && key !== "_creationTime" && !NOT_EXPORTED.has(key)) out[key] = value;
-  }
-  return out;
-}
-
 /**
- * "Download my data" (Data Privacy Act right of access): the signed-in person's own details and
- * records as JSON — bookings, orders, stays, tours, events, claims, credit, cash-outs, favourites,
- * SOS alerts and notifications. Up to 500 of each, newest first.
+ * "Download my data" (Data Privacy Act right of access): the signed-in person's own details and records as JSON, up to
+ * 500 of each, newest first. What goes in, table by table: lib/personalRecords.ts.
  */
 export const exportData = query({
   args: {},
   handler: async (ctx) => {
     const me = await requireProfile(ctx, { allowPendingOnboarding: true });
-    const mine = <T extends { _id: string; _creationTime: number }>(rows: T[]) => rows.map(exported);
-    const [rides, orders, stays, guideBookings, events, claims, ledger, cashOuts, notifications, sos] = await Promise.all([
-      ctx.db.query("bookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(EXPORT_ROWS),
-      ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(EXPORT_ROWS),
-      ctx.db.query("resortBookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(EXPORT_ROWS),
-      ctx.db.query("guideBookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(EXPORT_ROWS),
-      ctx.db.query("restaurantEvents").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(EXPORT_ROWS),
-      ctx.db.query("restaurantClaims").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(EXPORT_ROWS),
-      ctx.db.query("ledgerEntries").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(EXPORT_ROWS),
-      ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(EXPORT_ROWS),
-      ctx.db.query("notifications").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(EXPORT_ROWS),
-      ctx.db.query("sosEvents").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(EXPORT_ROWS),
-    ]);
-    const favorites = [];
-    for (const kind of ["stay", "restaurant", "dish", "tour", "guide"] as const) {
-      favorites.push(...await ctx.db.query("favorites").withIndex("by_profileId_and_kind", (q) => q.eq("profileId", me._id).eq("kind", kind)).take(EXPORT_ROWS));
-    }
     return {
       exportedAt: new Date().toISOString(),
       account: {
@@ -619,23 +558,8 @@ export const exportData = query({
         address: me.address ?? null, emergencyContact: me.emergencyContact ?? null, alertEmail: me.alertEmail ?? null, hasPhoto: me.photoId !== undefined,
         createdAt: new Date(me._creationTime).toISOString(),
       },
-      credit: { balance: await availableCredit(ctx, me._id), entries: mine(ledger) },
-      rides: mine(rides),
-      savedRides: mine(await ctx.db.query("rideRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(EXPORT_ROWS)),
-      restaurantOrders: mine(orders),
-      stays: mine(stays),
-      guideBookings: mine(guideBookings),
-      restaurantEvents: mine(events),
-      refundClaims: mine(claims),
-      visitorPhotos: mine(await ctx.db.query("spotPhotos").withIndex("by_authorId", (q) => q.eq("authorId", me._id)).order("desc").take(EXPORT_ROWS)),
-      // Payout details are the person's own; only the last digits are kept in the file.
-      cashOuts: cashOuts.map((r) => ({ ...exported(r), payout: { method: r.payout.method, accountName: r.payout.accountName, accountNumber: `••••${r.payout.accountNumber.slice(-4)}` } })),
-      qrPayments: mine(await ctx.db.query("manualPayments").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(EXPORT_ROWS)),
-      refundsToWallet: mine(await ctx.db.query("refundTransfers").withIndex("by_profileId_and_status", (q) => q.eq("profileId", me._id)).take(EXPORT_ROWS)),
-      problemReports: mine(await ctx.db.query("bugReports").withIndex("by_reporterId", (q) => q.eq("reporterId", me._id)).order("desc").take(EXPORT_ROWS)),
-      favorites: mine(favorites),
-      sosAlerts: mine(sos),
-      notifications: mine(notifications),
+      creditBalance: await availableCredit(ctx, me._id),
+      records: await downloadRecords(ctx, me),
     };
   },
 });

@@ -38,7 +38,7 @@ export function DeleteAccountScreen() {
         <Card className="gap-2">
           <Text className="text-sm">
             Your name, mobile, photo, address, emergency contact, favorites and notifications are erased and you are signed out.
-            Paid bookings and payments stay on record without your details, as the law requires.
+            Bookings, payments, safety reports and the words of your reviews stay without your name. The full list is at kadao.app/delete-account.
           </Text>
         </Card>
         {check === undefined ? <ActivityIndicator color={colors.primary} /> : check.blocker ? (
