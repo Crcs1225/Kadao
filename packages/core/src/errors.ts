@@ -53,7 +53,7 @@ const DETAILED: Record<string, (d: Details) => string | undefined> = {
 };
 
 const MESSAGES: Record<string, string> = {
-  account_driver_on_trip: "This driver is on a trip. Wait for the trip to finish before suspending account access.",
+  account_driver_on_trip: "This driver is on a trip. Wait for the trip to finish before changing account access.",
   account_has_active_bookings: "Finish or cancel your rides, orders, stays, tours and events that are still under way first.",
   account_has_credit: "You still have Kadao credit. Cash it out first so you do not lose it.",
   account_has_open_claims: "Wait until your open refund claims and cash-out requests are decided.",
@@ -373,6 +373,11 @@ const MESSAGES: Record<string, string> = {
   ride_route_unavailable: "Kadao can't price a ride between these places yet. Choose another pickup or drop-off.",
   ride_too_soon: "Book at least two hours ahead (the time is set by Kadao). Choose a later pickup.",
   rider_not_found: "Choose one of your active riders for this delivery.",
+  role_has_listing: "This account still owns a listing. Remove it as the owner on the Stays or Restaurants page; that also removes the role.",
+  role_has_tours: "This guide still has tours coming up. Wait until they are done or cancelled.",
+  role_not_offered: "This role is no longer used.",
+  role_required: "Choose at least one role.",
+  roles_changed: "These roles changed while you were editing. Close this and open it again.",
   role_not_held: "Your account does not have that role.",
   service_coming_soon: "This service isn’t accepting new bookings yet.",
   settings_already_scheduled: "An approved operations version is already scheduled. Review the date in version history.",

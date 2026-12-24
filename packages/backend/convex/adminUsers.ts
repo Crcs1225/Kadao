@@ -1,10 +1,10 @@
-import { verificationTier } from "@kadao/core";
+import { ROLES, verificationTier, type Role } from "@kadao/core";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { compareValues, ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { action, env, internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import { action, env, internalAction, internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { activeBookingForDriver, takeDriverOffDuty } from "./lib/dispatch";
@@ -88,6 +88,7 @@ export const detail = query({
     return {
       ...accountRow(target),
       manageable: canManage(actor, target),
+      rolesChangeable: actor.activeRole === "super_admin" && canManage(actor, target),
       detailsManageable: canManageDetails(actor, target),
       passwordResettable: canManage(actor, target) && hasUsernameSignIn(target),
       driver: driver?.tenantId === actor.tenantId ? { status: driver.status, plate: driver.plate, licenseNo: driver.licenseNo ?? "" } : null,
@@ -175,6 +176,78 @@ export const update = mutation({
         entity: "profiles", entityId: target._id,
       });
     }
+    return null;
+  },
+});
+
+/** A role is taken away only when nobody is left waiting for its holder. */
+async function requireRoleFree(ctx: MutationCtx, target: Doc<"profiles">, removed: Role) {
+  if (removed === "driver") {
+    const driver = await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", target._id)).unique();
+    if (driver?.tenantId !== target.tenantId) return;
+    if ((await activeBookingForDriver(ctx, driver._id))?.status === "in_progress") throw new ConvexError({ code: "account_driver_on_trip" });
+    await takeDriverOffDuty(ctx, driver);
+  }
+  if (removed === "guide") {
+    const guide = await ctx.db.query("guides").withIndex("by_profileId", (q) => q.eq("profileId", target._id)).unique();
+    if (!guide) return;
+    for (const status of ["requested", "accepted"] as const) {
+      const open = await ctx.db.query("guideBookings").withIndex("by_guideId_and_status_and_date", (q) =>
+        q.eq("guideId", guide._id).eq("status", status).gte("date", localDate(Date.now()))).first();
+      if (open) throw new ConvexError({ code: "role_has_tours" });
+    }
+  }
+  const listing = removed === "resort"
+    ? await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", target.tenantId).eq("ownerId", target._id)).first()
+    : removed === "restaurant" ? await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", target._id)).first() : null;
+  if (listing) throw new ConvexError({ code: "role_has_listing" });
+}
+
+/**
+ * The super admin sets which roles an account holds, without an invitation. The account keeps using the role it
+ * is in unless that one is taken away. Drivers, guides and owners still send their details to be approved.
+ */
+export const setRoles = mutation({
+  args: { profileId: v.id("profiles"), roles: v.array(role), expected: v.array(role) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const actor = await requirePermission(ctx, "data:browse");
+    const target = await ctx.db.get("profiles", args.profileId);
+    requireInTown(target, actor, "profile_missing");
+    if (target.deletedAt || !canManage(actor, target)) throw new ConvexError({ code: "forbidden" });
+    if (compareValues([...args.expected].sort(), [...target.roles].sort()) !== 0) throw new ConvexError({ code: "roles_changed" });
+    // Everyone who travels with Kadao keeps their trips: a tourist role is never taken away.
+    const roles = ROLES.filter((r) => args.roles.includes(r) || (r === "tourist" && target.roles.includes(r)));
+    if (!roles.length) throw new ConvexError({ code: "role_required" });
+    const added = roles.filter((r) => !target.roles.includes(r));
+    const removed = target.roles.filter((r) => !roles.includes(r));
+    if (added.includes("toda_dispatcher")) throw new ConvexError({ code: "role_not_offered" });
+    if (!added.length && !removed.length) return null;
+
+    for (const r of removed) {
+      await requireRoleFree(ctx, target, r);
+      // Its invitation no longer offers "Remove access".
+      const invites = await ctx.db.query("accountInvites").withIndex("by_acceptedBy_and_role_and_status", (q) =>
+        q.eq("acceptedBy", target._id).eq("role", r).eq("status", "accepted")).take(20);
+      for (const invite of invites) await ctx.db.patch("accountInvites", invite._id, { status: "access_removed" });
+    }
+    // Same record as an accepted invitation: the grant can be undone from Invitations, and this super admin
+    // cannot take away roles that others gave (removeInvitedRole).
+    if (added.includes("super_admin")) {
+      await ctx.db.insert("accountInvites", {
+        tenantId: actor.tenantId, actorId: actor._id, role: "super_admin", status: "accepted", expiresAt: Date.now(), grantedRole: true, acceptedBy: target._id,
+      });
+    }
+    const activeRole = roles.includes(target.activeRole) ? target.activeRole : roles.includes("tourist") ? "tourist" : roles[0]!;
+    await ctx.db.patch("profiles", target._id, { roles, activeRole });
+    await audit(ctx, {
+      tenantId: actor.tenantId, actorId: actor._id, action: "user.set_roles", entity: "profiles", entityId: target._id,
+      detail: [...added.map((r) => `+${r}`), ...removed.map((r) => `-${r}`)].join(", "),
+    });
+    await addNotification(ctx, {
+      tenantId: target.tenantId, profileId: target._id, title: "Your Kadao access changed",
+      body: added.length ? "Kadao gave your account a new role. Switch to it in your account." : "Kadao removed a role from your account. Contact Kadao if this is a mistake.",
+    });
     return null;
   },
 });

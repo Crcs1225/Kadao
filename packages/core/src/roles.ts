@@ -7,7 +7,7 @@ export const ROLES = [
   "restaurant",
   "toda_dispatcher",
   "admin",
-  /** All admin rights plus the data console (browse every table, edit reference data). Granted only by a server command. */
+  /** All admin rights plus the data console (browse every table, edit reference data). Granted by another super admin or a server command. */
   "super_admin",
   "lgu_viewer",
   "accountant",
@@ -15,7 +15,7 @@ export const ROLES = [
 export type Role = (typeof ROLES)[number];
 
 /** Roles served by the single mobile app. */
-export const MOBILE_ROLES = ["tourist", "driver", "guide", "admin", "super_admin"] as const satisfies readonly Role[];
+export const MOBILE_ROLES = ["tourist", "driver", "guide", "resort", "restaurant", "admin", "super_admin"] as const satisfies readonly Role[];
 export type MobileRole = (typeof MOBILE_ROLES)[number];
 
 /** Roles served by the single web app. */

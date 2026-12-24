@@ -1,25 +1,29 @@
 import { api } from '@kadao/backend/api';
-import { MOBILE_ROLES, type MobileRole } from '@kadao/core';
 import { useMutation } from 'convex/react';
 import { router } from 'expo-router';
-import { CarFront, Compass, Hotel, Shield, ShieldCheck, UserCheck, UtensilsCrossed } from 'lucide-react-native';
+import { Calculator, CarFront, Compass, Hotel, Landmark, Shield, ShieldCheck, UserCheck, UtensilsCrossed } from 'lucide-react-native';
 import { useState } from 'react';
 
 import { ErrorText, MenuGroup, MenuRow } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useProfile } from '@/lib/session';
-import { openWebPage } from '@/lib/web';
+
+import { otherRoles, ROLE_SWITCH_LABEL, type SwitchRole } from './role-options';
 
 const ROLE = {
-  tourist: { label: 'Switch to travelling', Icon: Compass, tone: 'primary' },
-  driver: { label: 'Switch to driving', Icon: CarFront, tone: 'success' },
-  guide: { label: 'Switch to guiding', Icon: UserCheck, tone: 'accent' },
-  admin: { label: 'Switch to admin', Icon: Shield, tone: 'primary' },
-  super_admin: { label: 'Switch to super admin', Icon: ShieldCheck, tone: 'accent' },
-} as const satisfies Record<MobileRole, unknown>;
+  tourist: { Icon: Compass, tone: 'primary' },
+  driver: { Icon: CarFront, tone: 'success' },
+  guide: { Icon: UserCheck, tone: 'accent' },
+  resort: { Icon: Hotel, tone: 'pink' },
+  restaurant: { Icon: UtensilsCrossed, tone: 'warning' },
+  admin: { Icon: Shield, tone: 'primary' },
+  super_admin: { Icon: ShieldCheck, tone: 'accent' },
+  lgu_viewer: { Icon: Landmark, tone: 'primary' },
+  accountant: { Icon: Calculator, tone: 'success' },
+} as const satisfies Record<SwitchRole, unknown>;
 
-/** One account, several jobs: a group of rows to switch to the person's other roles. Nothing for a single role. Businesses are run on the website. */
+/** One account, several jobs: a group of rows to switch to the person's other roles. Nothing for a single role. */
 export function RoleSwitch({ title }: { title?: string }) {
   const t = useT();
   const profile = useProfile();
@@ -27,9 +31,9 @@ export function RoleSwitch({ title }: { title?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!profile) return null;
-  const others = MOBILE_ROLES.filter((r) => r !== profile.activeRole && profile.roles.includes(r));
+  const others = otherRoles(profile);
 
-  async function go(role: MobileRole) {
+  async function go(role: SwitchRole) {
     if (busy) return;
     setBusy(true);
     setError(null);
@@ -43,13 +47,11 @@ export function RoleSwitch({ title }: { title?: string }) {
     }
   }
 
-  if (!others.length && !profile.roles.includes('resort') && !profile.roles.includes('restaurant')) return null;
+  if (!others.length) return null;
   return (
     <>
     <MenuGroup title={title}>
-      {others.map((role) => <MenuRow key={role} Icon={ROLE[role].Icon} tone={ROLE[role].tone} label={t(ROLE[role].label)} onPress={() => void go(role)} />)}
-      {profile.roles.includes('resort') ? <MenuRow Icon={Hotel} tone="pink" label={t('My resort (website)')} onPress={() => void openWebPage('/resort')} /> : null}
-      {profile.roles.includes('restaurant') ? <MenuRow Icon={UtensilsCrossed} tone="warning" label={t('My restaurant (website)')} onPress={() => void openWebPage('/restaurant')} /> : null}
+      {others.map((role) => <MenuRow key={role} Icon={ROLE[role].Icon} tone={ROLE[role].tone} label={t(ROLE_SWITCH_LABEL[role])} onPress={() => void go(role)} />)}
     </MenuGroup>
     <ErrorText>{error}</ErrorText>
     </>

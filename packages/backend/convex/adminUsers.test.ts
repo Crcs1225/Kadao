@@ -1,3 +1,4 @@
+import type { Role } from "@kadao/core";
 import type { FunctionReturnType } from "convex/server";
 import { expect, it } from "vitest";
 
@@ -92,4 +93,73 @@ it("the super admin can suspend an admin; an admin cannot, and nobody manages a 
   await superAdmin.mutation(api.adminUsers.update, { profileId: adminId, suspended: true });
   expect((await t.run((ctx) => ctx.db.get("profiles", adminId)))!.suspended).toBe(true);
   await expect(superAdmin.mutation(api.adminUsers.update, { profileId: superId, suspended: true })).rejects.toThrow(/forbidden/);
+});
+
+it("the super admin changes roles directly, with the checks of an invitation or a removal", async () => {
+  const t = await seededBackend();
+  const root = await signInAs(t, "superadmin");
+  const admin = await signInAs(t, "admin");
+  const driver = await signInAs(t, "driver01");
+  const profile = async (username: string) => (await t.run((ctx) => ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", username)).unique()))!;
+  const set = async (who: typeof root, username: string, roles: Role[]) => {
+    const p = await profile(username);
+    return who.mutation(api.adminUsers.setRoles, { profileId: p._id, roles, expected: p.roles });
+  };
+
+  // Only the super admin, and never on themselves.
+  await expect(set(admin, "tourist", ["tourist", "driver"])).rejects.toThrow(/forbidden/);
+  await expect(set(driver, "driver01", ["super_admin"])).rejects.toThrow(/forbidden/);
+  await expect(set(root, "superadmin", ["tourist"])).rejects.toThrow(/forbidden/);
+  expect(await admin.query(api.adminUsers.detail, { profileId: (await profile("tourist"))._id })).toMatchObject({ rolesChangeable: false });
+
+  // A tourist becomes a driver too, keeps travelling, and still has to send papers.
+  await set(root, "tourist", ["driver"]);
+  expect(await profile("tourist")).toMatchObject({ roles: ["tourist", "driver"], activeRole: "tourist" });
+  const tourist = await signInAs(t, "tourist");
+  await tourist.mutation(api.me.switchRole, { role: "driver" });
+  expect(await tourist.query(api.dispatch.driverAccount, {})).toBeNull();
+  // Taking away the role in use sends them back to tourist.
+  await set(root, "tourist", ["tourist"]);
+  expect(await profile("tourist")).toMatchObject({ roles: ["tourist"], activeRole: "tourist" });
+
+  // Stale, empty and retired choices.
+  const touristId = (await profile("tourist"))._id;
+  await expect(root.mutation(api.adminUsers.setRoles, { profileId: touristId, roles: ["guide"], expected: ["tourist", "driver"] })).rejects.toThrow(/roles_changed/);
+  await expect(set(root, "driver01", [])).rejects.toThrow(/role_required/);
+  await expect(set(root, "tourist", ["toda_dispatcher"])).rejects.toThrow(/role_not_offered/);
+
+  // Owners keep the role while they own a listing.
+  await expect(set(root, "resort", ["tourist"])).rejects.toThrow(/role_has_listing/);
+
+  // A guide with a tour coming up keeps the role.
+  const guide = await profile("guide01");
+  const tour = await t.run(async (ctx) => {
+    const g = (await ctx.db.query("guides").withIndex("by_profileId", (q) => q.eq("profileId", guide._id)).unique())!;
+    return await ctx.db.insert("guideBookings", {
+      tenantId: g.tenantId, guideId: g._id, touristId, date: "2099-01-01", startTime: "09:00", groupSize: 2,
+      request: { kind: "fullDay" }, quote: { lines: [], total: 0 }, note: "", status: "accepted",
+    });
+  });
+  await expect(set(root, "guide01", ["tourist"])).rejects.toThrow(/role_has_tours/);
+  await t.run((ctx) => ctx.db.patch("guideBookings", tour, { status: "cancelled" }));
+  await set(root, "guide01", ["tourist"]);
+
+  // An online driver goes off duty when the role goes.
+  await driver.mutation(api.dispatch.goOnline, {});
+  await set(root, "driver01", ["tourist"]);
+  await set(root, "driver01", ["driver"]);
+  await driver.mutation(api.me.switchRole, { role: "driver" });
+  expect(await driver.query(api.dispatch.driverHome, { onDate: new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10) })).toMatchObject({ checkedIn: false });
+
+  // A new super admin works at once, is undone from Invitations, and cannot be changed here.
+  await set(root, "tourist", ["super_admin"]);
+  await tourist.mutation(api.me.switchRole, { role: "super_admin" });
+  await expect(set(root, "tourist", ["tourist"])).rejects.toThrow(/forbidden/);
+  const { page } = await root.query(api.adminUsers.listInvites, { paginationOpts: { cursor: null, numItems: 10 } });
+  const grant = page.find((row) => row.role === "super_admin" && row.removable)!;
+  await root.mutation(api.adminUsers.removeInvitedRole, { inviteId: grant._id });
+  expect(await profile("tourist")).toMatchObject({ roles: ["tourist"], activeRole: "tourist" });
+
+  const log = await t.run(async (ctx) => (await ctx.db.query("auditLog").collect()).filter((row) => row.action === "user.set_roles").map((row) => row.detail));
+  expect(log.slice(0, 2)).toEqual(["+driver", "-driver"]);
 });
