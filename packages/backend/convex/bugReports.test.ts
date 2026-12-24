@@ -155,7 +155,7 @@ describe("privacy of problem reports", () => {
     const me = await signUpTourist(t, "tester@example.com");
     const photoId = await screenshot(me);
     await me.mutation(api.bugReports.submit, { ...REPORT, photoIds: [photoId] });
-    const [exported] = (await me.query(api.me.exportData, {})).problemReports;
+    const [exported] = (await me.query(api.me.exportData, {})).records.problemReports!;
     expect(exported).toMatchObject({ whatHappened: REPORT.whatHappened, phoneModel: REPORT.phoneModel });
     expect(exported).not.toHaveProperty("photoIds");
     await me.mutation(api.me.deleteAccount, { confirm: "DELETE" });

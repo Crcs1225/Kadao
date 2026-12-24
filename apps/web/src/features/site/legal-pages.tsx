@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BOOKING_SERVICES, CANCELLATION } from "@kadao/core";
+import { BOOKING_SERVICES, CANCELLATION, RETENTION_DAYS } from "@kadao/core";
 import { AnalyticsSettings } from "./analytics-settings";
 
 /**
@@ -8,7 +8,7 @@ import { AnalyticsSettings } from "./analytics-settings";
  * texts before the public launch.
  */
 
-export const LEGAL_UPDATED = "24 December 2026";
+export const LEGAL_UPDATED = "25 December 2026";
 
 /** Where people reach Kadao about these terms, their data, or a refund. */
 export const SUPPORT_EMAIL = "support@kadao.app";
@@ -170,7 +170,7 @@ export function PrivacyPage() {
           <li>Service providers who run Kadao for us (hosting, sign-in, the check against bots, payments, email, an SMS provider that receives your mobile number and the text of a ride update if you do not use the app, and Expo and Google or Apple for phone alerts) process data for Kadao, not to sell it. Some of them keep or process data outside the Philippines.</li>
         </ul>
       </> },
-      { id: "keep", title: "How long we keep it", body: <p>Precise SOS locations are deleted after 30 days. Live trip and delivery positions are deleted when the trip ends. Chat messages are deleted after 90 days. Copies of the emails we send are deleted from Kadao after 7 days. Photos in a refund claim are deleted one year after the claim ends. Problem reports and their screenshots are deleted 180 days after we mark the problem fixed or closed, or at once when you delete your account. Booking and payment records, including payment screenshots, are kept as long as tax and accounting rules require. You can delete optional details from your account at any time.</p> },
+      { id: "keep", title: "How long we keep it", body: <p>Precise SOS locations are deleted after {RETENTION_DAYS.sosLocations} days. Live trip and delivery positions are deleted when the trip ends. Chat messages are deleted after {RETENTION_DAYS.chatMessages} days. Messages you send to a place that is not a Kadao partner yet are deleted after {RETENTION_DAYS.listingInquiries} days. Applications to work with Kadao that were not approved are deleted, with their papers, after {RETENTION_DAYS.closedApplications} days. Copies of the emails we send are deleted from Kadao after {RETENTION_DAYS.sentEmails} days. Photos in a refund claim are deleted {RETENTION_DAYS.claimPhotos} days after the claim ends. Problem reports and their screenshots are deleted {RETENTION_DAYS.closedBugReports} days after we mark the problem fixed or closed, or at once when you delete your account. Booking and payment records, including payment screenshots, are kept as long as tax and accounting rules require. You can delete optional details from your account at any time.</p> },
       { id: "rights", title: "Your rights", body: <p>You can ask to see, correct, download or delete your personal data, object to its use, and withdraw consent. You can also file a complaint with the National Privacy Commission. Many details can be changed directly on your <Link href="/dashboard/account" className="font-semibold text-primary underline">account page</Link>; to delete your account, see <Link href="/delete-account" className="font-semibold text-primary underline">Delete your account</Link>; for anything else, email <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-primary underline">{SUPPORT_EMAIL}</a>.</p> },
       { id: "security", title: "Security", body: <p>Data is encrypted in transit, access is limited by role, and sensitive fields are hidden in admin tools. Kadao never sees or stores your card number, or your GCash or Maya PIN. If a breach affects you, we tell you and the National Privacy Commission as the law requires.</p> },
     ]} />
@@ -199,8 +199,17 @@ export function DeleteAccountHelpPage() {
         </ul>
         <p>Accounts of drivers, guides, resorts, restaurants and staff are closed by Kadao, so that bookings and pay are settled first. Ask in the app or by email.</p>
       </> },
-      { id: "deleted", title: "What is deleted", body: <p>Your name, email, mobile number, photo, address, emergency contact, favorites, notifications, applications with their papers, problem reports with their screenshots, and your sign-in. This cannot be undone.</p> },
-      { id: "kept", title: "What is kept", body: <p>Records of paid bookings and payments stay without your name and contact details, for as long as tax and accounting rules require. Chat messages are deleted after 90 days, and precise SOS locations after 30 days.</p> },
+      { id: "deleted", title: "What is deleted", body: <p>Your name, email, mobile number, photo, address, emergency contact, favorites, saved rides, notifications, messages you sent to places that are not Kadao partners yet, photos in your reviews, photos of places you shared, applications with their papers, problem reports with their screenshots, and your sign-in. This cannot be undone.</p> },
+      { id: "kept", title: "What is kept", body: <>
+        <p>These stay without your name:</p>
+        <ul>
+          <li>Records of bookings and payments, with the notes you wrote in them, for as long as tax and accounting rules require.</li>
+          <li>The stars and words of your reviews.</li>
+          <li>Trip reports, SOS alerts and refund cases, for safety and disputes. Precise SOS locations are deleted after {RETENTION_DAYS.sosLocations} days, and photos in a refund claim {RETENTION_DAYS.claimPhotos} days after it ends.</li>
+          <li>Chat messages, until they are {RETENTION_DAYS.chatMessages} days old.</li>
+        </ul>
+        <p>If you cashed out Kadao credit, that payment record also keeps the account name and number it was sent to.</p>
+      </> },
       { id: "before", title: "Before you can delete it", body: <p>Finish or cancel bookings that are still open, wait for refunds or payments being checked, and cash out any Kadao credit. Promo credit is lost with the account.</p> },
     ]} />
   );

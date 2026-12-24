@@ -48,7 +48,7 @@ function DeleteAccountCard({ signOut }: { signOut: () => Promise<unknown> }) {
       <h2 id="delete-account-title" className="flex items-center gap-2 font-bold text-ink"><Trash2 size={18} className="text-danger" aria-hidden /> Delete your account</h2>
       <p className="text-sm text-muted">
         Your name, mobile, photo, address, emergency contact, favourites and notifications are erased and you are signed out.
-        Paid bookings and payments stay on record without your details, as the law requires.
+        Bookings, payments, safety reports and the words of your reviews stay without your name. <Link href="/delete-account" className="font-semibold text-primary underline">See what is deleted and kept</Link>
       </p>
       {check === undefined ? null : check.blocker ? (
         <p className="text-sm text-ink">

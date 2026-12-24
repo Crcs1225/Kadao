@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { api } from "./_generated/api";
 import type { TableNames } from "./_generated/dataModel";
+import { PERSONAL_RECORDS } from "./lib/personalRecords";
 import { TABLE_RULES } from "./lib/tableRules";
 import schema from "./schema";
 import { seededBackend, signInAs } from "../test/helpers";
@@ -32,6 +33,11 @@ describe("table rules", () => {
     const { subject = [], actor = [], personal } = TABLE_RULES[table];
     expect([...subject, ...actor].sort()).toEqual([...new Set(profileFields(validator.json))].sort());
     if (subject.length) expect(personal, `${table} belongs to a person`).toBeTruthy();
+  });
+
+  it("every table that belongs to a person says what the download and the account deletion do", () => {
+    const personal = tables.filter((table) => TABLE_RULES[table].subject?.length && table !== "profiles");
+    expect(Object.keys(PERSONAL_RECORDS).sort()).toEqual(personal.sort());
   });
 
   it("use every retention period exactly once", () => {
