@@ -60,6 +60,7 @@ import type * as lib_emailSettings from "../lib/emailSettings.js";
 import type * as lib_emailTemplate from "../lib/emailTemplate.js";
 import type * as lib_gateway from "../lib/gateway.js";
 import type * as lib_idempotency from "../lib/idempotency.js";
+import type * as lib_images from "../lib/images.js";
 import type * as lib_inviteBusiness from "../lib/inviteBusiness.js";
 import type * as lib_leadInvites from "../lib/leadInvites.js";
 import type * as lib_ledger from "../lib/ledger.js";
@@ -198,6 +199,7 @@ declare const fullApi: ApiFromModules<{
   "lib/emailTemplate": typeof lib_emailTemplate;
   "lib/gateway": typeof lib_gateway;
   "lib/idempotency": typeof lib_idempotency;
+  "lib/images": typeof lib_images;
   "lib/inviteBusiness": typeof lib_inviteBusiness;
   "lib/leadInvites": typeof lib_leadInvites;
   "lib/ledger": typeof lib_ledger;

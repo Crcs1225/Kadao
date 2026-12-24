@@ -20,7 +20,7 @@ import { manilaToday } from "@/lib/format";
 
 import { AdminDialog } from "./admin-dialog";
 import { ListingCard, useIsSuperAdmin } from "./listing-admin";
-import { shrinkPhoto } from "./listing-photos";
+import { preparePhoto } from "@/lib/photo";
 import { useAction } from "./use-action";
 
 type Kind = "guide" | "driver";
@@ -111,7 +111,7 @@ function PersonDialog({ kind, person, onClose }: { kind: Kind; person: Person | 
   }
 
   const submit = () => void run(async () => {
-    const photoId = photo === "remove" ? null : photo ? await upload({ purpose: "listing_photo", ...await shrinkPhoto(photo.file) }) : undefined;
+    const photoId = photo === "remove" ? null : photo ? await upload({ purpose: "listing_photo", ...await preparePhoto(photo.file) }) : undefined;
     await save({
       ...(person ? { id: person._id } : {}), kind, name: f.name, description: f.description, visible, agreed,
       specialties: guide ? f.specialties.split(",") : [],

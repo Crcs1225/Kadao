@@ -8,7 +8,7 @@ import type { FunctionArgs } from "convex/server";
 import { ImagePlus, X } from "lucide-react";
 import { useState } from "react";
 
-import { UserFacingError } from "@/lib/errors";
+import { preparePhoto } from "@/lib/photo";
 
 /** Claim statuses as both sides read them (P2-14). */
 export const CLAIM_STATUS: Record<string, { label: string; tone: "warning" | "success" | "neutral" | "primary" | "danger" }> = {
@@ -24,8 +24,7 @@ export const CLAIM_STATUS: Record<string, { label: string; tone: "warning" | "su
 export function usePhotoUpload(purpose: FunctionArgs<typeof api.media.upload>["purpose"] = "restaurant_claim") {
   const uploadMedia = useConvexAction(api.media.upload);
   return async (file: File): Promise<Id<"_storage">> => {
-    if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) throw new UserFacingError("Choose a photo (JPG or PNG) under 5 MB.");
-    return await uploadMedia({ purpose, bytes: await file.arrayBuffer(), mime: file.type });
+    return await uploadMedia({ purpose, ...await preparePhoto(file) });
   };
 }
 

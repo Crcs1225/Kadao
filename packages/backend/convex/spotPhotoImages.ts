@@ -7,7 +7,9 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
 
-const MAX_BYTES = 900_000;
+/** This file runs in Node, where a call takes at most 5 MB in all. */
+const MAX_BYTES = 4 * 1024 * 1024;
+const MAX_STORED_BYTES = 2 * 1024 * 1024;
 const ALLOWED_FORMATS: Record<string, string> = { "image/jpeg": "jpeg", "image/png": "png", "image/webp": "webp" };
 
 export const store = internalAction({
@@ -32,7 +34,7 @@ export const store = internalAction({
       // Sharp discards metadata by default. Apply orientation to pixels before saving.
       const output = await image.autoOrient().resize({ width: 1440, height: 1440, fit: "inside", withoutEnlargement: true })
         .webp({ quality: 80 }).toBuffer();
-      if (output.byteLength > MAX_BYTES) throw new Error("Encoded photo is too large");
+      if (output.byteLength > MAX_STORED_BYTES) throw new Error("Encoded photo is too large");
       cleaned = Uint8Array.from(output);
     } catch {
       throw new ConvexError({ code: "invalid_spot_photo" });

@@ -200,30 +200,6 @@ export async function findStayRoom(ctx: QueryCtx, { resortId, roomId }: { resort
   return { resort, room };
 }
 
-export function matchesPhoto(bytes: Uint8Array, mime: string) {
-  if (mime === "image/jpeg") return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
-  if (mime === "image/png") return [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte);
-  if (mime === "image/webp") return String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
-  return false;
-}
-
-export async function withStayPhotos(ctx: ActionCtx, photos: { bytes: ArrayBuffer; mime: string }[], limit: number, commit: (ids: Id<"_storage">[]) => Promise<null>) {
-  if (photos.length > limit || photos.some((photo) => photo.bytes.byteLength > 900_000 || !matchesPhoto(new Uint8Array(photo.bytes), photo.mime))) {
-    throw new ConvexError({ code: "invalid_stay_photos" });
-  }
-  const ids: Id<"_storage">[] = [];
-  if (photos.length > 0) {
-    await ctx.runMutation(internal.media.reserveUpload, { bytes: photos.reduce((total, photo) => total + photo.bytes.byteLength, 0) });
-  }
-  try {
-    for (const photo of photos) ids.push(await ctx.storage.store(new Blob([photo.bytes], { type: photo.mime })));
-    return await commit(ids);
-  } catch (error) {
-    await Promise.allSettled(ids.map((id) => ctx.storage.delete(id)));
-    throw error;
-  }
-}
-
 export function stayHasEnded(stay: Pick<Doc<"resortBookings">, "status" | "checkOut" | "completedAt">, today: string) {
   return stay.status === "confirmed" && stay.completedAt !== undefined && stay.checkOut <= today;
 }

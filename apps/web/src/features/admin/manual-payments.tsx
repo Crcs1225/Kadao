@@ -8,7 +8,6 @@ import { useMemo, useRef, useState } from "react";
 
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Alert, Pill, Section } from "@/components/ui/console-ui";
-import { UserFacingError } from "@/lib/errors";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { useAction } from "./use-action";
@@ -16,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, dataColumns } from "@/components/ui/data-table";
+import { preparePhoto } from "@/lib/photo";
 import type { FunctionReturnType } from "convex/server";
 
 type Payment = FunctionReturnType<typeof api.manualPayments.page>["page"][number];
@@ -145,8 +145,6 @@ function QrAccounts() {
   );
 }
 
-const MAX_QR = 5 * 1024 * 1024;
-
 function QrAccountCard({ method, name, account }: {
   method: "gcash" | "maya"; name: string; account: { accountName: string; accountNumber: string; qrUrl: string | null } | null;
 }) {
@@ -164,10 +162,7 @@ function QrAccountCard({ method, name, account }: {
   async function send() {
     setSaved(false);
     let qrId: Id<"_storage"> | undefined;
-    if (file) {
-      if (!file.type.startsWith("image/") || file.size > MAX_QR) throw new UserFacingError("Choose an image of the QR code under 5 MB.");
-      qrId = await uploadMedia({ purpose: "payment_qr", bytes: await file.arrayBuffer(), mime: file.type });
-    }
+    if (file) qrId = await uploadMedia({ purpose: "payment_qr", ...await preparePhoto(file) });
     await save({ method, accountName, accountNumber, ...(qrId ? { qrId } : {}) });
     setFile(null);
     setSaved(true);

@@ -17,7 +17,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 
 import { AdminDialog } from "./admin-dialog";
-import { ListingPhotos, shrinkPhoto, type NewPhoto } from "./listing-photos";
+import { preparePhoto } from "@/lib/photo";
+import { ListingPhotos, type NewPhoto } from "./listing-photos";
 import { useAction } from "./use-action";
 
 /**
@@ -112,7 +113,7 @@ function ListingDialog({ kind, id, initial, onClose }: { kind: ListingKind; id?:
     const listingId = await save({ kind, ...(savedId ? { id: savedId } : {}), details });
     setSavedId(listingId);
     for (const photo of newPhotos) {
-      const photoId = await upload({ purpose: "listing_photo", ...await shrinkPhoto(photo.file) });
+      const photoId = await upload({ purpose: "listing_photo", ...await preparePhoto(photo.file) });
       await addPhoto({ kind, id: listingId, photoId });
       URL.revokeObjectURL(photo.url);
       setNewPhotos((left) => left.filter((p) => p !== photo));

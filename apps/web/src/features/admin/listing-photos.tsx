@@ -14,27 +14,9 @@ import { useAction } from "./use-action";
 export type NewPhoto = { file: File; url: string };
 
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_SIDE = 1920;
 const MAX_STAY_PHOTOS = 20;
 /** The server takes 12 uploads a minute from one person. */
 const MAX_AT_ONCE = 10;
-
-/** A phone photo is often over the 5 MB limit: send a JPEG of at most 1920 px, which also leaves out the photo's location. */
-export async function shrinkPhoto(file: File): Promise<{ mime: string; bytes: ArrayBuffer }> {
-  const image = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_SIDE / Math.max(image.width, image.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(image.width * scale));
-  canvas.height = Math.max(1, Math.round(image.height * scale));
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-  image.close();
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.85));
-  if (!blob) throw new Error("The photo could not be read.");
-  return { mime: "image/jpeg", bytes: await blob.arrayBuffer() };
-}
 
 /** Photos of a listing in the super admin's form: the saved ones (changed at once) and new ones (sent on save). */
 export function ListingPhotos({ kind, id, photos, onChange, disabled }: {

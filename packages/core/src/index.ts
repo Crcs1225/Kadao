@@ -38,3 +38,4 @@ export * from "./blog";
 export * from "./dayText";
 export * from "./noticeTopic";
 export * from "./retention";
+export * from "./photos";

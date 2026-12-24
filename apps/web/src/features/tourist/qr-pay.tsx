@@ -9,11 +9,12 @@ import { useRef, useState, type ReactNode } from "react";
 
 import { Input } from "@/components/ui/input";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { errorText, UserFacingError } from "@/lib/errors";
+import { errorText } from "@/lib/errors";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { ErrorNote } from "./tourist-ui";
 import { Button } from "@/components/ui/button";
+import { preparePhoto } from "@/lib/photo";
 
 /** What a QR payment pays for (same shape as the backend's manualPaymentSubject). */
 export type QrSubject =
@@ -22,8 +23,6 @@ export type QrSubject =
   | { kind: "restaurantOrder"; id: Id<"restaurantOrders"> }
   | { kind: "event"; id: Id<"restaurantEvents"> }
   | { kind: "guide"; id: Id<"guideBookings"> };
-
-const MAX_PROOF = 5 * 1024 * 1024;
 
 /** The wallets Kadao takes QR payments on (undefined while loading, empty when not set up). */
 export function useQrAccounts() {
@@ -87,10 +86,7 @@ function QrPaymentForm({ subject, amount, accounts, account, latest, detailsChan
     setSending(true);
     try {
       let proofId: Id<"_storage"> | undefined;
-      if (proof) {
-        if (!proof.type.startsWith("image/") || proof.size > MAX_PROOF) throw new UserFacingError("Choose a screenshot (image) under 5 MB.");
-        proofId = await uploadMedia({ purpose: "payment_proof", bytes: await proof.arrayBuffer(), mime: proof.type });
-      }
+      if (proof) proofId = await uploadMedia({ purpose: "payment_proof", ...await preparePhoto(proof) });
       await submit({
         subject, method: chosen, reference, ...(proofId ? { proofId } : {}),
         expected: { amount, accountVersion: account.version },

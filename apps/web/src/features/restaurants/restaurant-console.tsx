@@ -14,7 +14,6 @@ import { useRef, useState } from "react";
 import { Alert, PageHeader, Pill, Section } from "@/components/ui/console-ui";
 import { fareCentavos } from "@/features/admin/money-input";
 import { useAction } from "@/features/admin/use-action";
-import { UserFacingError } from "@/lib/errors";
 import { pesoExact } from "@/lib/format";
 
 import { MapPinForm } from "@/features/maps/map-pin-form";
@@ -29,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
+import { preparePhoto } from "@/lib/photo";
 
 type Mine = NonNullable<FunctionReturnType<typeof api.restaurants.mine>>;
 type Item = Mine["menu"][number];
@@ -42,8 +42,7 @@ const STATUS = {
 
 /** Upload one image to Convex storage and return its id. */
 async function upload(store: (args: { purpose: "restaurant_photo"; bytes: ArrayBuffer; mime: string }) => Promise<Id<"_storage">>, file: File): Promise<Id<"_storage">> {
-  if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) throw new UserFacingError("Choose a photo (JPG or PNG) under 5 MB.");
-  return await store({ purpose: "restaurant_photo", bytes: await file.arrayBuffer(), mime: file.type });
+  return await store({ purpose: "restaurant_photo", ...await preparePhoto(file) });
 }
 
 export type RestaurantSection = "orders" | "events" | "menu" | "riders" | "settings" | "payouts";
