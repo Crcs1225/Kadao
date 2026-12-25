@@ -293,14 +293,15 @@ export function BookingDetailPage() {
             <p className="text-sm text-muted">{message}</p>
           ) : null}
 
-          {booking.myReport ? (
-            <section aria-label="Your report" className="rounded-2xl border border-line bg-white p-4 text-sm">
-              <p className="font-bold text-ink">Your report: {booking.myReport.categoryLabel}</p>
-              <p className="mt-1 text-muted">{booking.myReport.status === "open" ? "Kadao is looking into it. You will get a notification when it is reviewed." : booking.myReport.reply ?? "Kadao reviewed your report and closed it."}</p>
+          {booking.myReports.map((report) => (
+            <section key={report.category} aria-label="Your report" className="rounded-2xl border border-line bg-white p-4 text-sm">
+              <p className="font-bold text-ink">Your report: {report.categoryLabel}</p>
+              <p className="mt-1 text-muted">{report.status === "open" ? "Kadao is looking into it. You will get a notification when it is reviewed." : report.reply ?? "Kadao reviewed your report and closed it."}</p>
             </section>
-          ) : booking.canReport ? (
+          ))}
+          {booking.canReport ? (
             <Link href={`/dashboard/bookings/${bookingId}/report`} className="flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-muted hover:text-danger">
-              <Flag size={14} aria-hidden /> Report a problem
+              <Flag size={14} aria-hidden /> {booking.myReports.length > 0 ? "Report another problem" : "Report a problem"}
             </Link>
           ) : null}
         </aside>

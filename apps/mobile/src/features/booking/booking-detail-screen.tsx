@@ -303,15 +303,16 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
           </Card>
         ) : null}
 
-        {booking.myReport ? (
-          <Card className="gap-1">
-            <Text weight="bold">{t('Your report: {what}', { what: t(booking.myReport.categoryLabel) })}</Text>
+        {booking.myReports.map((report) => (
+          <Card key={report.category} className="gap-1">
+            <Text weight="bold">{t('Your report: {what}', { what: t(report.categoryLabel) })}</Text>
             <Text className="text-sm text-muted">
-              {booking.myReport.status === 'open' ? t('Kadao is looking into it. You will get a notification when it is reviewed.') : booking.myReport.reply ?? t('Kadao reviewed your report and closed it.')}
+              {report.status === 'open' ? t('Kadao is looking into it. You will get a notification when it is reviewed.') : report.reply ?? t('Kadao reviewed your report and closed it.')}
             </Text>
           </Card>
-        ) : booking.canReport ? (
-          <TextButton title={t("Report a problem")} tone="muted" icon={<Flag size={14} color={colors.muted} />} onPress={() => router.push({ pathname: '/tourist/report/[bookingId]', params: { bookingId } })} />
+        ))}
+        {booking.canReport ? (
+          <TextButton title={booking.myReports.length > 0 ? t("Report another problem") : t("Report a problem")} tone="muted" icon={<Flag size={14} color={colors.muted} />} onPress={() => router.push({ pathname: '/tourist/report/[bookingId]', params: { bookingId } })} />
         ) : null}
       </Box>
 

@@ -292,6 +292,21 @@ describe("ride places", () => {
   });
 });
 
+describe("reports about one ride", () => {
+  it("a second report of another kind is taken; the same kind twice is not", async () => {
+    const { t, tourist, bookingId } = await acceptedCharter(3 * HOUR);
+    const report = (category: "lost_item" | "harassment") => tourist.mutation(api.safety.createReport, { bookingId, category, text: "", photoId: null });
+    await report("lost_item");
+    await report("harassment");
+    await expect(report("lost_item")).rejects.toThrow(/already_reported/);
+    expect(await t.run((ctx) => ctx.db.query("reports").withIndex("by_bookingId_and_reporterId", (q) => q.eq("bookingId", bookingId)).collect())).toHaveLength(2);
+    const shown = await tourist.query(api.bookings.get, { bookingId });
+    expect(shown.canReport).toBe(true);
+    expect(shown.myReports.map((r) => r.category)).toEqual(["harassment", "lost_item"]);
+    expect(shown.myReport?.category).toBe("harassment");
+  });
+});
+
 describe("SOS", () => {
   it("still reaches the admins from an account that was suspended during a ride", async () => {
     const t = await seededBackend();

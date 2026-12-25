@@ -74,7 +74,7 @@ const MESSAGES: Record<string, string> = {
   already_paid: "This booking is already paid.",
   already_partner: "You already work with Kadao as this. Look in your account.",
   already_rated: "You already rated this trip.",
-  already_reported: "You already reported this trip. The admin is reviewing it.",
+  already_reported: "You already reported this problem on this trip. The admin is reviewing it.",
   application_closed: "This application was already answered.",
   application_needs_papers: "Add a photo of every paper asked for.",
   application_needs_phone: "Add your mobile number first: Kadao calls you on it.",
