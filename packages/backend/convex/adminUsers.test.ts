@@ -5,6 +5,21 @@ import { expect, it } from "vitest";
 import { seededBackend, signInAs } from "../test/helpers";
 import { api } from "./_generated/api";
 
+it("finds an account far down the list with one request, by search and by status", async () => {
+  const t = await seededBackend();
+  const admin = await signInAs(t, "admin");
+  await t.run(async (ctx) => {
+    const { _id, _creationTime, ...base } = (await ctx.db.query("profiles").filter((q) => q.eq(q.field("activeRole"), "tourist")).first())!;
+    void _id; void _creationTime;
+    await ctx.db.insert("profiles", { ...base, userId: null, clerkTokenIdentifier: undefined, name: "Oldest Person", username: "oldest_person", suspended: true });
+    for (let i = 0; i < 120; i++) await ctx.db.insert("profiles", { ...base, userId: null, clerkTokenIdentifier: undefined, name: `Newer ${i}`, username: `newer_${i}`, suspended: false });
+  });
+  const find = async (args: object) => (await admin.query(api.adminUsers.list, { ...args, paginationOpts: { cursor: null, numItems: 20 } })).page.map((row) => row.username);
+  expect(await find({ search: "oldest" })).toEqual(["oldest_person"]);
+  expect(await find({ access: "suspended" })).toContain("oldest_person");
+  expect(await find({})).toHaveLength(20);
+});
+
 it("paginates tenant accounts with search and access filters and lets authorized staff edit profile details", async () => {
   const t = await seededBackend();
   const admin = await signInAs(t, "admin");

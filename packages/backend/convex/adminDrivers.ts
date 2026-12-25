@@ -12,7 +12,7 @@ import { localDate } from "./lib/time";
 import { createUsernameAccount } from "./lib/usernameAccount";
 import { requireInTown, requireNotAboutMe } from "./lib/town";
 import { addNotification } from "./lib/notifications";
-import { matches, pageOptions, verificationStatus } from "./lib/adminPages";
+import { adminListPage, matches, verificationStatus } from "./lib/adminPages";
 
 /** Admin: driver accounts, verification and papers (split from admin.ts, 2026-12-11). */
 export const createDriverAccount = mutation({
@@ -45,12 +45,15 @@ export const driverPage = query({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "verification:manage");
     const status = args.status;
-    const result = await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => {
+    const listed = ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => {
       const tenant = q.eq("tenantId", me.tenantId);
       return status ? tenant.eq("status", status) : tenant;
-    }).paginate(pageOptions(args.paginationOpts));
-    const rows = await Promise.all(result.page.map((row) => driverRow(ctx, row)));
-    return { ...result, page: rows.filter((row) => matches(args.search, row.name, row.username, row.licenseNo, row.plate)) };
+    });
+    return await adminListPage<"drivers", Awaited<ReturnType<typeof driverRow>>>(listed, args.paginationOpts, {
+      narrowed: Boolean(args.search?.trim()),
+      rows: (docs) => Promise.all(docs.map((d) => driverRow(ctx, d))),
+      keep: (row) => matches(args.search, row.name, row.username, row.licenseNo, row.plate),
+    });
   },
 });
 

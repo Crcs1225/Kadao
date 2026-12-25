@@ -64,16 +64,12 @@ it("excludes unanswered offers and unpaid cancellations and keeps older open rep
   expect(future.backlog).toMatchObject({ open: 1, urgentOpen: 1 });
 });
 
-it("keeps filtering across cursor pages after an empty page", async () => {
+it("finds a driver far down the list on the first page of a search", async () => {
   const t = await seededBackend();
   const admin = await signInAs(t, "admin");
-  const args = { search: "driver16" };
-  const first = await admin.query(api.adminDrivers.driverPage, { ...args, paginationOpts: { cursor: null, numItems: 1 } });
-  expect(first.page).toEqual([]);
-  expect(first.isDone).toBe(false);
-  const rest = await admin.query(api.adminDrivers.driverPage, { ...args, paginationOpts: { cursor: first.continueCursor, numItems: 50 } });
-  expect(rest.page.map((row) => row.username)).toEqual(["driver16"]);
-  expect(rest.isDone).toBe(true);
+  const found = await admin.query(api.adminDrivers.driverPage, { search: "driver16", paginationOpts: { cursor: null, numItems: 1 } });
+  expect(found.page.map((row) => row.username)).toEqual(["driver16"]);
+  expect(found.isDone).toBe(true);
 });
 
 it("restricts mobile monitoring to admin roles and validates the chart window", async () => {

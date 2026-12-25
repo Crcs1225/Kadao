@@ -16,6 +16,7 @@ import { localDate } from "./lib/time";
 import { canBrowseService, enabledServices, operationsVersionInForce, settingsInForce, tenantBySlug } from "./lib/tenant";
 import { rateCardFor, townDistance } from "./rideRates";
 import { serviceAvailability } from "./schema";
+import { takesBookings } from "./lib/openToCustomers";
 
 const tenantArgs = { tenantSlug: v.string(), onDate: v.string() };
 
@@ -162,7 +163,7 @@ export const resortDirectoryIndex = query({
     const bookingsOpen = enabledServices(tenant).stays && (await operationsVersionInForce(ctx, tenant._id, onDate)) !== null;
     const page = await Promise.all(result.page.map(async (resort) => ({
       _id: resort._id, name: resort.name, description: resort.description, kmFromTown: kmFromTown(resort.location),
-      bookable: bookingsOpen && await resortOwnerCanBook(ctx, resort),
+      bookable: bookingsOpen && await takesBookings(ctx, { kind: "resort", doc: resort }),
     })));
     return { ...result, page };
   },
@@ -183,18 +184,13 @@ export const resortDirectoryCards = query({
   },
 });
 
-async function resortOwnerCanBook(ctx: QueryCtx, resort: Doc<"resorts">) {
-  const owner = resort.ownerId ? await ctx.db.get("profiles", resort.ownerId) : null;
-  return owner !== null && owner.tenantId === resort.tenantId && !owner.suspended && owner.roles.includes("resort");
-}
-
 async function presentResort(ctx: QueryCtx, resort: Doc<"resorts">, onDate: string) {
   const tier = verificationTier(resort.permit, onDate);
   return {
     _id: resort._id, name: resort.name, description: resort.description, rating: resort.rating, tier,
     // The badge is about today, whatever dates the tourist is browsing (the same as on the resort's own page).
     trusted: verificationTier(resort.permit, localDate(Date.now())) === "verified" && isTrusted(true, resort.trustedUntil, localDate(Date.now())),
-    canBookOnline: await resortOwnerCanBook(ctx, resort),
+    canBookOnline: await takesBookings(ctx, { kind: "resort", doc: resort }),
     location: resort.location ?? null,
     stayType: resort.stayType ?? "resort", demoMedia: resort.demoMedia ?? null,
     cover: resort.gallery?.[0] ? await ctx.storage.getUrl(resort.gallery[0]) : null,

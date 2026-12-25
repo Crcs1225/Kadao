@@ -23,6 +23,7 @@ import { phMobile } from "./lib/dailyCounter";
 import { attachClaim } from "./lib/inviteBusiness";
 import { leadFollowsInvite } from "./lib/leadInvites";
 import { deletePapersOf, partnerListingsOf, refreshTrusted } from "./lib/trust";
+import { endOrder } from "./lib/endOrder";
 
 
 /** A display name others may see: trimmed, single-spaced, no control characters, at most 40 characters. */
@@ -501,7 +502,7 @@ export const deleteAccount = mutation({
       await ctx.db.patch("bookings", b._id, { status: "cancelled" });
     }
     for (const o of await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(RECENT)) {
-      if (o.status === "pending_payment") await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", cancelledBy: "customer" });
+      if (o.status === "pending_payment") await endOrder(ctx, o, { how: "never_paid", by: "customer" });
     }
     await eraseRecords(ctx, me);
     // Kadao Trusted papers (DTI, BIR, NBI clearance…) and their files go with the account.

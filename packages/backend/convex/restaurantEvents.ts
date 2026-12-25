@@ -6,14 +6,16 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import type { Doc, Id } from "./_generated/dataModel";
 import { clockLabel, countOf, customerMayCancel, dayText, eventDepositValid, formatPesoExact, partnerMayCancel, serviceFee, unansweredAfter } from "@kadao/core";
 import { requirePermission } from "./lib/auth";
-import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness, type GatewayMethod, type ManualCharge, refundSentence } from "./lib/gateway";
+import { chargeWithSplit, refundInFull, releaseToBusiness, type GatewayMethod, type ManualCharge, refundSentence } from "./lib/gateway";
 import { configToday, settingsInForce, requireOpenService } from "./lib/tenant";
 import { localDate } from "./lib/time";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { idempotentMutation } from "./lib/idempotency";
-import { addNotification, notifyBooking } from "./lib/notifications";
+import { notifyBooking } from "./lib/notifications";
 import { cancelReason, partnerLetDown } from "./lib/reliability";
 import { requireNotMyListing } from "./lib/town";
+import { takesBookings } from "./lib/openToCustomers";
+import { findOwnRestaurant } from "./lib/ownRestaurant";
 
 /**
  * P2-16: event-space inquiries (birthdays, reunions, team dinners). The customer sends the date,
@@ -71,8 +73,7 @@ export const request = idempotentMutation("restaurantEvents.request", {
     const r = await ctx.db.get("restaurants", args.restaurantId);
     if (!r || r.tenantId !== me.tenantId || r.status !== "approved" || !r.ownerId) throw new ConvexError({ code: "restaurant_not_found" });
     requireNotMyListing(me, r.ownerId);
-    const owner = await ctx.db.get("profiles", r.ownerId);
-    if (!r.acceptsEvents || !owner || owner.suspended) throw new ConvexError({ code: "events_unavailable" });
+    if (!r.acceptsEvents || !(await takesBookings(ctx, { kind: "restaurant", doc: r }))) throw new ConvexError({ code: "events_unavailable" });
     const at = eventAt(args.date, args.time);
     const now = Date.now();
     const { restaurants } = await configToday(ctx, r.tenantId);
@@ -161,8 +162,7 @@ export const cancel = mutation({
 export const inbox = query({
   args: { today: v.string() },
   handler: async (ctx, { today }) => {
-    const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const { restaurant: r } = await findOwnRestaurant(ctx);
     if (!r) return [];
     const rows = [];
     for (const status of ["requested", "accepted", "declined", "cancelled"] as const) {
@@ -180,8 +180,7 @@ export const inbox = query({
 export const inboxPage = query({
   args: { today: v.string(), open: v.boolean(), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { today, open, paginationOpts }) => {
-    const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const { restaurant: r } = await findOwnRestaurant(ctx);
     if (!r) return { page: [], isDone: true, continueCursor: "" };
     const result = await ctx.db.query("restaurantEvents").withIndex("by_restaurantId", (q) => q.eq("restaurantId", r._id))
       .filter((q) => open ? q.eq(q.field("status"), "requested") : q.neq(q.field("status"), "requested"))
@@ -200,8 +199,7 @@ export const waitingCount = query({
   args: {},
   returns: v.number(),
   handler: async (ctx) => {
-    const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const { restaurant: r } = await findOwnRestaurant(ctx);
     if (!r) return 0;
     return (await ctx.db.query("restaurantEvents").withIndex("by_restaurantId_and_status", (q) => q.eq("restaurantId", r._id).eq("status", "requested")).take(100)).length;
   },
@@ -212,8 +210,7 @@ export const answer = mutation({
   args: { eventId: v.id("restaurantEvents"), accept: v.boolean(), reply: v.string(), deposit: v.optional(v.number()) },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const { restaurant: r } = await findOwnRestaurant(ctx);
     const e = await ctx.db.get("restaurantEvents", args.eventId);
     if (!r || !e || e.restaurantId !== r._id) throw new ConvexError({ code: "request_not_found" });
     if (e.status !== "requested") throw new ConvexError({ code: "already_answered" });
@@ -249,9 +246,8 @@ export async function eventPayable(ctx: QueryCtx, e: Doc<"restaurantEvents">, op
   if (e.status !== "accepted" || !e.deposit) throw new ConvexError({ code: "deposit_not_due" });
   if (!opts.submittedInTime && e.date <= localDate(Date.now())) throw new ConvexError({ code: "event_deposit_closed" });
   const r = await ctx.db.get("restaurants", e.restaurantId);
-  const owner = r?.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
   // The place must still be on Kadao to take the customer's money.
-  if (!r || r.status !== "approved" || !owner || owner.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
+  if (!r || !(await takesBookings(ctx, { kind: "restaurant", doc: r }))) throw new ConvexError({ code: "restaurant_not_taking_orders" });
   return { r, businessShare: e.deposit, kadaoFee: e.bookingFee ?? 0 };
 }
 
@@ -273,8 +269,7 @@ export async function payEvent(ctx: MutationCtx, me: Doc<"profiles">, e: Doc<"re
 }
 
 async function ownEvent(ctx: QueryCtx, eventId: Id<"restaurantEvents">) {
-  const me = await requirePermission(ctx, "restaurant:manage_listing");
-  const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+  const { me, restaurant: r } = await findOwnRestaurant(ctx);
   const e = await ctx.db.get("restaurantEvents", eventId);
   if (!r || !e || e.restaurantId !== r._id) throw new ConvexError({ code: "request_not_found" });
   return { me, r, e };

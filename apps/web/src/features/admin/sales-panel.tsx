@@ -176,7 +176,7 @@ function Transactions() {
 
       <DataTable label="Transactions" data={pageStatus === "LoadingFirstPage" ? undefined : rows} columns={SALE_COLUMNS} getRowId={(r) => r._id}
         complete={pageStatus === "Exhausted"} className={cn("min-w-[56rem]", ADMIN_PADDING)} loadingText="Loading transactions…"
-        empty={pageStatus === "Exhausted" ? (search || method || narrowed ? "No payments match these filters." : "No payments yet.") : "No matches in the payments checked so far."} />
+        empty={pageStatus === "Exhausted" ? (search || method || narrowed ? "No payments match these filters." : "No payments yet.") : "Searching…"} />
       <AdminLoadMore status={pageStatus} loadMore={loadMore} label="transactions" searching={Boolean(search.trim())} />
     </Card>
   );

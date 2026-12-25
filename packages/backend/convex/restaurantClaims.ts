@@ -13,8 +13,9 @@ import { METHOD_LABEL, refundAfterRelease } from "./lib/gateway";
 import { configToday, operationsVersionInForce } from "./lib/tenant";
 import { localDate } from "./lib/time";
 import { privateMediaUrl } from "./lib/privateMedia";
-import { addNotification, notifyBooking } from "./lib/notifications";
+import { notifyBooking } from "./lib/notifications";
 import { requireInTown } from "./lib/town";
+import { findOwnRestaurant } from "./lib/ownRestaurant";
 
 /**
  * P2-14 refund claims on served restaurant orders (docs/roadmap/phase-2-expand-bolinao.md).
@@ -182,8 +183,7 @@ export const escalate = mutation({
 // ───────────────────────── restaurant ─────────────────────────
 
 async function ownerClaim(ctx: QueryCtx, claimId: Id<"restaurantClaims">) {
-  const me = await requirePermission(ctx, "restaurant:manage_listing");
-  const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+  const { me, restaurant: r } = await findOwnRestaurant(ctx);
   const c = await ctx.db.get("restaurantClaims", claimId);
   if (!r || !c || c.restaurantId !== r._id) throw new ConvexError({ code: "claim_not_found" });
   return { me, r, c };
@@ -193,8 +193,7 @@ async function ownerClaim(ctx: QueryCtx, claimId: Id<"restaurantClaims">) {
 export const inbox = query({
   args: {},
   handler: async (ctx) => {
-    const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const { restaurant: r } = await findOwnRestaurant(ctx);
     if (!r) return [];
     const rows = [];
     // Claims still moving. Decided ones (refunded, closed) are in decidedPage.
@@ -213,8 +212,7 @@ export const inbox = query({
 export const decidedPage = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {
-    const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const { restaurant: r } = await findOwnRestaurant(ctx);
     if (!r) return { page: [], isDone: true, continueCursor: "" };
     const result = await ctx.db.query("restaurantClaims").withIndex("by_restaurantId", (q) => q.eq("restaurantId", r._id))
       .filter((q) => q.or(q.eq(q.field("status"), "refunded"), q.eq(q.field("status"), "closed")))

@@ -1,4 +1,4 @@
-import { BOLINAO_PILOT, dayText, guideListable, inServiceArea, OPS_SETTINGS, opsSettingProblem } from "@kadao/core";
+import { BOLINAO_PILOT, dayText, inServiceArea, OPS_SETTINGS, opsSettingProblem } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -15,6 +15,7 @@ import { demoPaymentsEnabled } from "./lib/gateway";
 import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
 import { seedDemo, seedSampleSales, seedTouristShowcase, wipeAll } from "./seed";
 import { pageOptions } from "./lib/adminPages";
+import { shownToCustomers, takesBookings } from "./lib/openToCustomers";
 
 
 const healthCheck = v.object({
@@ -121,9 +122,7 @@ export const platformHealth = query({
         if (!services.stays) return paused();
         const resorts = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).take(candidateLimit + 1);
         for (const resort of resorts.slice(0, candidateLimit)) {
-          if (!resort.ownerId) continue;
-          const owner = await ctx.db.get("profiles", resort.ownerId);
-          if (!owner || owner.tenantId !== tenant._id || owner.suspended || !owner.roles.includes("resort")) continue;
+          if (!(await takesBookings(ctx, { kind: "resort", doc: resort }))) continue;
           const room = await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).first();
           if (room?.tenantId === tenant._id) return ready("At least one stay has an owner and a room to book.");
         }
@@ -137,9 +136,10 @@ export const platformHealth = query({
       inspect("guides", "Local guides", async () => {
         if (!services.guides) return paused();
         const guides = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(candidateLimit + 1);
-        return guides.slice(0, candidateLimit).some((guide) => guide.visible && guideListable(guide))
-          ? ready("At least one approved guide is shown to tourists.")
-          : missingCandidate(guides.length, "Approve a guide, or pause local guides in Settings.");
+        for (const guide of guides.slice(0, candidateLimit)) {
+          if (await shownToCustomers(ctx, { kind: "guide", doc: guide })) return ready("At least one approved guide is shown to tourists.");
+        }
+        return missingCandidate(guides.length, "Approve a guide, or pause local guides in Settings.");
       }),
       inspect("tours", "Tours", async () => {
         if (!services.tours) return paused();
@@ -439,10 +439,3 @@ export const resetDemo = mutation({
     return { relinked };
   },
 });
-
-// ───────────────────────── old paths ─────────────────────────
-// The admin pages moved to adminDrivers, adminPartners and adminReports (2026-12-11). These aliases keep the website
-// that is still live working while the new one deploys; remove them once production serves the new website.
-export { createDriverAccount, driverPage, driverCapacity, drivers, setDriverStatus, setDriverPapers } from "./adminDrivers";
-export { resortPage, resorts, setResortPermit, guidePage, guides, setGuideStatus } from "./adminPartners";
-export { reportPage, activeSos, acknowledgeSos, hasUrgentReports, reportDetail, reports, resolveReport } from "./adminReports";

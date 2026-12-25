@@ -3,7 +3,7 @@ import { type FilterBuilder, type NamedTableInfo } from "convex/server";
 import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
 import type { DataModel, Doc, Id } from "../_generated/dataModel";
-import { type ActionCtx, type MutationCtx, type QueryCtx } from "../_generated/server";
+import { type MutationCtx, type QueryCtx } from "../_generated/server";
 import { requirePermission } from "./auth";
 import { chargeWithSplit, type GatewayMethod, type ManualCharge } from "./gateway";
 import { configToday } from "./tenant";
@@ -15,6 +15,7 @@ import { latestStayRefund } from "../stayRefunds";
 
 
 import { notifyBooking } from "./notifications";
+import { takesBookings } from "./openToCustomers";
 
 
 /** The rules and views of stays that resorts.ts (the public functions) and other modules share. */
@@ -88,12 +89,6 @@ export async function assertFewOpenRequests(ctx: QueryCtx, touristId: Id<"profil
   if (requests.length + inquiries.length >= MAX_OPEN_PER_RESORT) throw new ConvexError({ code: "too_many_open_requests" });
 }
 
-/** Public resort page: tier, rooms and whether it can be booked online. */
-export async function availableResortOwner(ctx: QueryCtx, resort: Doc<"resorts">) {
-  const owner = resort.ownerId ? await ctx.db.get("profiles", resort.ownerId) : null;
-  return owner && owner.tenantId === resort.tenantId && !owner.suspended && owner.roles.includes("resort") ? owner : null;
-}
-
 export function bookingContact(phoneInput?: string, facebookInput?: string) {
   const phone = phoneInput?.trim();
   const facebook = facebookInput?.trim();
@@ -146,7 +141,7 @@ export async function stayPayable(ctx: QueryCtx, b: Doc<"resortBookings">, opts:
   if (!opts.submittedInTime && payBy !== null && Date.now() >= payBy) throw new ConvexError({ code: "deposit_window_closed" });
   const resort = (await ctx.db.get("resorts", b.resortId))!;
   // The place must still be on Kadao (owner active) to take the guest's money.
-  if (!(await availableResortOwner(ctx, resort))) throw new ConvexError({ code: "resort_not_on_kadao" });
+  if (!(await takesBookings(ctx, { kind: "resort", doc: resort }))) throw new ConvexError({ code: "resort_not_on_kadao" });
   return { resort, businessShare: b.stayQuote.deposit, kadaoFee: b.stayQuote.bookingFee };
 }
 

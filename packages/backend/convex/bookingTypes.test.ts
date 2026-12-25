@@ -111,7 +111,7 @@ describe("restaurant pre-orders (P2-13)", () => {
     const owner = await signInAs(t, "restaurant");
     const a = await paidOrder(t);
     await a.tourist.mutation(api.restaurantOrders.pay, { orderId: a.orderId, method: "gcash" });
-    await expect(owner.mutation(api.restaurantOrders.respond, { orderId: a.orderId, accept: false, reason: "" })).rejects.toThrow(/invalid_reason/);
+    await expect(owner.mutation(api.restaurantOrders.respond, { orderId: a.orderId, accept: false, reason: "" })).rejects.toThrow(/invalid_cancel_reason/);
     await owner.mutation(api.restaurantOrders.respond, { orderId: a.orderId, accept: false, reason: "Fully booked that evening." });
     expect(await charge(t, a.orderId)).toMatchObject({ status: "refunded" });
 

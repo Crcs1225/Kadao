@@ -83,7 +83,7 @@ export function BugReportsPanel() {
       </div>
       <DataTable label="Bug reports" data={pageStatus === "LoadingFirstPage" ? undefined : rows} columns={columns} getRowId={(r) => r._id}
         complete={pageStatus === "Exhausted"} className={cn("min-w-[52rem]", ADMIN_PADDING)} loadingText="Loading bug reports…"
-        empty={pageStatus === "Exhausted" ? "No bug reports match these filters." : "No matches in the records checked so far."} />
+        empty={pageStatus === "Exhausted" ? "No bug reports match these filters." : "Searching…"} />
       <AdminLoadMore status={pageStatus} loadMore={loadMore} label="bug reports" searching={Boolean(search.trim())} />
       {selectedId ? <BugReportDialog key={selectedId} reportId={selectedId} onClose={() => setSelectedId(null)} /> : null}
     </Card>

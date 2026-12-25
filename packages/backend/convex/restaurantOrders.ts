@@ -6,17 +6,19 @@ import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission } from "./lib/auth";
-import { audit } from "./lib/audit";
-import { chargeWithSplit, METHOD_LABEL, refundInFull, refundSentence, releaseToBusiness, type GatewayMethod, type ManualCharge } from "./lib/gateway";
+import { chargeWithSplit, type GatewayMethod, type ManualCharge } from "./lib/gateway";
 import { configToday, operationsVersionInForce, settingsInForce, requireOpenService } from "./lib/tenant";
 import { presentRider } from "./restaurants";
 import { localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
 import { randomCodeChars } from "./lib/bookingRules";
 import { manualPaymentWaiting } from "./lib/manualPayment";
-import { addNotification, notifyBooking } from "./lib/notifications";
-import { cancelReason, partnerLetDown } from "./lib/reliability";
+import { notifyBooking } from "./lib/notifications";
+import { cancelReason } from "./lib/reliability";
 import { requireNotMyListing } from "./lib/town";
+import { takesBookings } from "./lib/openToCustomers";
+import { findOwnRestaurant } from "./lib/ownRestaurant";
+import { endOrder } from "./lib/endOrder";
 
 /**
  * P2-13 restaurant pre-orders (docs/roadmap/phase-2-expand-bolinao.md). The tourist pays the whole
@@ -58,11 +60,6 @@ export async function riderPoint(ctx: QueryCtx, orderId: Id<"restaurantOrders">)
 }
 
 /** The delivery ended or was called off: forget where the rider was. */
-async function clearRiderPoint(ctx: MutationCtx, orderId: Id<"restaurantOrders">) {
-  const row = await ctx.db.query("liveRiderLocations").withIndex("by_orderId", (q) => q.eq("orderId", orderId)).unique();
-  if (row) await ctx.db.delete("liveRiderLocations", row._id);
-}
-
 /** The server accepts a ping this often at most; the rider page sends every LOCATION_SEND.minMs, less network slack. */
 const RIDER_PING_MIN_MS = LOCATION_SEND.minMs - 5_000;
 
@@ -116,9 +113,8 @@ export const create = idempotentMutation("restaurantOrders.create", {
     // Only listed restaurants take orders (pending and hidden ones are not shown to tourists).
     if (!r || r.tenantId !== me.tenantId || !r.ownerId || r.status !== "approved") throw new ConvexError({ code: "restaurant_not_found" });
     requireNotMyListing(me, r.ownerId);
-    const ownerProfile = await ctx.db.get("profiles", r.ownerId);
     // A suspended owner cannot answer orders, so none are taken.
-    if (!ownerProfile || ownerProfile.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
+    if (!(await takesBookings(ctx, { kind: "restaurant", doc: r }))) throw new ConvexError({ code: "restaurant_not_taking_orders" });
     const now = Date.now();
     const at = visitAt(args.date, args.time);
     const rules = (await configToday(ctx, r.tenantId)).restaurants;
@@ -138,7 +134,7 @@ export const create = idempotentMutation("restaurantOrders.create", {
     let unpaid = 0;
     for (const old of recent.filter((o) => o.status === "pending_payment")) {
       // An unpaid order whose visit time is too close to pay is dead: close it so it stops counting.
-      if (visitAt(old.date, old.time) < now + rules.payCutoffMinutes * MIN_MS && !(await manualPaymentWaiting(ctx, old._id))) await ctx.db.patch("restaurantOrders", old._id, { status: "cancelled", cancelledBy: "kadao" });
+      if (visitAt(old.date, old.time) < now + rules.payCutoffMinutes * MIN_MS && !(await manualPaymentWaiting(ctx, old._id))) await endOrder(ctx, old, { how: "never_paid", by: "kadao" });
       else unpaid++;
     }
     if (unpaid >= MAX_UNPAID_ORDERS) throw new ConvexError({ code: "too_many_unpaid" });
@@ -189,8 +185,7 @@ export async function orderPayable(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
   if (o.status !== "pending_payment") throw new ConvexError({ code: "already_paid" });
   await requireOpenService(ctx, o.tenantId, "restaurants");
   const r = await ctx.db.get("restaurants", o.restaurantId);
-  const ownerProfile = r?.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
-  if (!r || !r.acceptsPreorders || r.status !== "approved" || !ownerProfile || ownerProfile.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
+  if (!r || !r.acceptsPreorders || !(await takesBookings(ctx, { kind: "restaurant", doc: r }))) throw new ConvexError({ code: "restaurant_not_taking_orders" });
   const rules = (await configToday(ctx, o.tenantId)).restaurants;
   return { r, rules, businessShare: o.quote.itemsTotal + (o.quote.deliveryFee ?? 0), kadaoFee: o.quote.bookingFee };
 }
@@ -228,15 +223,10 @@ export const cancel = mutation({
     const { o } = await ownOrder(ctx, args.orderId);
     if (o.status === "pending_payment") {
       if (await manualPaymentWaiting(ctx, o._id)) throw new ConvexError({ code: "manual_payment_pending" });
-      await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", cancelledBy: "customer" });
-      return { refunded: null };
+      return { refunded: await endOrder(ctx, o, { how: "never_paid", by: "customer" }) };
     }
     if (!customerMayCancel.order(o)) throw new ConvexError({ code: "cannot_cancel", status: o.status });
-    const refund = await refundInFull(ctx, o.chargeId!);
-    await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", cancelledBy: "customer" });
-    const r = await ctx.db.get("restaurants", o.restaurantId);
-    await notifyBooking(ctx, o.tenantId, r?.ownerId ?? null, "Pre-order cancelled", `Order ${o.code} (${dayText(o.date)} ${clockLabel(o.time)}) was cancelled by the customer before cooking.`);
-    return { refunded: refund };
+    return { refunded: await endOrder(ctx, o, { how: "cancelled_by_customer" }) };
   },
 });
 
@@ -263,12 +253,7 @@ export const expireUnanswered = internalMutation({
   handler: async (ctx, args) => {
     const o = await ctx.db.get("restaurantOrders", args.orderId);
     if (!o || o.status !== "requested") return null;
-    await refundInFull(ctx, o.chargeId!);
-    await ctx.db.patch("restaurantOrders", o._id, { status: "expired" });
-    const late = await ctx.db.get("restaurants", o.restaurantId);
-    const customer = { to: o.touristId, title: "Pre-order not answered", body: `The restaurant did not answer order ${o.code} in time. Your payment is refunded in full.` };
-    if (!late) await notifyBooking(ctx, o.tenantId, customer.to, customer.title, customer.body);
-    else await partnerLetDown(ctx, { tenantId: o.tenantId, partner: { kind: "restaurant", id: late._id }, name: late.name, type: "no_answer", table: "restaurantOrders", booking: o._id, log: { actorId: null }, notices: [customer] });
+    await endOrder(ctx, o, { how: "not_answered" });
     return null;
   },
 });
@@ -280,15 +265,7 @@ export const settleAbandoned = internalMutation({
     const o = await ctx.db.get("restaurantOrders", args.orderId);
     if (!o || !o.chargeId) return null;
     if (o.status === "confirmed" || o.status === "preparing" || o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery") {
-      await refundInFull(ctx, o.chargeId);
-      await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", cancelledBy: "kadao", declineReason: "Fulfillment was not confirmed before the deadline. You were refunded in full.", riderToken: undefined, riderLocation: undefined });
-      await clearRiderPoint(ctx, o._id);
-      const customer = { to: o.touristId, title: "Pre-order refunded", body: `Fulfillment of ${o.code} was not confirmed, so your payment was refunded in full.` };
-      const restaurant = await ctx.db.get("restaurants", o.restaurantId);
-      if (!restaurant) await notifyBooking(ctx, o.tenantId, customer.to, customer.title, customer.body);
-      else await partnerLetDown(ctx, { tenantId: o.tenantId, partner: { kind: "restaurant", id: restaurant._id }, name: restaurant.name, type: "not_fulfilled", table: "restaurantOrders", booking: o._id, log: { actorId: null }, notices: [
-        customer, { to: restaurant.ownerId, title: "Pre-order expired", body: `${o.code} was refunded because fulfillment was not confirmed before the deadline.` },
-      ] });
+      await endOrder(ctx, o, { how: "not_finished" });
     }
     return null;
   },
@@ -297,8 +274,7 @@ export const settleAbandoned = internalMutation({
 // ───────────────────────── restaurant ─────────────────────────
 
 async function ownerOrder(ctx: QueryCtx, orderId: Id<"restaurantOrders">) {
-  const me = await requirePermission(ctx, "restaurant:manage_listing");
-  const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+  const { me, restaurant: r } = await findOwnRestaurant(ctx);
   const o = await ctx.db.get("restaurantOrders", orderId);
   if (!r || !o || o.restaurantId !== r._id) throw new ConvexError({ code: "order_not_found" });
   return { me, r, o };
@@ -331,8 +307,7 @@ const ORDER_GROUPS = {
 export const inboxPage = query({
   args: { group: v.union(v.literal("new"), v.literal("active"), v.literal("done")), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { group, paginationOpts }) => {
-    const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const { restaurant: r } = await findOwnRestaurant(ctx);
     if (!r) return { page: [], isDone: true, continueCursor: "" };
     const statuses = ORDER_GROUPS[group];
     const result = await ctx.db.query("restaurantOrders").withIndex("by_restaurantId", (q) => q.eq("restaurantId", r._id))
@@ -351,8 +326,7 @@ export const inboxPage = query({
 export const inboxCounts = query({
   args: {},
   handler: async (ctx) => {
-    const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const { restaurant: r } = await findOwnRestaurant(ctx);
     const counts = { new: 0, active: 0, done: 0 };
     if (!r) return counts;
     for (const [group, statuses] of Object.entries(ORDER_GROUPS) as [keyof typeof counts, readonly Doc<"restaurantOrders">["status"][]][]) {
@@ -365,8 +339,7 @@ export const inboxCounts = query({
 export const inbox = query({
   args: {},
   handler: async (ctx) => {
-    const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const { restaurant: r } = await findOwnRestaurant(ctx);
     if (!r) return [];
     const rows = [];
     for (const status of ["requested", "confirmed", "preparing", "cooking", "ready", "out_for_delivery", "served", "no_show", "declined", "expired", "cancelled"] as const) {
@@ -391,11 +364,7 @@ export const respond = mutation({
       await notifyBooking(ctx, o.tenantId, o.touristId, "Pre-order confirmed", `${r.name} confirmed your order ${o.code} for ${dayText(o.date)} at ${clockLabel(o.time)}.`);
       return null;
     }
-    const reason = (args.reason ?? "").trim();
-    if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
-    const refund = await refundInFull(ctx, o.chargeId!);
-    await ctx.db.patch("restaurantOrders", o._id, { status: "declined", declineReason: reason });
-    await notifyBooking(ctx, o.tenantId, o.touristId, "Pre-order declined", `${r.name} declined order ${o.code}: ${reason} ${refundSentence(refund)}`);
+    await endOrder(ctx, o, { how: "declined", reason: cancelReason(args.reason ?? "") });
     return null;
   },
 });
@@ -442,15 +411,9 @@ export const cancelByRestaurant = mutation({
   args: { orderId: v.id("restaurantOrders"), reason: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { me, o, r } = await ownerOrder(ctx, args.orderId);
+    const { me, o } = await ownerOrder(ctx, args.orderId);
     if (!partnerMayCancel.order({ status: o.status, paid: Boolean(o.chargeId) }) || !o.chargeId) throw new ConvexError({ code: "cannot_cancel", status: o.status });
-    const reason = cancelReason(args.reason);
-    const refund = await refundInFull(ctx, o.chargeId);
-    await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", cancelledBy: "restaurant", declineReason: reason, riderToken: undefined, riderLocation: undefined });
-    await clearRiderPoint(ctx, o._id);
-    await partnerLetDown(ctx, { tenantId: o.tenantId, partner: { kind: "restaurant", id: r._id }, name: r.name, type: "cancelled", table: "restaurantOrders", booking: o._id, log: { actorId: me._id, detail: reason }, notices: [
-      { to: o.touristId, title: "The restaurant cancelled your order", body: `${r.name} cancelled order ${o.code}: ${reason} ${refundSentence(refund)}` },
-    ] });
+    await endOrder(ctx, o, { how: "cancelled_by_restaurant", reason: cancelReason(args.reason), actorId: me._id });
     return null;
   },
 });
@@ -459,8 +422,8 @@ export const cancelByRestaurant = mutation({
 export const complete = mutation({
   args: { orderId: v.id("restaurantOrders"), outcome: v.union(v.literal("served"), v.literal("no_show")) },
   handler: async (ctx, args) => {
-    const { o, r } = await ownerOrder(ctx, args.orderId);
-    await closeOrder(ctx, o, r, args.outcome, { byScan: false });
+    const { o } = await ownerOrder(ctx, args.orderId);
+    await closeOrder(ctx, o, args.outcome, { byScan: false });
     return null;
   },
 });
@@ -471,7 +434,7 @@ export const complete = mutation({
  * the hand-over; the rider hands over deliveries, and a no-show has no customer to scan. A customer who was scanned in
  * but not again at the hand-over must not lock the restaurant's money: from the next day the button works.
  */
-export async function closeOrder(ctx: MutationCtx, o: Doc<"restaurantOrders">, r: Doc<"restaurants">, outcome: "served" | "no_show", { byScan }: { byScan: boolean }) {
+export async function closeOrder(ctx: MutationCtx, o: Doc<"restaurantOrders">, outcome: "served" | "no_show", { byScan }: { byScan: boolean }) {
   if (!canCloseOrder(o.status, outcome, o.fulfillment ?? "dine_in")) throw new ConvexError({ code: "invalid_order_step" });
   // A no-show keeps the customer's money, so it can be recorded only after the visit time has passed.
   const graceMs = (await configToday(ctx, o.tenantId)).restaurants.noShowGraceMinutes * MIN_MS;
@@ -481,15 +444,7 @@ export async function closeOrder(ctx: MutationCtx, o: Doc<"restaurantOrders">, r
   if (outcome === "served" && !byScan && !mayServeWithoutScan({ fulfillment: o.fulfillment ?? "dine_in", date: o.date, checkedIn: o.checkedInAt !== undefined }, localDate(Date.now()))) {
     throw new ConvexError({ code: "complete_by_scan" });
   }
-  await releaseToBusiness(ctx, o.chargeId!);
-  await ctx.db.patch("restaurantOrders", o._id, {
-    status: outcome, ...(outcome === "served" ? { phaseAt: { ...o.phaseAt, served: Date.now() } } : {}),
-    // The delivery is over: the rider's link stops working and the last position is dropped.
-    riderToken: undefined, riderLocation: undefined,
-  });
-  await clearRiderPoint(ctx, o._id);
-  const done = { dine_in: "Enjoy your meal", pickup: "Picked up", delivery: "Delivered" }[o.fulfillment ?? "dine_in"];
-  await notifyBooking(ctx, o.tenantId, o.touristId, outcome === "served" ? `${done}: ${o.code}` : `Order ${o.code} marked no-show`, outcome === "served" ? `Thank you for ordering from ${r.name} on Kadao.` : `${r.name} marked order ${o.code} as not collected. The meal stays paid; ask the restaurant if this is a mistake.`);
+  await endOrder(ctx, o, { how: outcome });
 }
 
 function riderToken() {

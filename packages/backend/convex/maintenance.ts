@@ -7,6 +7,7 @@ import { IDEMPOTENCY_TTL_MS } from "./lib/idempotency";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { configToday, operationsVersionInForce } from "./lib/tenant";
 import { localDate } from "./lib/time";
+import { endOrder } from "./lib/endOrder";
 
 const BATCH = 500;
 
@@ -47,7 +48,7 @@ export const expireUnpaid = internalMutation({
       const orders = await ctx.db.query("restaurantOrders").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "pending_payment")).take(BATCH);
       for (const o of orders) {
         if (now < Date.parse(`${o.date}T${o.time}:00+08:00`) - restaurants.payCutoffMinutes * 60_000 || await manualPaymentWaiting(ctx, o._id)) continue;
-        await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", cancelledBy: "kadao" });
+        await endOrder(ctx, o, { how: "never_paid", by: "kadao" });
         closed++;
       }
     }

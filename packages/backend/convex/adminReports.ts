@@ -9,7 +9,7 @@ import { DISPUTE_CATEGORIES, REPORT_CATEGORIES } from "./safety";
 import { privateMediaUrl } from "./lib/privateMedia";
 import { addNotification } from "./lib/notifications";
 import { requireInTown, requireNotAboutMe } from "./lib/town";
-import { matches, pageOptions, reportStatus } from "./lib/adminPages";
+import { adminListPage, matches, reportStatus } from "./lib/adminPages";
 
 /** Admin: safety reports, disputes and SOS (split from admin.ts, 2026-12-11). */
 async function reportRow(ctx: QueryCtx, r: Doc<"reports">) {
@@ -39,10 +39,12 @@ export const reportPage = query({
     const reports = status
       ? ctx.db.query("reports").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status))
       : ctx.db.query("reports").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId));
-    const result = await reports.order("desc").paginate(pageOptions(args.paginationOpts));
-    const records = result.page.filter((row) => !args.kind || (args.kind === "dispute") === DISPUTE_CATEGORIES.includes(row.category));
-    const rows = await Promise.all(records.map((row) => reportRow(ctx, row)));
-    return { ...result, page: rows.filter((row) => matches(args.search, row.categoryLabel, row.driverName, row.plate, row.reporterFirstName, row.tripCode, row.text)) };
+    return await adminListPage<"reports", Awaited<ReturnType<typeof reportRow>>>(reports.order("desc"), args.paginationOpts, {
+      narrowed: Boolean(args.search?.trim() || args.kind),
+      rows: (docs) => Promise.all(docs.map((r) => reportRow(ctx, r))),
+      keep: (row) => (!args.kind || (args.kind === "dispute") === DISPUTE_CATEGORIES.includes(row.category))
+        && matches(args.search, row.categoryLabel, row.driverName, row.plate, row.reporterFirstName, row.tripCode, row.text),
+    });
   },
 });
 

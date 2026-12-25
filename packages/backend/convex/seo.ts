@@ -1,9 +1,9 @@
-import { guideListable, restaurantListable } from "@kadao/core";
 import { v } from "convex/values";
 
 import type { Doc } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
 import { canBrowseService, tenantBySlug } from "./lib/tenant";
+import { answeringAccount, shownToCustomers } from "./lib/openToCustomers";
 
 /**
  * What search engines and link previews see: the public facts of a listing (title, description,
@@ -15,13 +15,6 @@ import { canBrowseService, tenantBySlug } from "./lib/tenant";
 const SITEMAP_LIMIT = 200;
 
 const kind = v.union(v.literal("resort"), v.literal("restaurant"), v.literal("guide"));
-
-async function listedGuide(ctx: QueryCtx, g: Doc<"guides">) {
-  if (!g.visible || !guideListable(g)) return null;
-  const profile = await ctx.db.get("profiles", g.profileId);
-  if (!profile || profile.tenantId !== g.tenantId || profile.suspended || !profile.roles.includes("guide")) return null;
-  return profile;
-}
 
 const photo = (ctx: QueryCtx, id: Doc<"resorts">["profilePhotoId"]) => (id ? ctx.storage.getUrl(id) : Promise.resolve(null));
 
@@ -48,7 +41,7 @@ export const listing = query({
     if (args.kind === "restaurant") {
       const id = ctx.db.normalizeId("restaurants", args.id);
       const r = id ? await ctx.db.get("restaurants", id) : null;
-      if (!r || r.tenantId !== tenant._id || !restaurantListable(r) || !(await canBrowseService(ctx, tenant, "restaurants"))) return null;
+      if (!r || r.tenantId !== tenant._id || !(await shownToCustomers(ctx, { kind: "restaurant", doc: r })) || !(await canBrowseService(ctx, tenant, "restaurants"))) return null;
       const demo = r.demoPhoto && /^\/restaurant-demo\/[a-z0-9-]+\.webp$/.test(r.demoPhoto) ? r.demoPhoto : null;
       return {
         kind: "restaurant" as const, name: r.name, description: r.description, stayType: null,
@@ -60,8 +53,9 @@ export const listing = query({
     const id = ctx.db.normalizeId("guides", args.id);
     const g = id ? await ctx.db.get("guides", id) : null;
     if (!g || g.tenantId !== tenant._id || !(await canBrowseService(ctx, tenant, "guides"))) return null;
-    const profile = await listedGuide(ctx, g);
-    if (!profile) return null;
+    const listing = { kind: "guide", doc: g } as const;
+    const profile = await answeringAccount(ctx, listing);
+    if (!profile || !(await shownToCustomers(ctx, listing))) return null;
     return {
       kind: "guide" as const, name: profile.name, description: g.bio, stayType: null,
       image: null, address: null, phone: null, category: g.specialties.join(", ") || null,
@@ -91,10 +85,10 @@ export const sitemap = query({
     const guideRows = guides
       ? await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(SITEMAP_LIMIT)
       : [];
-    const listedGuides = await Promise.all(guideRows.map(async (g) => ((await listedGuide(ctx, g)) ? g._id : null)));
+    const listedGuides = await Promise.all(guideRows.map(async (g) => ((await shownToCustomers(ctx, { kind: "guide", doc: g })) ? g._id : null)));
     return {
       resorts: resortRows.map((r) => r._id),
-      restaurants: restaurantRows.filter(restaurantListable).map((r) => r._id),
+      restaurants: restaurantRows.map((r) => r._id),
       guides: listedGuides.filter((id) => id !== null),
     };
   },

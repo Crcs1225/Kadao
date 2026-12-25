@@ -1,35 +1,32 @@
 import { api } from '@kadao/backend/api';
-import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { router } from 'expo-router';
-import { Banknote, Clock, MapPin, Power, ShieldCheck } from 'lucide-react-native';
-import { useState } from 'react';
+import { Banknote, MapPin, Power, ShieldCheck } from 'lucide-react-native';
 import { Alert, Linking, View } from 'react-native';
 
-import { Avatar, Badge, Button, Card, Chip, ErrorText, Input, Label, LargeTitleScreen, Loading, RatingPill, Screen, StatHero, Text } from '@/components/ui';
+import { Avatar, Badge, Button, Card, ErrorText, Label, LargeTitleScreen, Loading, RatingPill, Screen, StatHero, Text } from '@/components/ui';
 import { ContactButtons } from '@/features/booking/contact-buttons';
 import { TripMap } from '@/features/booking/trip-map';
 import { useSession } from '@/lib/auth';
 import { errorMessage, peso, pesoExact } from '@/lib/format';
-import { translate, useLanguage, useT, type Lang } from '@/lib/i18n';
+import { useT } from '@/lib/i18n';
 import { forgetThisPhone } from '@/lib/push';
 import { useProfile } from '@/lib/session';
 import { whenLabel } from '@/lib/time';
-import { dayText, TRIP_LABEL } from '@kadao/core';
+import { papersNotice, TRIP_LABEL } from '@kadao/core';
 
 import { useOnline } from '@/features/offline/outbox';
 import { TripSteps } from '@/features/offline/trip-steps';
 import { WaitingNote } from '@/features/offline/waiting-note';
 
 import { useDriverHome, useDriverTracking } from './driver-runtime';
-import { ExtrasControls } from './extras-controls';
+import { ExtrasControls, OvertimeControls } from './extras-controls';
 import { whereAmI } from './here';
 import { ChatButton } from '@/features/chat/chat-button';
 import { useSubmit } from '@kadao/ui/use-submit';
 
-type Overtime = { minutesPastCutoff: number; extraStop: string | null; amount: number; status: 'proposed' | 'confirmed' | 'declined' } | null;
 
 /** A pending application or a suspension gets an explanation instead of the dashboard. */
 export function DriverHomeScreen() {
@@ -67,73 +64,6 @@ export function DriverHomeScreen() {
   );
 }
 
-/** D-07: add time past the cutoff (optionally one more stop). The tourist must confirm it in their app. */
-function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<'bookings'>; overtime: Overtime; cutoff: string }) {
-  const propose = useMutation(api.tours.proposeOvertime);
-  const t = useT();
-  const [minutes, setMinutes] = useState(60);
-  const [stop, setStop] = useState('');
-  const [open, setOpen] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  if (overtime?.status === 'confirmed') {
-    return (
-      <View className="rounded-2xl bg-primary-soft p-3">
-        <Text weight="bold" className="text-primary">
-          {t('Overtime confirmed: {minutes} min · {amount} cash', { minutes: overtime.minutesPastCutoff, amount: pesoExact(overtime.amount) })}
-        </Text>
-      </View>
-    );
-  }
-  if (overtime?.status === 'proposed' && !open) {
-    return (
-      <View className="gap-1 rounded-2xl bg-warning-soft p-3">
-        <Text weight="bold" className="text-warning">
-          {t('Waiting for the tourist to confirm {amount}', { amount: pesoExact(overtime.amount) })}
-        </Text>
-        <Text className="text-xs text-muted">{t('Do not add the time until they confirm in their app.')}</Text>
-      </View>
-    );
-  }
-  if (!open) {
-    return (
-      <View className="gap-2">
-        {overtime?.status === 'declined' ? <Text className="text-xs text-danger">{t('The tourist declined the extra time. Finish by {cutoff}.', { cutoff })}</Text> : null}
-        <Button title={t('Add time / one more stop')} variant="outline" icon={<Clock size={16} color={colors.ink} />} onPress={() => setOpen(true)} />
-      </View>
-    );
-  }
-  return (
-    <View className="gap-3 rounded-2xl border border-line p-3">
-      <Label>{t('Minutes past {cutoff}', { cutoff })}</Label>
-      <View className="flex-row flex-wrap gap-2">
-        {[30, 60, 90, 120].map((m) => (
-          <Chip key={m} label={`${m} min`} selected={m === minutes} onPress={() => setMinutes(m)} />
-        ))}
-      </View>
-      <Input icon={<MapPin size={18} color={colors.faint} />} placeholder={t('Extra stop (optional)')} value={stop} onChangeText={setStop} maxLength={80} />
-      <ErrorText>{error}</ErrorText>
-      <View className="flex-row gap-2">
-        <Button title={t('Cancel')} variant="ghost" className="flex-1" onPress={() => setOpen(false)} />
-        <Button
-          title={t('Ask the tourist')}
-          className="flex-1"
-          loading={pending}
-          onPress={() => {
-            setPending(true);
-            setError(null);
-            propose({ bookingId, minutesPastCutoff: minutes, extraStop: stop.trim() || null })
-              .then(() => setOpen(false))
-              .catch((e: unknown) => setError(errorMessage(e)))
-              .finally(() => setPending(false));
-          }}
-        />
-      </View>
-    </View>
-  );
-}
-
 /** Draft 09 — Driver Dashboard, adapted to rotation: one offer at a time, queue position, skips. */
 function DriverHome() {
   const home = useDriverHome();
@@ -145,7 +75,6 @@ function DriverHome() {
   const markArrived = useMutation(api.dispatch.markArrived);
   const markNoShow = useMutation(api.dispatch.markNoShow);
   const t = useT();
-  const { lang } = useLanguage();
   const { state: tracking, ask: askLocation } = useDriverTracking();
   const details = useQuery(api.me.details, {});
 
@@ -164,12 +93,13 @@ function DriverHome() {
   }
 
   const { driver, trip } = home;
+  const notice = papersNotice(home.papers, t);
 
   return (
     <LargeTitleScreen title={t('Duty')}>
-      {papersNotice(home.papers, lang) ? (
-        <View className={`mx-6 mb-4 rounded-2xl p-4 ${papersNotice(home.papers, lang)!.urgent ? 'bg-danger-soft' : 'bg-warning-soft'}`}>
-          <Text weight="semibold" className={papersNotice(home.papers, lang)!.urgent ? 'text-danger' : ''}>{papersNotice(home.papers, lang)!.text}</Text>
+      {notice ? (
+        <View className={`mx-6 mb-4 rounded-2xl p-4 ${notice.urgent ? 'bg-danger-soft' : 'bg-warning-soft'}`}>
+          <Text weight="semibold" className={notice.urgent ? 'text-danger' : ''}>{notice.text}</Text>
         </View>
       ) : null}
 
@@ -341,16 +271,4 @@ function Stat({ label, value }: { label: string; value: string }) {
       </Text>
     </View>
   );
-}
-
-/** R-07: what to tell the driver about their license and OR/CR, or null when nothing is due soon. */
-function papersNotice(p: { state: "missing" | "valid" | "expiring" | "expired"; first: { paper: "license" | "registration"; expiresOn: string; daysLeft: number } | null }, lang: Lang) {
-  const t = (text: string, vars?: Record<string, string | number>) => translate(lang, text, vars);
-  const paper = p.first ? (p.first.paper === "license" ? t("driver's license") : t("vehicle OR/CR")) : "";
-  if (p.state === "expired") return { urgent: true, text: t("Your {paper} expired on {date}. You won't get offers until you show the renewed {paper} to Kadao.", { paper, date: dayText(p.first!.expiresOn, true) }) };
-  if (p.state === "expiring") {
-    const when = p.first!.daysLeft === 0 ? t("today") : p.first!.daysLeft === 1 ? t("tomorrow") : t("in {days} days", { days: p.first!.daysLeft });
-    return { urgent: false, text: t("Your {paper} expires {when} ({date}). Renew it and show it to Kadao to keep getting offers.", { paper, when, date: dayText(p.first!.expiresOn, true) }) };
-  }
-  return null;
 }

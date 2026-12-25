@@ -18,6 +18,7 @@ import { assertNoOpenInvite, sameName } from "./listingAdmin";
 import { attachOwnedUpload } from "./media";
 import { partnerKind } from "./schema";
 import { requireInTown } from "./lib/town";
+import { restaurantOf } from "./lib/ownRestaurant";
 
 /**
  * Applying to work with Kadao (owner, 2026-12-10). Anyone signed in fills in the form for a driver, guide,
@@ -49,7 +50,7 @@ async function isPartner(ctx: QueryCtx, me: Doc<"profiles">, kind: PartnerKind) 
     return record !== null && record.status !== "rejected";
   }
   if (kind === "resort") return (await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", me.tenantId).eq("ownerId", me._id)).first()) !== null;
-  return (await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first()) !== null;
+  return (await restaurantOf(ctx, me._id)) !== null;
 }
 
 const applicationsOf = (ctx: QueryCtx, profileId: Id<"profiles">) =>
