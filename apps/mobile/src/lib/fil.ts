@@ -443,6 +443,7 @@ export const FIL: Record<string, string> = {
   "For your safety, pay to a new account waits 48 hours after a change, and Kadao is told.": "Para sa kaligtasan mo, 48 oras bago makatanggap ang bagong account pagkatapos magpalit, at aabisuhan ang Kadao.",
   "Forgot password": "Nakalimutan ang password",
   "Forgot password?": "Nakalimutan ang password?",
+  "Your driver is late, so cancelling is free: you get everything back.": "Huli ang driver mo, kaya libre ang pagkansela: maibabalik ang lahat.",
   "Free cancellation until {when}: you get everything back.": "Libre ang pagkansela hanggang {when}: maibabalik ang lahat.",
   "Free skips keep your place; after that you move to the back": "Hindi ka mawawalan ng puwesto sa libreng skip; pagkaubos, mapupunta ka sa hulihan",
   "Free skips": "Libreng skip",

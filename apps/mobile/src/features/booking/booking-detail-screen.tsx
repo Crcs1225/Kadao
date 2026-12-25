@@ -286,7 +286,9 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
             <Label>{t('If you cancel')}</Label>
             {charterCancel ? (
               <Text className="text-sm text-muted">
-                {charterCancel.free
+                {charterCancel.late
+                  ? t('Your driver is late, so cancelling is free: you get everything back.')
+                  : charterCancel.free
                   ? t('Free cancellation until {when}: you get everything back.', { when: pickupTimeLabel(charterCancel.freeUntil) })
                   : t('Cancelling now: your driver keeps {driver} and Kadao keeps its {kadao} fee. The rest goes back to you.', { driver: pesoExact(charterCancel.driverFee), kadao: pesoExact(charterCancel.kadaoKeeps) })}
               </Text>

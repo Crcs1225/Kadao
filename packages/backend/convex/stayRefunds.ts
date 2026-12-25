@@ -11,6 +11,9 @@ import { addNotification, notifyBooking } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { dayRange, formatPesoExact } from "@kadao/core";
 import { requireInTown } from "./lib/town";
+import { withdrawOffers } from "./lib/booking";
+import { dispatchWaiting, notifyDriver } from "./lib/dispatch";
+import { pickupCancelled } from "./lib/resortPickup";
 
 /**
  * Q22 (decided 2026-11-30): a paid stay deposit goes back to the guest only when the guest asks
@@ -108,6 +111,20 @@ async function openRequest(ctx: MutationCtx, requestId: Id<"stayRefundRequests">
   return { me, r, stay };
 }
 
+/** The guest is not coming: the pick-up the place booked for them is called off, unless they are already on the way. */
+async function cancelStayPickup(ctx: MutationCtx, stay: Doc<"resortBookings">) {
+  const booking = stay.pickupBookingId ? await ctx.db.get("bookings", stay.pickupBookingId) : null;
+  if (!booking || (booking.status !== "offering" && booking.status !== "accepted")) return;
+  const driver = booking.driverId ? await ctx.db.get("drivers", booking.driverId) : null;
+  await ctx.db.patch("bookings", booking._id, { status: "cancelled", driverId: null });
+  await withdrawOffers(ctx, booking);
+  const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
+  if (location) await ctx.db.delete("liveTripLocations", location._id);
+  await pickupCancelled(ctx, booking, { stayCancelled: true });
+  if (driver) await notifyDriver(ctx, driver, "Trip cancelled", `Pick-up ${booking.tripCode} was cancelled: the guest's stay was cancelled. Go online again for your next trip.`, booking._id);
+  await dispatchWaiting(ctx, booking.terminalId);
+}
+
 /**
  * Approve: the stay is cancelled and the room freed. Without `amount`, the whole charge goes back
  * (deposit and Kadao's fee). With `amount` (part of the deposit, in centavos), only that goes back
@@ -138,6 +155,7 @@ export const approve = idempotentMutation("stayRefunds.approve", {
       await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "stay_refund.approved_partial", entity: "stayRefundRequests", entityId: r._id, detail: `${refund.toMethod} to ${refund.method}, ${refund.toBusiness} to the place. ${note}` });
     }
     await ctx.db.patch("stayRefundRequests", r._id, { status: "approved", decidedBy: me._id, decidedAt: Date.now(), note, amount: total });
+    await cancelStayPickup(ctx, stay);
     await ctx.db.patch("resortBookings", stay._id, { status: "cancelled" });
     return null;
   },

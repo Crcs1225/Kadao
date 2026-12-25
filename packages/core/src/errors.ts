@@ -233,7 +233,7 @@ const MESSAGES: Record<string, string> = {
   invalid_refund_reason: "Tell us why in a sentence or two (at least 10 characters).",
   invalid_reply: "Keep the reply between 2 and 600 characters.",
   invalid_restaurant_location: "Put the pin on the restaurant, in the Philippines.",
-  invalid_resort_location: "Enter valid latitude and longitude for the resort pickup point.",
+  invalid_resort_location: "The pickup point must be in the Philippines. Check the latitude and longitude.",
   invalid_restaurant: "Check the restaurant details: name, cuisine, address and opening hours are required.",
   invalid_return_time: "Pick a return time at least 30 minutes after the first pickup, the same day.",
   invalid_ride_place: "Enter the place name and put its pin on the map, in the Philippines.",

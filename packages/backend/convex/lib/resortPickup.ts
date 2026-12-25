@@ -5,7 +5,7 @@ import type { MutationCtx } from "../_generated/server";
 import { addNotification } from "./notifications";
 
 /** A resort's guest pick-up was cancelled: the resort is told and can ask for another one. */
-export async function pickupCancelled(ctx: MutationCtx, booking: Doc<"bookings">) {
+export async function pickupCancelled(ctx: MutationCtx, booking: Doc<"bookings">, { stayCancelled = false } = {}) {
   if (!booking.requestedByResortId) return;
   const stay = await ctx.db.query("resortBookings").withIndex("by_touristId", (q) => q.eq("touristId", booking.touristId)).order("desc")
     .filter((q) => q.eq(q.field("pickupBookingId"), booking._id)).first();
@@ -14,7 +14,7 @@ export async function pickupCancelled(ctx: MutationCtx, booking: Doc<"bookings">
   if (!resort?.ownerId) return;
   await addNotification(ctx, {
     tenantId: booking.tenantId, profileId: resort.ownerId, title: "Guest pick-up cancelled",
-    body: `Pick-up ${booking.tripCode} was cancelled before a driver picked up your guest. You are not charged. You can ask for another pick-up.`,
+    body: `Pick-up ${booking.tripCode} was cancelled before a driver picked up your guest. You are not charged.${stayCancelled ? "" : " You can ask for another pick-up."}`,
   });
 }
 

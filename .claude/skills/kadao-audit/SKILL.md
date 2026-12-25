@@ -33,10 +33,13 @@ Goal: a list of real bugs, each proven by a test that failed first, then fixed. 
 - A step that needs a scan or a tap by two people: what if the first happened and the second was forgotten? Is the money released some other way?
 - Does anything wait forever (unpaid, accepted, in progress, requested)? Who is alerted?
 - Do versions scheduled for later survive a change published today?
+- Does a job that cancels or punishes still run after the visit, stay or event has begun? A payment confirmed after its order or event is over: who gets the money, and who is blamed?
 
 **State handed over**
 - When a driver, owner or request is replaced, which fields belong to the old one (arrival, payout account, linked booking, used promo)?
-- Does a switch of role or a suspension drop more than it should?
+- Does a switch of role or a suspension drop more than it should? Can a suspended person still call for help (SOS)?
+- Two buttons that do the same thing (Cancel and "driver is late", Set roles and Remove access): do both follow the same rule and the same price?
+- When a booking is cancelled, what hangs on it (a pick-up, a return ride)?
 - When two flows create the same thing (staff add a listing, an application is approved), does the second one find the first?
 - A paper checked in one flow: is it on file for the rule in the other flow that needs it?
 

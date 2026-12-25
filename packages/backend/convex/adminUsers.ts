@@ -485,15 +485,8 @@ export const removeInvitedRole = mutation({
     if (actorGrant?.grantedRole && invite.actorId !== actor._id) throw new ConvexError({ code: "forbidden" });
     const target = await ctx.db.get("profiles", invite.acceptedBy);
     requireInTown(target, actor, "invite_unavailable");
-    if (invite.role === "driver" && target.activeRole === "driver") {
-      const driver = await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", target._id)).unique();
-      if (driver?.tenantId === actor.tenantId) {
-        if ((await activeBookingForDriver(ctx, driver._id))?.status === "in_progress") {
-          throw new ConvexError({ code: "account_driver_on_trip" });
-        }
-        await takeDriverOffDuty(ctx, driver);
-      }
-    }
+    // The same rule as setRoles: nobody is left waiting for a guide, a driver or a place without an owner.
+    if (target.roles.includes(invite.role)) await requireRoleFree(ctx, target, invite.role);
     const roles = target.roles.filter((role) => role !== invite.role);
     if (!roles.length) roles.push("tourist");
     const activeRole = target.activeRole === invite.role ? (roles.includes("tourist") ? "tourist" : roles[0]!) : target.activeRole;

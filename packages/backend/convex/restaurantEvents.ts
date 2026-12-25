@@ -262,6 +262,12 @@ export async function payEvent(ctx: MutationCtx, me: Doc<"profiles">, e: Doc<"re
     });
     if (result.status === "failed") return { status: "failed" as const };
     await ctx.db.patch("restaurantEvents", e._id, { chargeId: result.chargeId });
+    if (e.completedAt !== undefined) {
+      // A QR payment confirmed after the place closed the event: the event is over, so the deposit is the place's now.
+      await releaseToBusiness(ctx, result.chargeId);
+      await notifyBooking(ctx, e.tenantId, r.ownerId, "Event deposit paid", `${e.occasion} on ${dayText(e.date)}: Kadao confirmed the deposit after the event. It is in your next payout.`);
+      return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
+    }
     const { restaurants } = await configToday(ctx, e.tenantId);
     await ctx.scheduler.runAt(Date.parse(`${e.date}T23:59:00+08:00`) + restaurants.eventSettleDays * DAY_MS, internal.restaurantEvents.settleDeposit, { eventId: e._id });
     await notifyBooking(ctx, e.tenantId, r.ownerId, "Event deposit paid", `${e.occasion} on ${dayText(e.date)} at ${clockLabel(e.time)}: the deposit is paid. It is released to you once the event is done.`);

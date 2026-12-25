@@ -1,4 +1,4 @@
-import { customerMayCancel, mayFinishWithoutScan, needsCheckInScan, dayRange, isTrusted, partnerMayCancel, quoteStayTotal, serviceFee, verificationTier } from "@kadao/core";
+import { customerMayCancel, inServiceArea, mayFinishWithoutScan, needsCheckInScan, dayRange, isTrusted, partnerMayCancel, quoteStayTotal, serviceFee, verificationTier } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -20,7 +20,7 @@ import { terminalPlace } from "./lib/rideRoutes";
 import { notifyBooking } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { requireInTown, requireNotAboutMe, requireNotMyListing } from "./lib/town";
-import { assertFewOpenRequests, assertStay, bookingContact, bookingPromotions, findStayRoom, nights, ownResort, payStay, presentGuestStay, presentOwnerStay, presentStay, presentStayReview, promotionQuote, reviewableStay, stayAnswerBy, stayFacts, stayPayBy } from "./lib/stays";
+import { assertFewOpenRequests, assertStay, bookingContact, bookingPromotions, findStayRoom, nights, ownResort, payStay, presentGuestStay, presentOwnerStay, presentStay, presentStayReview, promotionQuote, reviewableStay, closedByScan, stayAnswerBy, stayFacts, stayPayBy } from "./lib/stays";
 import { cancelReason, partnerLetDown } from "./lib/reliability";
 import { storePhotos } from "./media";
 import { payDeadlinePassed } from "./lib/deadlines";
@@ -194,6 +194,12 @@ export const expireUnpaidStay = internalMutation({
   handler: async (ctx, { resortBookingId }) => {
     const b = await ctx.db.get("resortBookings", resortBookingId);
     if (!b || b.status !== "confirmed" || b.chargeId || b.completedAt !== undefined || !b.stayQuote || b.manualGuest) return null;
+    // From the check-in day the guest may already be there: they pay the place directly, and only the place knows if they came.
+    if (b.checkIn <= localDate(Date.now())) {
+      const place = await ctx.db.get("resorts", b.resortId);
+      if (place?.ownerId) await notifyBooking(ctx, b.tenantId, place.ownerId, "Deposit not paid online", `${dayRange(b.checkIn, b.checkOut)}: the guest did not pay the deposit in time. If they came, collect the full price yourself. If not, cancel the stay to free the dates.`);
+      return null;
+    }
     const { stays } = await configToday(ctx, b.tenantId);
     if (!(await payDeadlinePassed(ctx, b._id, stayPayBy(b, stays.payWithinHours), (at) => ctx.scheduler.runAt(at, internal.resorts.expireUnpaidStay, { resortBookingId })))) return null;
     await ctx.db.patch("resortBookings", b._id, { status: "cancelled" });
@@ -230,8 +236,7 @@ export const setLocation = mutation({
   returns: v.null(),
   handler: async (ctx, { location }) => {
     const { resort } = await ownResort(ctx);
-    if (location && (!Number.isFinite(location.lat) || !Number.isFinite(location.lng)
-        || Math.abs(location.lat) > 90 || Math.abs(location.lng) > 180)) {
+    if (location && !inServiceArea(location.lat, location.lng)) {
       throw new ConvexError({ code: "invalid_resort_location" });
     }
     await ctx.db.patch("resorts", resort._id, { location: location ?? undefined });
@@ -365,6 +370,12 @@ export const cancelByPlace = mutation({
     const asked = await openStayRefund(ctx, stay._id);
     if (asked && refund) await ctx.db.patch("stayRefundRequests", asked._id, { status: "approved", decidedBy: me._id, decidedAt: Date.now(), note: reason, amount: refund.toMethod + refund.toCredit });
     await ctx.db.patch("resortBookings", stay._id, { status: "cancelled", closed: { by: "partner", reason } });
+    // The guest never paid the deposit and the check-in day is over: the place let nobody down.
+    if (stay.checkIn < localDate(Date.now())) {
+      await notifyBooking(ctx, stay.tenantId, stay.touristId, "Stay closed: deposit not paid", `${resort.name} closed your stay ${dayRange(stay.checkIn, stay.checkOut)}: ${reason} You paid nothing to Kadao.`);
+      await audit(ctx, { tenantId: stay.tenantId, actorId: me._id, action: "stay.closed_unpaid", entity: "resortBookings", entityId: stay._id, detail: reason });
+      return null;
+    }
     await partnerLetDown(ctx, { tenantId: stay.tenantId, partner: { kind: "resort", id: resort._id }, name: resort.name, type: "cancelled", table: "resortBookings", booking: stay._id, log: { actorId: me._id, detail: reason }, notices: [
       { to: stay.touristId, title: "The place cancelled your stay", body: `${resort.name} cancelled ${dayRange(stay.checkIn, stay.checkOut)}: ${reason}${refund ? ` ${refundSentence(refund)}` : ""}` },
     ] });
@@ -416,7 +427,7 @@ export async function finishStay(ctx: MutationCtx, stay: Doc<"resortBookings">, 
   // The admin decides an open refund request first (the deposit must still be there to give back).
   if (await openStayRefund(ctx, stay._id)) throw new ConvexError({ code: "stay_refund_pending" });
   // An admin completes a stay the place forgot to scan, after checking with the guest (checkIns.completeUnscannedStay).
-  if (stay.touristId && needsCheckInScan(stay.checkIn) && !byAdmin) {
+  if (closedByScan(stay) && !byAdmin) {
     if (stay.checkedInAt === undefined) throw new ConvexError({ code: "check_in_scan_required" });
     // The check-out scan closes it; a guest who left without it (dawn departure, dead phone) must not lock the place's
     // money, so from the day after check-out the place may close it (the arrival scan proved the stay).

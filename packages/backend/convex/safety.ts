@@ -45,7 +45,8 @@ export const logSos = mutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const me = await requireProfile(ctx);
+    // Help comes first: a suspended account, or one still being set up, can always call for it.
+    const me = await requireProfile(ctx, { allowSuspended: true, allowPendingOnboarding: true });
     const { clientEventId } = args;
     if (clientEventId !== undefined) {
       if (clientEventId.length < 8 || clientEventId.length > 80) throw new ConvexError({ code: "invalid_event_id" });

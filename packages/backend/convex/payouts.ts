@@ -25,6 +25,8 @@ import { ownRestaurant } from "./lib/ownRestaurant";
 
 /** Rows read per bucket: charges and deductions since the last payout, and shares still held. */
 const MAX_OPEN_ROWS = 1000;
+/** Businesses of each kind on the Payouts page. */
+const MAX_BUSINESSES = 1000;
 export const businessRef = v.union(
   v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") }),
   v.object({ kind: v.literal("resort"), id: v.id("resorts") }),
@@ -186,10 +188,12 @@ export const overview = query({
   args: {},
   handler: async (ctx) => {
     const me = await requirePermission(ctx, "payout:manage");
+    // Free listings (no owner) earn nothing here, and a town has many: they must not push out a place that is owed money.
+    // An owner is taken off a listing only once everything is paid (listingAdmin.removeOwner).
     const businesses: Business[] = await Promise.all([
-      ...(await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId)).take(200)).map((doc) => asBusiness(ctx, { kind: "restaurant", doc })),
-      ...(await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).take(200)).map((doc) => asBusiness(ctx, { kind: "resort", doc })),
-      ...(await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId)).take(200)).map((doc) => asBusiness(ctx, { kind: "guide", doc })),
+      ...(await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId)).filter((q) => q.neq(q.field("ownerId"), null)).take(MAX_BUSINESSES)).map((doc) => asBusiness(ctx, { kind: "restaurant", doc })),
+      ...(await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", me.tenantId).gt("ownerId", null)).take(MAX_BUSINESSES)).map((doc) => asBusiness(ctx, { kind: "resort", doc })),
+      ...(await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId)).take(MAX_BUSINESSES)).map((doc) => asBusiness(ctx, { kind: "guide", doc })),
     ]);
     const rows = [];
     for (const b of businesses) {

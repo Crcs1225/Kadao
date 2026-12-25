@@ -1,4 +1,4 @@
-import { canCloseOrder, mayServeWithoutScan, canRecordNoShow, canStartCooking, CheckoutInputError, countOf, clockLabel, customerMayCancel, dayText, DEFAULT_FULFILLMENT, inServiceArea, LOCATION_SEND, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder, serviceFee } from "@kadao/core";
+import { canCloseOrder, mayServeWithoutScan, canRecordNoShow, canStartCooking, CheckoutInputError, countOf, clockLabel, customerMayCancel, dayText, DEFAULT_FULFILLMENT, inServiceArea, LOCATION_SEND, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder, serviceFee, timeToAnswerOrder } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -206,6 +206,12 @@ export async function payOrder(ctx: MutationCtx, me: Doc<"profiles">, o: Doc<"re
       method: args.method, businessShare, kadaoFee, code: o.code, simulateFailure: args.simulateFailure, manual: args.manual,
     });
     if (result.status === "failed") return { status: "failed" as const };
+    // Confirmed by staff too late: back to the customer at once, and the restaurant is not blamed for not answering.
+    if (args.manual && !timeToAnswerOrder(at, now)) {
+      await ctx.db.patch("restaurantOrders", o._id, { chargeId: result.chargeId });
+      await endOrder(ctx, { ...o, chargeId: result.chargeId }, { how: "confirmed_too_late" });
+      return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
+    }
     const respondBy = Math.min(now + rules.respondMinutes * MIN_MS, at);
     await ctx.db.patch("restaurantOrders", o._id, { status: "requested", chargeId: result.chargeId, respondBy });
     await ctx.scheduler.runAt(respondBy, internal.restaurantOrders.expireUnanswered, { orderId: o._id });
