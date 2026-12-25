@@ -1,13 +1,12 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 
-import { anonymous, api, passBotCheck } from "../lib/convex";
+import { anonymous, passwordSignIn } from "../lib/convex";
 import { passwordFor, STAFF_PASSWORD, STAFF_USERNAMES } from "../lib/env";
 
 /** Why this demo account cannot be used on this deployment, or null if it can. */
 export async function unavailable(username: string): Promise<string | null> {
   if (STAFF_USERNAMES.has(username) && !STAFF_PASSWORD) return "KADAO_E2E_STAFF_PASSWORD is not set";
-  await passBotCheck(anonymous(), username);
-  const result = await anonymous().mutation(api.auth.signInWithUsernamePassword, { username, password: passwordFor(username) });
+  const result = await passwordSignIn(anonymous(), username);
   if (result.status === "complete") return null;
   if (result.userError.error === "USER_NOT_FOUND") return `There is no ${username} demo login on this deployment (npx convex run seed:demoAccounts)`;
   throw new Error(`Sign-in as ${username} failed: ${JSON.stringify(result.userError)}`);
@@ -19,8 +18,22 @@ export async function signedInPage(browser: Browser, username: string): Promise<
   await page.goto("/sign-in?staff=1");
   await page.getByLabel("Email or username").fill(username);
   await page.getByLabel("Password", { exact: true }).fill(passwordFor(username));
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).not.toHaveURL(/\/sign-in/, { timeout: 45_000 });
+  const limited = page.getByText(/Too many attempts\. Try again in \d+ s\./);
+  for (let attempt = 1; ; attempt++) {
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    const outcome = await Promise.race([
+      page.waitForURL((url) => !url.pathname.startsWith("/sign-in"), { timeout: 45_000 }).then(() => "in" as const, () => "stuck" as const),
+      limited.waitFor({ timeout: 45_000 }).then(() => "limited" as const, () => "stuck" as const),
+    ]);
+    if (outcome !== "limited" || attempt === 3) break;
+    // The demo accounts are shared by all tests: wait as long as the page says, then try again.
+    const seconds = Number(/(\d+) s\./.exec((await limited.textContent()) ?? "")?.[1] ?? 15);
+    await page.waitForTimeout((Math.min(seconds, 30) + 1) * 1000);
+    await page.reload();
+    await page.getByLabel("Email or username").fill(username);
+    await page.getByLabel("Password", { exact: true }).fill(passwordFor(username));
+  }
+  await expect(page).not.toHaveURL(/\/sign-in/);
   return page;
 }
 

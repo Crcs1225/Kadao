@@ -70,9 +70,11 @@ test.describe("admin tools", () => {
     const [tourist, admin] = [await signIn("tourist"), await signIn("admin")];
     let bookingId: Id<"bookings"> | undefined;
     for (const b of (await tourist.query(api.bookings.mine, {})).filter((x) => x.status === "completed")) {
-      if ((await tourist.query(api.bookings.get, { bookingId: b._id })).canReport) { bookingId = b._id; break; }
+      // One report of each kind per trip, so earlier runs may have used up this trip.
+      const { canReport, myReports } = await tourist.query(api.bookings.get, { bookingId: b._id });
+      if (canReport && !myReports.some((r) => r.category === "lost_item")) { bookingId = b._id; break; }
     }
-    test.skip(!bookingId, "No completed trip without a report on staging");
+    test.skip(!bookingId, "No completed trip without a lost-item report on staging");
     const text = `Staging test ${retryKey("umbrella")}`;
     await tourist.action(api.safety.submitReport, { bookingId: bookingId!, category: "lost_item", text });
     const row = (await admin.query(api.adminReports.reports, {})).find((r) => r.text === text)!;
