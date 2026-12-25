@@ -26,8 +26,9 @@ export async function passwordSignIn(client: ConvexHttpClient, username: string)
     await passBotCheck(client, username);
     const result = await client.mutation(api.auth.signInWithUsernamePassword, { username, password: passwordFor(username) });
     if (result.status === "complete" || attempt === 3) return result;
-    if (result.userError.error !== "RATE_LIMITED") return result;
-    await new Promise((done) => setTimeout(done, Math.min(result.userError.retryAfterMs, 30_000) + 1_000));
+    const { userError } = result;
+    if (userError.error !== "RATE_LIMITED") return result;
+    await new Promise((done) => setTimeout(done, Math.min(userError.retryAfterMs, 30_000) + 1_000));
   }
 }
 
