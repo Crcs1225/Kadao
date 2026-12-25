@@ -96,6 +96,13 @@ Decisions (2026-12-14):
 - TC-G-03-02 [auto] Given an invite linked to a request is accepted, then the request is Account made.
 - TC-G-03-03 [auto] Given the linked invite expires, then the request is Called back with "Invite expired".
 
+**Someone who already has an account** (2026-12-26): a new or called-back request shows the town's accounts with the same
+mobile number or email. The number is only typed by the person, so it is a hint: after calling, the super admin gives that
+account the role, which closes the request. A new driver or guide gets a notice that opens their form.
+
+- TC-G-03-04 [auto] Given an account with the request's number or email, then admins see it; only a super admin can give the role.
+- TC-G-03-05 [auto] Given a new driver or guide role without checked papers, then the notice names the buttons and opens the form.
+
 ## G-04 Email monitoring and budget
 
 **AC**

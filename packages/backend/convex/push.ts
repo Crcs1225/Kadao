@@ -55,7 +55,7 @@ export const toSend = internalQuery({
     const n = await ctx.db.get("notifications", notificationId);
     if (!n) return null;
     const tokens = await ctx.db.query("pushTokens").withIndex("by_profileId", (q) => q.eq("profileId", n.profileId)).take(MAX_PHONES);
-    return { title: n.title, body: n.body, bookingId: n.bookingId, chat: n.chat ?? null, staffQueue: n.staffQueue ?? null, rideRequest: n.rideRequest ?? null, tokens: tokens.map((t) => t.token) };
+    return { title: n.title, body: n.body, bookingId: n.bookingId, chat: n.chat ?? null, staffQueue: n.staffQueue ?? null, rideRequest: n.rideRequest ?? null, partnerForm: n.partnerForm ?? null, tokens: tokens.map((t) => t.token) };
   },
 });
 
@@ -80,7 +80,7 @@ export const send = internalAction({
     if (!notice || notice.tokens.length === 0) return null;
     const messages = notice.tokens.map((to) => ({
       to, title: notice.title, body: notice.body, sound: "default", priority: "high", channelId: "default",
-      data: { ...(notice.rideRequest ? { rideRequest: notice.rideRequest } : {}), ...(notice.staffQueue ? { staffQueue: notice.staffQueue } : {}), ...(notice.bookingId ? { bookingId: notice.bookingId } : {}), ...(notice.chat ? { chatKind: notice.chat.kind, chatId: notice.chat.id } : {}) },
+      data: { ...(notice.partnerForm ? { partnerForm: notice.partnerForm } : {}), ...(notice.rideRequest ? { rideRequest: notice.rideRequest } : {}), ...(notice.staffQueue ? { staffQueue: notice.staffQueue } : {}), ...(notice.bookingId ? { bookingId: notice.bookingId } : {}), ...(notice.chat ? { chatKind: notice.chat.kind, chatId: notice.chat.id } : {}) },
     }));
     await toExpo(ctx, messages);
     return null;
