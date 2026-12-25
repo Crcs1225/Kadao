@@ -14,6 +14,7 @@ import { idempotentMutation } from "./lib/idempotency";
 import { addNotification, notifyBooking } from "./lib/notifications";
 import { cancelReason, partnerLetDown } from "./lib/reliability";
 import { requireNotMyListing } from "./lib/town";
+import { takesBookings } from "./lib/openToCustomers";
 
 /**
  * P2-16: event-space inquiries (birthdays, reunions, team dinners). The customer sends the date,
@@ -71,8 +72,7 @@ export const request = idempotentMutation("restaurantEvents.request", {
     const r = await ctx.db.get("restaurants", args.restaurantId);
     if (!r || r.tenantId !== me.tenantId || r.status !== "approved" || !r.ownerId) throw new ConvexError({ code: "restaurant_not_found" });
     requireNotMyListing(me, r.ownerId);
-    const owner = await ctx.db.get("profiles", r.ownerId);
-    if (!r.acceptsEvents || !owner || owner.suspended) throw new ConvexError({ code: "events_unavailable" });
+    if (!r.acceptsEvents || !(await takesBookings(ctx, { kind: "restaurant", doc: r }))) throw new ConvexError({ code: "events_unavailable" });
     const at = eventAt(args.date, args.time);
     const now = Date.now();
     const { restaurants } = await configToday(ctx, r.tenantId);
@@ -249,9 +249,8 @@ export async function eventPayable(ctx: QueryCtx, e: Doc<"restaurantEvents">, op
   if (e.status !== "accepted" || !e.deposit) throw new ConvexError({ code: "deposit_not_due" });
   if (!opts.submittedInTime && e.date <= localDate(Date.now())) throw new ConvexError({ code: "event_deposit_closed" });
   const r = await ctx.db.get("restaurants", e.restaurantId);
-  const owner = r?.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
   // The place must still be on Kadao to take the customer's money.
-  if (!r || r.status !== "approved" || !owner || owner.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
+  if (!r || !(await takesBookings(ctx, { kind: "restaurant", doc: r }))) throw new ConvexError({ code: "restaurant_not_taking_orders" });
   return { r, businessShare: e.deposit, kadaoFee: e.bookingFee ?? 0 };
 }
 

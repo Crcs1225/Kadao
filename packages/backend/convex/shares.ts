@@ -8,6 +8,8 @@ import { canBrowseService } from "./lib/tenant";
 import { purgeDailyCounters, takeDailySlot } from "./lib/dailyCounter";
 import { DAY_MS, localDate } from "./lib/time";
 import { bumpTraffic } from "./lib/traffic";
+import { shownToCustomers, type Listing } from "./lib/openToCustomers";
+import { partnerDoc, partnerName } from "./lib/trust";
 
 /**
  * Shared listing links (G-01, decided 2026-12-14). Links shared from a listing page carry
@@ -52,22 +54,12 @@ export const myCode = mutation({
   },
 });
 
-/** The listing a shared link points to, if it is public in this town. */
-async function listingName(ctx: QueryCtx, tenant: Doc<"tenants">, kind: Kind, id: string): Promise<string | null> {
-  if (kind === "resort") {
-    const rid = ctx.db.normalizeId("resorts", id);
-    const doc = rid ? await ctx.db.get("resorts", rid) : null;
-    return doc && doc.tenantId === tenant._id && (await canBrowseService(ctx, tenant, "stays")) ? doc.name : null;
-  }
-  if (kind === "restaurant") {
-    const rid = ctx.db.normalizeId("restaurants", id);
-    const doc = rid ? await ctx.db.get("restaurants", rid) : null;
-    return doc && doc.tenantId === tenant._id && doc.status === "approved" && (await canBrowseService(ctx, tenant, "restaurants")) ? doc.name : null;
-  }
-  const gid = ctx.db.normalizeId("guides", id);
-  const guide = gid ? await ctx.db.get("guides", gid) : null;
-  if (!guide || guide.tenantId !== tenant._id || guide.status !== "approved" || !(await canBrowseService(ctx, tenant, "guides"))) return null;
-  return (await ctx.db.get("profiles", guide.profileId))?.name ?? null;
+const SERVICE = { resort: "stays", restaurant: "restaurants", guide: "guides" } as const;
+
+/** This town's listing a shared link points to. */
+async function sharedListing(ctx: QueryCtx, tenant: Doc<"tenants">, kind: Kind, id: string): Promise<Listing | null> {
+  const doc = await partnerDoc(ctx, kind, id);
+  return doc && doc.tenantId === tenant._id ? { kind, doc } as Listing : null;
 }
 
 /** Count one visit from a shared link. Quietly ignores repeats and bad input; an unknown code counts without a sharer. */
@@ -77,7 +69,8 @@ export const visit = mutation({
   handler: async (ctx, args) => {
     if (!VISITOR.test(args.visitor) || args.listingId.length > 64) return null;
     const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", args.tenantSlug)).unique();
-    if (!tenant || !(await listingName(ctx, tenant, args.kind, args.listingId))) return null;
+    const listing = tenant && await sharedListing(ctx, tenant, args.kind, args.listingId);
+    if (!tenant || !listing || !(await canBrowseService(ctx, tenant, SERVICE[args.kind])) || !(await shownToCustomers(ctx, listing))) return null;
     const day = localDate(Date.now());
     const today = await ctx.db.query("shareVisits").withIndex("by_visitor_and_day", (q) => q.eq("visitor", args.visitor).eq("day", day)).take(MAX_PER_VISITOR_DAY);
     if (today.length >= MAX_PER_VISITOR_DAY || today.some((row) => row.listingId === args.listingId)) return null;
@@ -120,9 +113,10 @@ export const summary = query({
     return {
       truncated: rows.length > SUMMARY_READ_LIMIT,
       total: Math.min(rows.length, SUMMARY_READ_LIMIT),
-      listings: await Promise.all(top.map(async ([listingId, l]) => ({
-        listingId, kind: l.kind, name: (await listingName(ctx, tenant, l.kind, listingId)) ?? "Removed listing", visits: l.visits, sharers: l.sharers.size,
-      }))),
+      listings: await Promise.all(top.map(async ([listingId, l]) => {
+        const listing = await sharedListing(ctx, tenant, l.kind, listingId);
+        return { listingId, kind: l.kind, name: listing ? await partnerName(ctx, listing.kind, listing.doc) : "Removed listing", visits: l.visits, sharers: l.sharers.size };
+      })),
       sharers: await Promise.all(topSharers.map(async ([profileId, visits]) => {
         const code = (await ctx.db.query("shareCodes").withIndex("by_profileId", (q) => q.eq("profileId", profileId)).first())?.code ?? "—";
         const firstName = (await ctx.db.get("profiles", profileId))?.name.split(/\s+/)[0] ?? "Deleted account";

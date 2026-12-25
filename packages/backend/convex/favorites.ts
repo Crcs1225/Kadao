@@ -6,6 +6,7 @@ import { optionalProfile, requirePermission } from "./lib/auth";
 import { driverPhotoUrl } from "./lib/driverPhoto";
 import { enabledServices } from "./lib/tenant";
 import { driverShortName } from "./touristDrivers";
+import { shownToCustomers } from "./lib/openToCustomers";
 
 /**
  * Favorites of every kind in one place: stays, restaurants, dishes, tours and guides (this table),
@@ -25,13 +26,13 @@ async function favoriteTarget(ctx: QueryCtx, tenantId: Id<"tenants">, kind: Kind
   }
   if (kind === "restaurant") {
     const r = await getSafe(ctx, "restaurants", id);
-    if (!r || r.tenantId !== tenantId || r.status !== "approved") return null;
+    if (!r || r.tenantId !== tenantId || !(await shownToCustomers(ctx, { kind: "restaurant", doc: r }))) return null;
     return { title: r.name, subtitle: r.cuisine, price: null, image: await photoUrlFor(ctx, r.photoId, r.demoPhoto), href: `/dashboard/restaurants/${r._id}` };
   }
   if (kind === "dish") {
     const d = await getSafe(ctx, "menuItems", id);
     const r = d ? await ctx.db.get("restaurants", d.restaurantId) : null;
-    if (!d || !r || d.tenantId !== tenantId || r.status !== "approved") return null;
+    if (!d || !r || d.tenantId !== tenantId || !(await shownToCustomers(ctx, { kind: "restaurant", doc: r }))) return null;
     // The price stays in centavos; the app formats it.
     return { title: d.name, subtitle: `${r.name}${d.available ? "" : " · not available today"}`, price: d.price, image: await photoUrlFor(ctx, d.photoId, d.demoPhoto), href: `/dashboard/restaurants/${r._id}` };
   }
@@ -43,7 +44,7 @@ async function favoriteTarget(ctx: QueryCtx, tenantId: Id<"tenants">, kind: Kind
     return { title: t.name, subtitle: stops.join(" · "), price: null, image: null, href: `/dashboard/tours?tour=${t._id}` };
   }
   const g = await getSafe(ctx, "guides", id);
-  if (!g || g.tenantId !== tenantId || g.status !== "approved") return null;
+  if (!g || g.tenantId !== tenantId || !(await shownToCustomers(ctx, { kind: "guide", doc: g }))) return null;
   const p = await ctx.db.get("profiles", g.profileId);
   return { title: p?.name ?? "Local guide", subtitle: "Local guide", price: null, image: null, href: `/guides/${g._id}` };
 }

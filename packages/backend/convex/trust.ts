@@ -12,6 +12,7 @@ import { canBrowseService, tenantBySlug } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 import { myPartner, partnerDoc, partnerName, partnerOwner, partnerVerified, refreshTrusted, trustedNow } from "./lib/trust";
 import { requireNotAboutMe } from "./lib/town";
+import { answeringAccount, shownToCustomers, takesBookings } from "./lib/openToCustomers";
 
 /**
  * Kadao Trusted (G-08, decided 2026-12-14): Verified plus 2 approved extra papers not expired. Partners upload them on
@@ -255,25 +256,21 @@ export const recommended = query({
     const tenant = await tenantBySlug(ctx, tenantSlug);
     const today = localDate(Date.now());
     const out: { kind: "resort" | "restaurant" | "guide"; id: string; name: string; detail: string }[] = [];
-    const ownerActive = async (id: Id<"profiles"> | null) => {
-      const p = id ? await ctx.db.get("profiles", id) : null;
-      return p !== null && !p.suspended && p.tenantId === tenant._id;
-    };
     if (await canBrowseService(ctx, tenant, "stays")) {
       for (const r of await ctx.db.query("resorts").withIndex("by_tenantId_and_trustedUntil", (q) => q.eq("tenantId", tenant._id).gte("trustedUntil", today)).take(MAX_SCAN)) {
-        if (trustedNow("resort", r, today) && await ownerActive(r.ownerId)) out.push({ kind: "resort", id: r._id, name: r.name, detail: r.stayType === "hotel" ? "Hotel" : r.stayType === "transient" ? "Transient house" : "Resort" });
+        if (trustedNow("resort", r, today) && await takesBookings(ctx, { kind: "resort", doc: r })) out.push({ kind: "resort", id: r._id, name: r.name, detail: r.stayType === "hotel" ? "Hotel" : r.stayType === "transient" ? "Transient house" : "Resort" });
       }
     }
     if (await canBrowseService(ctx, tenant, "restaurants")) {
       for (const r of await ctx.db.query("restaurants").withIndex("by_tenantId_and_trustedUntil", (q) => q.eq("tenantId", tenant._id).gte("trustedUntil", today)).take(MAX_SCAN)) {
-        if (r.status === "approved" && trustedNow("restaurant", r, today) && await ownerActive(r.ownerId)) out.push({ kind: "restaurant", id: r._id, name: r.name, detail: r.cuisine });
+        if (trustedNow("restaurant", r, today) && await takesBookings(ctx, { kind: "restaurant", doc: r })) out.push({ kind: "restaurant", id: r._id, name: r.name, detail: r.cuisine });
       }
     }
     if (await canBrowseService(ctx, tenant, "guides")) {
       for (const g of await ctx.db.query("guides").withIndex("by_tenantId_and_trustedUntil", (q) => q.eq("tenantId", tenant._id).gte("trustedUntil", today)).take(MAX_SCAN)) {
-        if (!g.visible || !trustedNow("guide", g, today) || !(await ownerActive(g.profileId))) continue;
-        const p = (await ctx.db.get("profiles", g.profileId))!;
-        if (!p.roles.includes("guide")) continue;
+        const listing = { kind: "guide", doc: g } as const;
+        if (!trustedNow("guide", g, today) || !(await shownToCustomers(ctx, listing))) continue;
+        const p = (await answeringAccount(ctx, listing))!;
         out.push({ kind: "guide", id: g._id, name: p.name, detail: g.specialties[0] ?? "Local guide" });
       }
     }

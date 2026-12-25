@@ -16,6 +16,7 @@ import { feeUnpaid, feeView, settleOnCancel } from "./guideFees";
 import { releaseToBusiness } from "./lib/gateway";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { cancelReason, partnerLetDown } from "./lib/reliability";
+import { answeringAccount, shownToCustomers, takesBookings } from "./lib/openToCustomers";
 
 /**
  * P2-01 / P2-02: local tour guides. A guide is listed when the admin approved them and they are visible;
@@ -75,14 +76,11 @@ async function calendarDate(ctx: QueryCtx) {
   return clock && clock.date > today ? clock.date : today;
 }
 
-async function availableGuideProfile(ctx: QueryCtx, guide: Doc<"guides">) {
-  const profile = await ctx.db.get("profiles", guide.profileId);
-  return profile && profile.tenantId === guide.tenantId && !profile.suspended && profile.roles.includes("guide") ? profile : null;
-}
-
+/** What customers see of a guide, or null when the guide is not shown to them. */
 async function card(ctx: QueryCtx, g: Doc<"guides">) {
-  const p = await availableGuideProfile(ctx, g);
-  if (!p) return null;
+  const listing = { kind: "guide", doc: g } as const;
+  const p = await answeringAccount(ctx, listing);
+  if (!p || !(await shownToCustomers(ctx, listing))) return null;
   const today = localDate(Date.now());
   const certified = guideCertified(g, today);
   return {
@@ -127,8 +125,7 @@ export const list = query({
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
     if (!(await canBrowseService(ctx, tenant, "guides"))) return [];
     const approved = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(100);
-    const shown = approved.filter((g) => g.visible);
-    const cards = await Promise.all(shown.map((g) => card(ctx, g)));
+    const cards = await Promise.all(approved.map((g) => card(ctx, g)));
     return cards.filter((guide) => guide !== null).sort((a, b) => Number(b.trusted) - Number(a.trusted) || b.rating - a.rating);
   },
 });
@@ -142,7 +139,7 @@ export const get = query({
     const tenant = await ctx.db.get("tenants", g.tenantId);
     if (!tenant || !(await canBrowseService(ctx, tenant, "guides"))) return null;
     const today = await calendarDate(ctx);
-    if (!g.visible || !guideListable(g) || !isCalendarDate(args.onDate)) return null;
+    if (!isCalendarDate(args.onDate)) return null;
     const guide = await card(ctx, g);
     if (!guide) return null;
     const settingsDate = localDate(Date.now());
@@ -177,10 +174,9 @@ export const request = mutation({
     const g = await ctx.db.get("guides", args.guideId);
     requireInTown(g, me, "guide_not_found");
     requireNotMyListing(me, g.profileId);
-    if (!(await availableGuideProfile(ctx, g))) throw new ConvexError({ code: "guide_not_available" });
+    if (!(await takesBookings(ctx, { kind: "guide", doc: g }))) throw new ConvexError({ code: "guide_not_available" });
     await assertPlanningDate(ctx, g.tenantId, args.date);
     const today = localDate(Date.now());
-    if (!g.visible || !guideListable(g)) throw new ConvexError({ code: "guide_not_available" });
     if (!TIME.test(args.startTime)) throw new ConvexError({ code: "invalid_time" });
     if (startInstant(args.date, args.startTime) <= Date.now()) throw new ConvexError({ code: "request_expired" });
     const { guides: rules } = await configToday(ctx, g.tenantId);

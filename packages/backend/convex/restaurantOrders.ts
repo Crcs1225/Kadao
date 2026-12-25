@@ -17,6 +17,7 @@ import { manualPaymentWaiting } from "./lib/manualPayment";
 import { addNotification, notifyBooking } from "./lib/notifications";
 import { cancelReason, partnerLetDown } from "./lib/reliability";
 import { requireNotMyListing } from "./lib/town";
+import { takesBookings } from "./lib/openToCustomers";
 
 /**
  * P2-13 restaurant pre-orders (docs/roadmap/phase-2-expand-bolinao.md). The tourist pays the whole
@@ -116,9 +117,8 @@ export const create = idempotentMutation("restaurantOrders.create", {
     // Only listed restaurants take orders (pending and hidden ones are not shown to tourists).
     if (!r || r.tenantId !== me.tenantId || !r.ownerId || r.status !== "approved") throw new ConvexError({ code: "restaurant_not_found" });
     requireNotMyListing(me, r.ownerId);
-    const ownerProfile = await ctx.db.get("profiles", r.ownerId);
     // A suspended owner cannot answer orders, so none are taken.
-    if (!ownerProfile || ownerProfile.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
+    if (!(await takesBookings(ctx, { kind: "restaurant", doc: r }))) throw new ConvexError({ code: "restaurant_not_taking_orders" });
     const now = Date.now();
     const at = visitAt(args.date, args.time);
     const rules = (await configToday(ctx, r.tenantId)).restaurants;
@@ -189,8 +189,7 @@ export async function orderPayable(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
   if (o.status !== "pending_payment") throw new ConvexError({ code: "already_paid" });
   await requireOpenService(ctx, o.tenantId, "restaurants");
   const r = await ctx.db.get("restaurants", o.restaurantId);
-  const ownerProfile = r?.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
-  if (!r || !r.acceptsPreorders || r.status !== "approved" || !ownerProfile || ownerProfile.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
+  if (!r || !r.acceptsPreorders || !(await takesBookings(ctx, { kind: "restaurant", doc: r }))) throw new ConvexError({ code: "restaurant_not_taking_orders" });
   const rules = (await configToday(ctx, o.tenantId)).restaurants;
   return { r, rules, businessShare: o.quote.itemsTotal + (o.quote.deliveryFee ?? 0), kadaoFee: o.quote.bookingFee };
 }

@@ -12,6 +12,7 @@ import { canBrowseService, operationsVersionInForce, settingsInForce, tenantBySl
 import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { requireInTown, requireNotAboutMe } from "./lib/town";
+import { takesBookings } from "./lib/openToCustomers";
 import { strikeSummary } from "./lib/reliability";
 import { listingContacts } from "./listingLeads";
 
@@ -69,11 +70,12 @@ const categoryOrder = (c: string) => {
   return i === -1 ? MENU_CATEGORIES.length : i;
 };
 
-async function presentItems(ctx: QueryCtx, r: Doc<"restaurants">, items: Doc<"menuItems">[]) {
+/** `open`: the restaurant takes bookings now. */
+async function presentItems(ctx: QueryCtx, r: Doc<"restaurants">, items: Doc<"menuItems">[], open: boolean) {
   const sorted = [...items].sort((a, b) => categoryOrder(a.category) - categoryOrder(b.category) || a.name.localeCompare(b.name));
   return await Promise.all(sorted.map(async (i) => ({
     _id: i._id, name: i.name, description: i.description, category: i.category, price: i.price, serves: i.serves,
-    available: i.available, orderable: r.ownerId !== null && menuItemOrderable(r, i), photoUrl: await photoUrl(ctx, i.photoId, i.demoPhoto),
+    available: i.available, orderable: open && menuItemOrderable(r, i), photoUrl: await photoUrl(ctx, i.photoId, i.demoPhoto),
   })));
 }
 
@@ -82,7 +84,7 @@ function priceRange(items: Doc<"menuItems">[]) {
   return prices.length ? { min: Math.min(...prices), max: Math.max(...prices) } : null;
 }
 
-/** What the restaurant offers: meal pre-orders (with how they are served) and event-space inquiries. */
+/** What the restaurant is set to offer: meal pre-orders (with how they are served) and event-space inquiries. */
 export function restaurantServices(r: Doc<"restaurants">) {
   const fulfillment = r.fulfillment ?? DEFAULT_FULFILLMENT;
   // Only a badge (G-06): orders need no paper since 2026-12-17.
@@ -101,6 +103,13 @@ export function restaurantServices(r: Doc<"restaurants">) {
     eventCapacity: r.eventCapacity ?? 0,
     eventDetails: r.eventDetails ?? "",
   };
+}
+
+/** What a customer can use now: nothing to order or ask while nobody can answer. */
+async function servicesForCustomers(ctx: QueryCtx, r: Doc<"restaurants">) {
+  const open = await takesBookings(ctx, { kind: "restaurant", doc: r });
+  const services = restaurantServices(r);
+  return { open, services: open ? services : { ...services, acceptsPreorders: false, methods: [], acceptsEvents: false } };
 }
 
 // ───────────────────────── public ─────────────────────────
@@ -125,7 +134,7 @@ export const list = query({
     const method = args.method ?? "any";
     const cards = await Promise.all(result.page.map(async (r) => {
       const items = await itemsOf(ctx, r._id);
-      const services = restaurantServices(r);
+      const { services } = await servicesForCustomers(ctx, r);
       const categories = [...new Set(items.filter((i) => i.available).map((i) => i.category))];
       if (service === "preorder" && services.methods.length === 0) return null;
       if (service === "event" && !services.acceptsEvents) return null;
@@ -152,17 +161,18 @@ export const get = query({
     const id = ctx.db.normalizeId("restaurants", args.restaurantId);
     const r = id ? await ctx.db.get("restaurants", id) : null;
     if (!r || r.tenantId !== tenant._id || !restaurantListable(r)) return null;
-    const eventSettings = r.acceptsEvents && args.onDate ? await operationsVersionInForce(ctx, tenant._id, args.onDate) : null;
+    const { open, services } = await servicesForCustomers(ctx, r);
+    const eventSettings = services.acceptsEvents && args.onDate ? await operationsVersionInForce(ctx, tenant._id, args.onDate) : null;
     return {
       _id: r._id, name: r.name, cuisine: r.cuisine, description: r.description, address: r.address, openingHours: r.openingHours,
-      phone: r.phone, photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...restaurantServices(r),
+      phone: r.phone, photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...services,
       // Free listing (no owner yet): its own socials, reached through tracked links.
       contacts: r.ownerId === null ? listingContacts({ kind: "restaurant", doc: r }) : null,
       freeListing: r.ownerId === null,
       eventMaxDaysAhead: eventSettings && args.onDate
         ? (await settingsInForce(ctx, tenant, args.onDate, eventSettings)).config.restaurants.eventMaxDaysAhead
         : null,
-      menu: await presentItems(ctx, r, await itemsOf(ctx, r._id)),
+      menu: await presentItems(ctx, r, await itemsOf(ctx, r._id), open),
     };
   },
 });
@@ -204,7 +214,7 @@ export const mine = query({
         _id: r._id, name: r.name, description: r.description, cuisine: r.cuisine, address: r.address, openingHours: r.openingHours,
         location: r.location ?? null, phone: r.phone, status: r.status, photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...restaurantServices(r),
       },
-      menu: await presentItems(ctx, r, await itemsOf(ctx, r._id)),
+      menu: await presentItems(ctx, r, await itemsOf(ctx, r._id), true),
       riders: await Promise.all((await ridersOf(ctx, r._id)).map((x) => presentRider(ctx, x))),
     };
   },
