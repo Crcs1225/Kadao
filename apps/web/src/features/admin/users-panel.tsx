@@ -87,8 +87,8 @@ export function UsersPanel({ inviteRole, inviteClaim }: { inviteRole?: Role; inv
       </div>
       <DataTable label="User directory" data={status === "LoadingFirstPage" ? undefined : results} columns={USER_COLUMNS} getRowId={(user) => user.id}
         complete={status === "Exhausted"} className="min-w-[30rem] [&_td]:px-5 [&_td]:py-4 [&_th]:px-5 [&_th]:py-3" loadingText={<Loading label="Searching users…" />}
-        empty={status === "Exhausted" ? "No matching users." : "No matches in the users checked so far."} />
-      <AdminLoadMore status={status} loadMore={loadMore} label="users" searching={filtered} automatic={!filtered} />
+        empty={status === "Exhausted" ? "No matching users." : "Searching…"} />
+      <AdminLoadMore status={status} loadMore={loadMore} label="users" searching={filtered} />
     </Card>
     </div>
   );

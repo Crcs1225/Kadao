@@ -4,6 +4,7 @@ import { ConvexError, v } from "convex/values";
 import { query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { actionLabel } from "./lib/activityLabels";
+import { adminListPage, matches } from "./lib/adminPages";
 import { requirePermission } from "./lib/auth";
 
 /**
@@ -12,7 +13,7 @@ import { requirePermission } from "./lib/auth";
  */
 
 const filters = {
-  /** Matches the action, area, record id, details or who did it (within each page read). */
+  /** Matches the action, area, record id, details or who did it. */
   search: v.optional(v.string()),
   entity: v.optional(v.string()),
   /** A profile id, or "system" for automatic actions. */
@@ -69,20 +70,19 @@ async function withActors(ctx: QueryCtx, rows: Doc<"auditLog">[]) {
 
 type ActivityRow = Awaited<ReturnType<typeof withActors>>[number];
 
-function matchesSearch(search: string | undefined, row: ActivityRow) {
-  const needle = search?.trim().toLowerCase();
-  if (!needle) return true;
-  return [row.label, row.action, row.entity, row.entityId, row.detail, row.actor.name, row.actor.username ?? ""].some((v) => v.toLowerCase().includes(needle));
-}
+const matchesSearch = (search: string | undefined, row: ActivityRow) =>
+  matches(search, row.label, row.action, row.entity, row.entityId, row.detail, row.actor.name, row.actor.username);
 
 export const page = query({
   args: { paginationOpts: paginationOptsValidator, ...filters },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "audit:view");
     const { paginationOpts, ...f } = args;
-    const result = await logQuery(ctx, me.tenantId, f).paginate(paginationOpts);
-    const rows = await withActors(ctx, result.page);
-    return { ...result, page: rows.filter((row) => matchesSearch(f.search, row)) };
+    return await adminListPage<"auditLog", ActivityRow>(logQuery(ctx, me.tenantId, f), paginationOpts, {
+      narrowed: Boolean(f.search?.trim()),
+      rows: (docs) => withActors(ctx, docs),
+      keep: (row) => matchesSearch(f.search, row),
+    });
   },
 });
 

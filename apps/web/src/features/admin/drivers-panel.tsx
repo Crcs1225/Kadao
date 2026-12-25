@@ -110,7 +110,7 @@ export function DriversPanel() {
       </div>
       <DataTable label="Driver records" data={pageStatus === "LoadingFirstPage" ? undefined : rows} columns={columns} getRowId={(d) => d._id}
         complete={pageStatus === "Exhausted"} className={cn("min-w-[52rem]", ADMIN_PADDING)} loadingText="Loading driver records…"
-        empty={pageStatus === "Exhausted" ? "No matching drivers." : "No matches in the records checked so far."} />
+        empty={pageStatus === "Exhausted" ? "No matching drivers." : "Searching…"} />
       <AdminLoadMore status={pageStatus} loadMore={loadMore} label="driver records" searching={Boolean(search.trim())} />
     </Card>
   );

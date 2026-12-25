@@ -4,6 +4,7 @@ import { ConvexError, v } from "convex/values";
 
 import { query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
+import { adminListPage, matches } from "./lib/adminPages";
 import { requirePermission } from "./lib/auth";
 import { confirmedExtras } from "./lib/booking";
 import { DAY_MS, localDate } from "./lib/time";
@@ -118,7 +119,7 @@ const filters = {
   /** Inclusive range in ms since epoch. */
   from: v.optional(v.number()),
   to: v.optional(v.number()),
-  /** Matches the tourist, the destination or tour, the booking id or the payment reference (within each page read). */
+  /** Matches the tourist, the destination or tour, the booking id or the payment reference. */
   search: v.optional(v.string()),
 };
 type Filters = { method?: Doc<"payments">["method"]; status?: "paid" | "failed"; from?: number; to?: number; search?: string };
@@ -186,20 +187,19 @@ async function transactionRows(ctx: QueryCtx, payments: Doc<"payments">[]) {
 
 type TransactionRow = Awaited<ReturnType<typeof transactionRows>>[number];
 
-function matches(search: string | undefined, r: TransactionRow) {
-  const needle = search?.trim().toLowerCase();
-  if (!needle) return true;
-  return [r.customer, r.item, r.bookingId, r.reference, r.method, r.state].some((x) => x.toLowerCase().includes(needle));
-}
+const matchesSearch = (search: string | undefined, r: TransactionRow) =>
+  matches(search, r.customer, r.item, r.bookingId, r.reference, r.method, r.state);
 
 export const transactions = query({
   args: { paginationOpts: paginationOptsValidator, ...filters },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "sales:view");
     const { paginationOpts, ...f } = args;
-    const result = await paymentsQuery(ctx, me.tenantId, f).paginate(paginationOpts);
-    const rows = await transactionRows(ctx, result.page);
-    return { ...result, page: rows.filter((r) => matches(f.search, r)) };
+    return await adminListPage<"payments", TransactionRow>(paymentsQuery(ctx, me.tenantId, f), paginationOpts, {
+      narrowed: Boolean(f.search?.trim()),
+      rows: (docs) => transactionRows(ctx, docs),
+      keep: (row) => matchesSearch(f.search, row),
+    });
   },
 });
 
@@ -210,6 +210,6 @@ export const exportTransactions = query({
     const me = await requirePermission(ctx, "sales:view");
     const payments = await paymentsQuery(ctx, me.tenantId, args).take(EXPORT_CAP + 1);
     const rows = await transactionRows(ctx, payments.slice(0, EXPORT_CAP));
-    return { rows: rows.filter((r) => matches(args.search, r)), truncated: payments.length > EXPORT_CAP };
+    return { rows: rows.filter((r) => matchesSearch(args.search, r)), truncated: payments.length > EXPORT_CAP };
   },
 });

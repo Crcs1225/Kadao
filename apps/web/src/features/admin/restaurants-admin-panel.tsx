@@ -39,6 +39,7 @@ export function RestaurantsAdminPanel() {
   const [ownership, setOwnership] = useState<Ownership>("all");
   const [search, setSearch] = useState("");
   const needle = search.trim();
+  const narrowed = Boolean(needle) || ownership !== "all";
   const { results: shown, status: pageStatus, loadMore } = usePaginatedQuery(api.restaurants.adminPage, {
     status: filter === "all" ? undefined : filter,
     search: needle || undefined,
@@ -112,11 +113,11 @@ export function RestaurantsAdminPanel() {
           ))}
           {!shown.length ? (
             <li className="px-5 py-8 text-sm text-muted sm:px-8">
-              {pageStatus === "LoadingFirstPage" ? "Loading restaurants…" : "No restaurants match."}
+              {pageStatus === "LoadingFirstPage" ? "Loading restaurants…" : pageStatus === "Exhausted" ? "No restaurants match." : "Searching…"}
             </li>
           ) : null}
         </ul>
-        <AdminLoadMore status={pageStatus} loadMore={loadMore} label="restaurants" automatic={false} />
+        <AdminLoadMore status={pageStatus} loadMore={loadMore} label="restaurants" searching={narrowed} automatic={narrowed} />
       </Card>
       {pinning ? (
         <AdminDialog title={`Map pin of ${pinning.name}`} pending={false} onClose={() => setPinning(null)}>
