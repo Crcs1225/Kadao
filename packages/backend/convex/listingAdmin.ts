@@ -1,4 +1,4 @@
-import { cleanContact, formatOpeningHours } from "@kadao/core";
+import { cleanContact, formatOpeningHours, inServiceArea } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -89,9 +89,7 @@ function cleanDetails(k: Kind, d: Details) {
   if ((d.description ?? "").trim().length > 600) invalid("Description", "at most 600 characters");
   if (k === "resort") {
     const location = d.location ?? undefined;
-    if (location && (!Number.isFinite(location.lat) || !Number.isFinite(location.lng) || Math.abs(location.lat) > 90 || Math.abs(location.lng) > 180)) {
-      invalid("Map pin", "latitude −90 to 90 and longitude −180 to 180");
-    }
+    if (location && !inServiceArea(location.lat, location.lng)) invalid("Map pin", "a place in the Philippines, such as 16.39, 119.89");
     if (d.stayType && !STAY_TYPES.includes(d.stayType)) invalid("Type", "resort, hotel or transient");
     return { ...common, kind: "resort" as const, stayType: d.stayType ?? "resort", location, contactPhone: contact("phone", "Phone", d.phone) };
   }

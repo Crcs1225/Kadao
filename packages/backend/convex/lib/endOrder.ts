@@ -17,6 +17,8 @@ export type OrderEnding =
   | { how: "cancelled_by_customer" }
   | { how: "declined"; reason: string }
   | { how: "not_answered" }
+  /** Kadao confirmed the QR payment when there was no time left to answer: the restaurant never saw the order. */
+  | { how: "confirmed_too_late" }
   | { how: "cancelled_by_restaurant"; reason: string; actorId: Id<"profiles"> }
   /** Accepted, but neither served nor marked no-show before the deadline. */
   | { how: "not_finished" }
@@ -51,7 +53,8 @@ function outcome(o: Order, ending: PaidEnding): Partial<Order> {
   switch (ending.how) {
     case "cancelled_by_customer": return { status: "cancelled", cancelledBy: "customer" };
     case "declined": return { status: "declined", declineReason: ending.reason };
-    case "not_answered": return { status: "expired" };
+    case "not_answered":
+    case "confirmed_too_late": return { status: "expired" };
     case "cancelled_by_restaurant": return { status: "cancelled", cancelledBy: "restaurant", declineReason: ending.reason };
     case "not_finished": return { status: "cancelled", cancelledBy: "kadao", declineReason: "Fulfillment was not confirmed before the deadline. You were refunded in full." };
     case "served": return { status: "served", phaseAt: { ...o.phaseAt, served: Date.now() } };
@@ -80,6 +83,8 @@ async function tell(ctx: MutationCtx, o: Order, ending: PaidEnding, refund: Refu
       return await customer("Pre-order declined", `${name} declined order ${o.code}: ${ending.reason} ${back}`);
     case "not_answered":
       return await letDown("no_answer", "Pre-order not answered", `The restaurant did not answer order ${o.code} in time. Your payment is refunded in full.`);
+    case "confirmed_too_late":
+      return await customer("Pre-order refunded", `Kadao confirmed your payment for order ${o.code} too late for ${name} to prepare it. ${back} We are sorry.`);
     case "cancelled_by_restaurant":
       return await letDown("cancelled", "The restaurant cancelled your order", `${name} cancelled order ${o.code}: ${ending.reason} ${back}`, { actorId: ending.actorId, reason: ending.reason });
     case "not_finished":

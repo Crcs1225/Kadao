@@ -11,7 +11,7 @@ describe("one cancellation table", () => {
   });
 
   it("stays: the guest until check-in and before paying; the place until check-in once confirmed", () => {
-    const stay = { status: "confirmed", checkIn: "2027-01-12", completed: false, paid: false, pickupBooked: false };
+    const stay = { status: "confirmed", checkIn: "2027-01-12", completed: false, paid: false, depositMissing: false, pickupBooked: false };
     expect(customerMayCancel.stay(stay, today)).toBe(true);
     expect(customerMayCancel.stay({ ...stay, paid: true }, today)).toBe(false);
     expect(customerMayCancel.stay({ ...stay, pickupBooked: true }, today)).toBe(false);
@@ -19,6 +19,9 @@ describe("one cancellation table", () => {
     expect(partnerMayCancel.stay(stay, today)).toBe(true);
     expect(partnerMayCancel.stay({ ...stay, status: "requested" }, today)).toBe(false);
     expect(partnerMayCancel.stay({ ...stay, completed: true }, today)).toBe(false);
+    // After the check-in day: only a stay whose deposit was never paid.
+    expect(partnerMayCancel.stay({ ...stay, checkIn: "2026-01-01" }, today)).toBe(false);
+    expect(partnerMayCancel.stay({ ...stay, checkIn: "2026-01-01", depositMissing: true }, today)).toBe(true);
   });
 
   it("orders: the customer until cooking; the restaurant from accepting until served, only when paid", () => {

@@ -268,7 +268,9 @@ export function BookingDetailPage() {
               ) : null}
               {charterCancel ? (
                 <p className="text-sm text-muted">
-                  {charterCancel.free
+                  {charterCancel.late
+                    ? "Your driver is late, so cancelling is free: you get everything back."
+                    : charterCancel.free
                     ? `Free cancellation until ${manilaDateTime(charterCancel.freeUntil)}: you get everything back.`
                     : `Cancelling now: your driver keeps ${pesoExact(charterCancel.driverFee)} for the time they kept free and Kadao keeps its ${pesoExact(charterCancel.kadaoKeeps)} fee. The rest goes back to you.`}
                 </p>

@@ -1,4 +1,4 @@
-import { countOf, dayRange, dayText, needsCheckInScan, ownerStayWords, pickupWords } from '@kadao/core';
+import { countOf, dayRange, dayText, ownerStayWords, pickupWords } from '@kadao/core';
 import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
@@ -244,7 +244,7 @@ function ConfirmedStays({ today }: { today: string }) {
             </Box>
             <Text className="text-xs text-muted">{`${s.roomName ?? 'Room'} · ${dayRange(s.checkIn, s.checkOut)}${s.depositPaid ? ' · deposit paid' : ''}`}</Text>
             <Box className="flex-row gap-2">
-              {ready && !s.isManual && needsCheckInScan(s.checkIn) && !(s.checkedInAt !== null && s.checkOut < today) ? (
+              {ready && s.needsScan && !(s.checkedInAt !== null && s.checkOut < today) ? (
                 <Text weight="semibold" className={`flex-1 text-sm ${s.checkedInAt !== null ? 'text-primary' : 'text-warning'}`}>
                   {s.checkedInAt !== null ? "Checked in · scan the guest's QR at check-out" : "Not checked in · scan the guest's QR"}
                 </Text>

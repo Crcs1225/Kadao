@@ -432,12 +432,18 @@ export const bookedCharterDue = internalMutation({
   },
 });
 
-/** A booked charter a driver accepted: what cancelling now costs (null when the tourist cannot cancel it). */
+/**
+ * A booked charter a driver accepted: what cancelling now costs (null when the tourist cannot cancel it). Nothing when
+ * the driver is `late`, whichever button the tourist uses (core cancellation.ts).
+ */
 async function charterCancelTerms(ctx: QueryCtx, b: Doc<"bookings">) {
   if (b.status !== "accepted" || !isBookedCharter(b) || b.requestedByResortId) return null;
   const { queue } = await configToday(ctx, b.tenantId);
-  const terms = charterCancellation({ pickupAt: b.pickupAt, now: Date.now(), fare: b.quote.fare, bookingFee: b.quote.bookingFee }, queue);
-  return { ...terms, freeUntil: b.pickupAt - queue.freeCancelHours * 3_600_000 };
+  const lateAt = await lateAtFor(ctx, b);
+  const late = b.driverId !== null && lateAt !== null && Date.now() >= lateAt;
+  const terms = late ? { free: true, driverFee: 0, kadaoKeeps: 0, kept: 0 }
+    : charterCancellation({ pickupAt: b.pickupAt, now: Date.now(), fare: b.quote.fare, bookingFee: b.quote.bookingFee }, queue);
+  return { ...terms, late, freeUntil: b.pickupAt - queue.freeCancelHours * 3_600_000 };
 }
 
 /**
@@ -504,6 +510,7 @@ export const cancel = mutation({
   handler: async (ctx, args) => {
     const { me, booking } = await ownBooking(ctx, args.bookingId);
     const charterTerms = await charterCancelTerms(ctx, booking);
+    if (charterTerms?.late) return await leaveLateDriver(ctx, me, booking, "cancel", args.refundTo);
     if (charterTerms) return await cancelAcceptedCharter(ctx, me, booking, charterTerms, args.refundTo);
     if (booking.status !== "pending_payment" && booking.status !== "offering") {
       throw new ConvexError({ code: "cannot_cancel", status: booking.status });
@@ -569,25 +576,30 @@ export const giveUpOnDriver = mutation({
     const lateAt = await lateAtFor(ctx, booking);
     if (booking.status !== "accepted" || !booking.driverId || lateAt === null) throw new ConvexError({ code: "cannot_cancel", status: booking.status });
     if (Date.now() < lateAt) throw new ConvexError({ code: "driver_not_late_yet", at: lateAt });
-    const driver = await ctx.db.get("drivers", booking.driverId);
-    if (!driver) throw new ConvexError({ code: "booking_not_found" });
-    let refund = NO_REFUND;
-    if (action === "rebook") {
-      await giveTripBack(ctx, booking, "We are offering your trip to another driver. Your booking fee stays paid.");
-    } else {
-      await ctx.db.patch("bookings", booking._id, { status: "cancelled", driverId: null });
-      const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
-      if (location) await ctx.db.delete("liveTripLocations", location._id);
-      await pickupCancelled(ctx, booking);
-      refund = addRefunds(await refundRide(ctx, booking, prefer), await cancelReturnLeg(ctx, booking, prefer));
-    }
-    await recordDriverStrike(ctx, booking, driver, "driver_late", me._id);
-    await notifyDriver(ctx, driver, "Trip cancelled", `You did not reach ${booking.pickup} in time, so the passenger ${action === "rebook" ? "asked for another driver" : "cancelled"}. Go online again for your next trip.`, booking._id);
-    if (action === "rebook") await offerNext(ctx, booking._id);
-    await dispatchWaiting(ctx, booking.terminalId);
-    return refundResult(refund);
+    return await leaveLateDriver(ctx, me, booking, action, prefer);
   },
 });
+
+/** The driver is late (checked by the caller): another driver, or a full refund. */
+async function leaveLateDriver(ctx: MutationCtx, me: Doc<"profiles">, booking: Doc<"bookings">, action: "rebook" | "cancel", prefer: "method" | "credit" | undefined) {
+  const driver = booking.driverId ? await ctx.db.get("drivers", booking.driverId) : null;
+  if (!driver) throw new ConvexError({ code: "booking_not_found" });
+  let refund = NO_REFUND;
+  if (action === "rebook") {
+    await giveTripBack(ctx, booking, "We are offering your trip to another driver. Your booking fee stays paid.");
+  } else {
+    await ctx.db.patch("bookings", booking._id, { status: "cancelled", driverId: null });
+    const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
+    if (location) await ctx.db.delete("liveTripLocations", location._id);
+    await pickupCancelled(ctx, booking);
+    refund = addRefunds(await refundRide(ctx, booking, prefer), await cancelReturnLeg(ctx, booking, prefer));
+  }
+  await recordDriverStrike(ctx, booking, driver, "driver_late", me._id);
+  await notifyDriver(ctx, driver, "Trip cancelled", `You did not reach ${booking.pickup} in time, so the passenger ${action === "rebook" ? "asked for another driver" : "cancelled"}. Go online again for your next trip.`, booking._id);
+  if (action === "rebook") await offerNext(ctx, booking._id);
+  await dispatchWaiting(ctx, booking.terminalId);
+  return refundResult(refund);
+}
 
 async function present(ctx: QueryCtx, b: Doc<"bookings">) {
   const destination = b.destinationSlug
