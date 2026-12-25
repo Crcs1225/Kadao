@@ -439,10 +439,3 @@ export const resetDemo = mutation({
     return { relinked };
   },
 });
-
-// ───────────────────────── old paths ─────────────────────────
-// The admin pages moved to adminDrivers, adminPartners and adminReports (2026-12-11). These aliases keep the website
-// that is still live working while the new one deploys; remove them once production serves the new website.
-export { createDriverAccount, driverPage, driverCapacity, drivers, setDriverStatus, setDriverPapers } from "./adminDrivers";
-export { resortPage, resorts, setResortPermit, guidePage, guides, setGuideStatus } from "./adminPartners";
-export { reportPage, activeSos, acknowledgeSos, hasUrgentReports, reportDetail, reports, resolveReport } from "./adminReports";
