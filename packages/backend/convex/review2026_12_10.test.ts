@@ -27,7 +27,9 @@ describe("reporting a driver who never came", () => {
     expect(await tourist.query(api.bookings.get, { bookingId })).toMatchObject({ status: "cancelled", driver: null, canReport: true });
     await tourist.mutation(api.safety.createReport, { bookingId, category: "driver_no_show", text: "", photoId: null });
     expect((await t.run((ctx) => ctx.db.query("reports").first()))!.driverId).toBe(driverId);
-    expect((await tourist.query(api.bookings.get, { bookingId })).canReport).toBe(false);
+    // Another kind of problem on the same ride can still be reported (decided 2026-12-25).
+    expect((await tourist.query(api.bookings.get, { bookingId })).canReport).toBe(true);
+    await expect(tourist.mutation(api.safety.createReport, { bookingId, category: "driver_no_show", text: "", photoId: null })).rejects.toThrow(/already_reported/);
   });
 });
 

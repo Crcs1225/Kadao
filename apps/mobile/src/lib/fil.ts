@@ -646,6 +646,7 @@ export const FIL: Record<string, string> = {
   "Remove every dish?": "Alisin ang lahat ng pagkain?",
   "Remove photo": "Alisin ang litrato",
   "Report a problem": "Mag-report ng problema",
+  "Report another problem": "Mag-report ng ibang problema",
   "Resort or place to stay": "Resort o matutuluyan",
   "Resort": "Resort",
   "Resorts & stays": "Resort at matutuluyan",

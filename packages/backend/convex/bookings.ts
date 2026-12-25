@@ -24,7 +24,7 @@ import { tripType, vehicleType } from "./schema";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { DAY_MS, localDate } from "./lib/time";
 import { notifyActiveRoles } from "./lib/notify";
-import { driverToReport, REPORT_CATEGORIES } from "./safety";
+import { driverToReport, REPORT_CATEGORIES, tripReports } from "./safety";
 import { requireInTown } from "./lib/town";
 import { routeView } from "./lib/routes";
 import { bookingSpotPhoto } from "./lib/spotPhotos";
@@ -663,17 +663,22 @@ export const get = query({
   handler: async (ctx, args) => {
     const { booking } = await ownBooking(ctx, args.bookingId);
     const returnLeg = await returnLegOf(ctx, booking._id);
-    // R-06: the tourist's report on this trip, with the admin's reply once it is resolved.
-    const report = await ctx.db.query("reports").withIndex("by_bookingId_and_reporterId", (q) => q.eq("bookingId", booking._id).eq("reporterId", booking.touristId)).first();
+    // R-06: the tourist's reports on this trip, each with the admin's reply once it is resolved.
+    const myReports = (await tripReports(ctx, booking)).map((report) => ({
+      category: report.category, categoryLabel: REPORT_CATEGORIES[report.category as keyof typeof REPORT_CATEGORIES]?.label ?? report.category,
+      status: report.status, reply: report.reply ?? null, at: report._creationTime,
+    }));
     const payment = await ctx.db
       .query("payments")
       .withIndex("by_bookingId_and_status", (q) => q.eq("bookingId", booking._id).eq("status", "paid"))
       .first();
     return { ...(await present(ctx, booking)), payment: payment ? { method: payment.method, reference: payment.reference, recordedAt: payment._creationTime, amount: payment.amount, creditApplied: payment.creditApplied } : null, returnLeg: returnLeg ? await present(ctx, returnLeg) : null,
       spotPhoto: await bookingSpotPhoto(ctx, booking),
-      /** A driver served (or let down) this booking and the tourist has not reported it yet. */
-      canReport: report === null && (await driverToReport(ctx, booking)) !== null,
-      myReport: report ? { category: report.category, categoryLabel: REPORT_CATEGORIES[report.category as keyof typeof REPORT_CATEGORIES]?.label ?? report.category, status: report.status, reply: report.reply ?? null, at: report._creationTime } : null };
+      /** A driver served (or let down) this booking and a kind of problem is left to report. */
+      canReport: myReports.length < Object.keys(REPORT_CATEGORIES).length && (await driverToReport(ctx, booking)) !== null,
+      myReports,
+      /** The latest one, for older phone apps, which show a single report. */
+      myReport: myReports[0] ?? null };
   },
 });
 

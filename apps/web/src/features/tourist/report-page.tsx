@@ -20,7 +20,9 @@ import { preparePhoto } from "@/lib/photo";
 export function ReportPage() {
   const { bookingId } = useParams<{ bookingId: Id<"bookings"> }>();
   const booking = useQuery(api.bookings.get, { bookingId });
-  const categories = useQuery(api.safety.reportCategories, {});
+  const allCategories = useQuery(api.safety.reportCategories, {});
+  // One report of each kind for a trip: the kinds already sent are not offered again.
+  const categories = booking && allCategories?.filter((c) => !booking.myReports.some((r) => r.category === c.id));
   const submitReport = useAction(api.safety.submitReport);
   const [category, setCategory] = useState<string | null>(null);
   const [text, setText] = useState("");
