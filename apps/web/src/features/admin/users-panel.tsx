@@ -307,8 +307,8 @@ function UserDetailRecord({ profileId }: { profileId: string }) {
 
 const ROLE_HINT: Partial<Record<Role, string>> = {
   tourist: "Books and travels. Always kept.",
-  driver: "Fills in the driver form; you approve it on the Drivers page.",
-  guide: "Fills in the guide form; you approve it on the Guides page.",
+  driver: "Kadao tells them to fill in the driver form; you approve it in Applications.",
+  guide: "Kadao tells them to fill in the guide form; you approve it in Applications.",
   resort: "Adds their place, or you choose them as the owner on the Stays page.",
   restaurant: "Adds their restaurant, or you choose them as the owner on the Restaurants page.",
   admin: "Sees customers, bookings and payments. Works at once.",

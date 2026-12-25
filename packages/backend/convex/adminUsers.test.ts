@@ -3,7 +3,7 @@ import type { FunctionReturnType } from "convex/server";
 import { expect, it } from "vitest";
 
 import { seededBackend, signInAs } from "../test/helpers";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 
 it("finds an account far down the list with one request, by search and by status", async () => {
   const t = await seededBackend();
@@ -177,4 +177,27 @@ it("the super admin changes roles directly, with the checks of an invitation or 
 
   const log = await t.run(async (ctx) => (await ctx.db.query("auditLog").collect()).filter((row) => row.action === "user.set_roles").map((row) => row.detail));
   expect(log.slice(0, 2)).toEqual(["+driver", "-driver"]);
+});
+
+it("a new driver or guide is told how to send their papers; someone Kadao already checked is not", async () => {
+  const t = await seededBackend();
+  const root = await signInAs(t, "superadmin");
+  const profile = async (username: string) => (await t.run((ctx) => ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", username)).unique()))!;
+  const set = async (username: string, roles: Role[]) => {
+    const p = await profile(username);
+    await root.mutation(api.adminUsers.setRoles, { profileId: p._id, roles, expected: p.roles });
+    return await t.run((ctx) => ctx.db.query("notifications").withIndex("by_profileId", (q) => q.eq("profileId", p._id)).order("desc").first());
+  };
+
+  const asked = (await set("tourist", ["tourist", "driver"]))!;
+  expect(asked).toMatchObject({ partnerForm: "driver", title: "Next step: send your driver papers" });
+  // The words of the buttons in the app.
+  expect(asked.body).toContain("Switch to driving");
+  expect(asked.body).toContain("Fill in the driver form");
+  expect(await t.query(internal.push.toSend, { notificationId: asked._id })).toMatchObject({ partnerForm: "driver" });
+
+  await set("driver01", ["tourist"]);
+  const back = (await set("driver01", ["driver"]))!;
+  expect(back.title).toBe("Your Kadao access changed");
+  expect(back.partnerForm).toBeUndefined();
 });

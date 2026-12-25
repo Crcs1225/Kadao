@@ -85,6 +85,7 @@ export function TouristUpdatesPage({ bookingLinks = true, heading = true }: { bo
                       <p className="mt-1 text-sm text-muted">{notice.body}</p>
                       {notice.stayCheck ? <StayCheck inquiryId={notice.stayCheck} /> : null}
                       <time className="mt-2 block text-xs text-muted" dateTime={new Date(notice._creationTime).toISOString()}>{manilaDateTime(notice._creationTime)}</time>
+                      {bookingLinks && notice.partnerForm ? <Link href="/dashboard/partner" className="mt-2 inline-block text-sm font-semibold text-primary hover:underline">Fill in the {notice.partnerForm} form</Link> : null}
                       {bookingLinks && notice.rideRequest ? <Link href="/dashboard/book" className="mt-2 inline-block text-sm font-semibold text-primary hover:underline">Book your ride</Link> : null}
                       {bookingLinks && notice.bookingId ? <Link href={`/dashboard/bookings/${notice.bookingId}`} className="mt-2 inline-block text-sm font-semibold text-primary hover:underline">View booking</Link> : null}
                     </div>

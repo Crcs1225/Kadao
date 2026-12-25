@@ -48,3 +48,37 @@ describe("access requests", () => {
     expect(await t.run((ctx) => ctx.db.query("partnerLeads").collect())).toHaveLength(0);
   });
 });
+
+describe("a request from someone who already has an account", () => {
+  const lead = async (who: Awaited<ReturnType<typeof signInAs>>) => (await who.query(api.partnerLeads.list, { status: "new", paginationOpts: { numItems: 10, cursor: null } })).page[0]!;
+
+  it("shows the account with the same number or email, and only the super admin can give the role", async () => {
+    const t = await seededBackend();
+    const tourist = (await t.run((ctx) => ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique()))!;
+    // Account pages may keep the number as "+639…"; the request form keeps "09…".
+    await t.run((ctx) => ctx.db.patch("profiles", tourist._id, { phone: "+639171234567" }));
+    await t.mutation(api.partnerLeads.submit, { ...form, kind: "driver" });
+    expect((await lead(await signInAs(t, "admin"))).accounts).toMatchObject([{ id: tourist._id, username: "tourist", samePhone: true, sameEmail: false, canGiveRole: false }]);
+    expect((await lead(await signInAs(t, "superadmin"))).accounts).toMatchObject([{ id: tourist._id, canGiveRole: true }]);
+    await t.run((ctx) => ctx.db.patch("profiles", tourist._id, { suspended: true }));
+    expect((await lead(await signInAs(t, "superadmin"))).accounts).toMatchObject([{ suspended: true, canGiveRole: false }]);
+  });
+
+  it("matches the email too, and never an account of another town or a deleted one", async () => {
+    const t = await seededBackend();
+    await t.mutation(api.partnerLeads.submit, { ...form, kind: "driver", phone: "09995550001", email: "Ana@Example.com" });
+    const root = await signInAs(t, "superadmin");
+    expect((await lead(root)).accounts).toEqual([]);
+    const tourist = (await t.run((ctx) => ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique()))!;
+    const { _id, _creationTime, userId: _user, ...copy } = tourist;
+    const id = await t.run((ctx) => ctx.db.insert("profiles", { ...copy, userId: null, username: "ana@example.com", phone: null }));
+    expect((await lead(root)).accounts).toMatchObject([{ id, sameEmail: true, samePhone: false }]);
+    await t.run(async (ctx) => {
+      const { _id: _t, _creationTime: _c, ...town } = (await ctx.db.get("tenants", tourist.tenantId))!;
+      await ctx.db.patch("profiles", id, { tenantId: await ctx.db.insert("tenants", { ...town, slug: "other-town" }) });
+    });
+    expect((await lead(root)).accounts).toEqual([]);
+    await t.run((ctx) => ctx.db.patch("profiles", id, { tenantId: tourist.tenantId, deletedAt: Date.now() }));
+    expect((await lead(root)).accounts).toEqual([]);
+  });
+});

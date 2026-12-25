@@ -1250,4 +1250,6 @@ export const FIL: Record<string, string> = {
   "Name, mobile and emergency contact": "Pangalan, mobile at emergency contact",
   "From cancelled bookings and promos. Used for booking fees.": "Galing sa mga kinanselang booking at promo. Pambayad sa mga booking fee.",
   "Your bookings stay saved. Sign in again any time.": "Mananatiling naka-save ang mga booking mo. Puwede kang mag-sign in ulit kahit kailan.",
+  "One step left": "Isang hakbang na lang",
+  "Send the driver form with your license and OR/CR. You can receive bookings once Kadao approves it.": "Ipadala ang form ng driver kasama ang lisensya at OR/CR mo. Makakatanggap ka ng booking kapag naaprubahan na ng Kadao.",
 };

@@ -92,6 +92,10 @@ export function PushSetup() {
         router.push({ pathname: '/chat/[kind]/[id]', params: { kind: data.chatKind, id: data.chatId } });
         return;
       }
+      if (data?.partnerForm === 'driver' || data?.partnerForm === 'guide') {
+        router.push({ pathname: '/partner/[kind]', params: { kind: data.partnerForm } });
+        return;
+      }
       if (typeof data?.rideRequest === 'string') {
         if (role === 'tourist') router.push('/tourist/book-ride');
         return;

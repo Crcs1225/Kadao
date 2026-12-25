@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
+import type { Role } from "@kadao/core";
 import type { Id } from "@kadao/backend/dataModel";
 import { useAction as useConvexAction, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -13,6 +14,7 @@ import { Choice, Choices } from "@/components/ui/choices";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { Textarea } from "@/components/ui/textarea";
 import { manilaDateTime, manilaToday } from "@/lib/format";
+import { roleLabel } from "@/lib/role-labels";
 
 import { AdminDialog } from "./admin-dialog";
 import { AdminLoadMore } from "./admin-pagination";
@@ -20,6 +22,7 @@ import { InviteBusinessField, inviteBusinessArgs, type InviteBusiness } from "./
 import { useAction } from "./use-action";
 
 type Lead = FunctionReturnType<typeof api.partnerLeads.list>["page"][number];
+type LeadAccount = Lead["accounts"][number];
 type Status = Lead["status"];
 
 const TABS: { id: Status; label: string }[] = [
@@ -42,6 +45,7 @@ export function LeadsPanel() {
   const profile = useQuery(api.me.profile, {});
   const superAdmin = profile?.activeRole === "super_admin";
   const [open, setOpen] = useState<{ lead: Lead; next: Status } | null>(null);
+  const [giving, setGiving] = useState<{ lead: Lead; account: LeadAccount } | null>(null);
   return (
     <div className="space-y-5">
       <p className="max-w-3xl text-sm text-muted">Only tourists sign up themselves. Drivers, boat operators, guides and businesses send the request form on the Partners page or in the app. Call or text them, then invite them by email or make their account.</p>
@@ -52,10 +56,11 @@ export function LeadsPanel() {
       </Choices>
       {!rows.length ? <p className="rounded-[2rem] bg-white p-8 text-sm text-muted">{status === "LoadingFirstPage" ? "Loading requests…" : tab === "new" ? "No new requests." : "None yet."}</p> : null}
       <ul className="space-y-4">
-        {rows.map((lead) => <LeadCard key={lead._id} lead={lead} superAdmin={superAdmin} onSet={(next) => setOpen({ lead, next })} />)}
+        {rows.map((lead) => <LeadCard key={lead._id} lead={lead} superAdmin={superAdmin} onSet={(next) => setOpen({ lead, next })} onGive={(account) => setGiving({ lead, account })} />)}
       </ul>
       <AdminLoadMore status={status} loadMore={loadMore} label="requests" />
       {open ? <UpdateDialog {...open} superAdmin={superAdmin} onClose={() => setOpen(null)} /> : null}
+      {giving ? <GiveRoleDialog {...giving} onClose={() => setGiving(null)} /> : null}
     </div>
   );
 }
@@ -80,7 +85,7 @@ function WeekendGuideMetrics() {
   );
 }
 
-function LeadCard({ lead, superAdmin, onSet }: { lead: Lead; superAdmin: boolean; onSet: (next: Status) => void }) {
+function LeadCard({ lead, superAdmin, onSet, onGive }: { lead: Lead; superAdmin: boolean; onSet: (next: Status) => void; onGive: (account: LeadAccount) => void }) {
   const closed = lead.status === "invited" || lead.status === "account_created" || lead.status === "declined" || lead.status === "spam";
   return (
     <li className="rounded-[2rem] border border-line bg-white p-5 shadow-soft sm:p-6">
@@ -108,9 +113,70 @@ function LeadCard({ lead, superAdmin, onSet }: { lead: Lead; superAdmin: boolean
           ) : <Button type="button" variant="outline" onClick={() => onSet("contacted")}>Reopen</Button>}
         </div>
       </div>
+      {lead.accounts.length ? <LeadAccounts lead={lead} superAdmin={superAdmin} onGive={onGive} /> : null}
       {lead.message ? <p className="mt-4 whitespace-pre-line border-t border-line pt-4 text-sm text-ink">{lead.message}</p> : null}
       {lead.note ? <p className="mt-3 rounded-2xl bg-cream p-3 text-sm text-ink"><b>Note:</b> {lead.note}{lead.handledByName ? <span className="text-muted"> · {lead.handledByName}{lead.handledAt ? `, ${manilaDateTime(lead.handledAt)}` : ""}</span> : null}</p> : null}
     </li>
+  );
+}
+
+/** The person already uses Kadao: give that account the role instead of making a second one. */
+function LeadAccounts({ lead, superAdmin, onGive }: { lead: Lead; superAdmin: boolean; onGive: (account: LeadAccount) => void }) {
+  const role = INVITE_ROLE[lead.kind];
+  return (
+    <section aria-label={`Kadao accounts of ${lead.name}`} className="mt-4 rounded-2xl bg-primary-soft p-4 text-sm text-ink">
+      <h3 className="font-bold">Already on Kadao</h3>
+      <ul className="mt-2 space-y-3">
+        {lead.accounts.map((a) => {
+          const has = role !== null && a.roles.includes(role);
+          return (
+            <li key={a.id} className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 flex-1 basis-56">
+                <Link href={`/admin/users/${a.id}`} className="font-semibold text-primary underline">{a.name}</Link>
+                <p className="break-all text-muted">{a.username}</p>
+                <p className="text-xs text-muted">{a.samePhone && a.sameEmail ? "Same mobile number and email" : a.samePhone ? "Same mobile number" : "Same email"} · {a.roles.map((r) => roleLabel[r]).join(", ")}{a.suspended ? " · Suspended" : ""}</p>
+              </div>
+              {has ? <p className="font-semibold">Has the {roleLabel[role].toLowerCase()} role. Press Account made to close the request.</p>
+                : role && a.canGiveRole ? <Button type="button" onClick={() => onGive(a)}>Give {roleLabel[role].toLowerCase()} role</Button>
+                : role && !superAdmin ? <p className="text-muted">A super admin can give this account the role.</p> : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** What the person has to do after they get the role. */
+const NEXT_STEP: Partial<Record<Role, string>> = {
+  driver: "Kadao tells them to send the driver form with their license and OR/CR. Check it in Applications: they get rides only after you approve.",
+  guide: "Kadao tells them to send the guide form. Check it in Applications: tourists can book them only after you approve.",
+};
+
+function GiveRoleDialog({ lead, account, onClose }: { lead: Lead; account: LeadAccount; onClose: () => void }) {
+  const setRoles = useMutation(api.adminUsers.setRoles);
+  const update = useMutation(api.partnerLeads.update);
+  const { error, pending, run } = useAction();
+  const role = INVITE_ROLE[lead.kind];
+  if (!role) return null;
+  const label = roleLabel[role].toLowerCase();
+  return (
+    <AdminDialog title={`Give ${account.name} the ${label} role?`} pending={pending} onClose={onClose}>
+      <div className="space-y-4 text-sm text-ink">
+        <p>Account: <b className="break-all">{account.username}</b></p>
+        <p>Call {lead.phone} first and make sure this account is really theirs. Anyone can type a number in the form.</p>
+        <p>They keep their trips and get the new role too. {NEXT_STEP[role] ?? "They switch to it in their account."}{lead.kind === "boat" ? " Then set their vehicle to Boat on the Drivers page." : ""}</p>
+        {error ? <Alert>{error}</Alert> : null}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Cancel</Button>
+          <Button type="button" disabled={pending} onClick={() => void run(async () => {
+            await setRoles({ profileId: account.id, roles: [...account.roles, role], expected: account.roles });
+            await update({ leadId: lead._id, status: "account_created" });
+            onClose();
+          })}>{pending ? "Saving…" : `Give ${label} role`}</Button>
+        </div>
+      </div>
+    </AdminDialog>
   );
 }
 
