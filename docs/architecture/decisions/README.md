@@ -10,6 +10,10 @@ One file per decision: `NNNN-short-title.md`. Never edit an accepted ADR's decis
 | [0004](0004-pure-domain-core.md) | Domain rules in a pure `packages/core` | Accepted |
 | [0005](0005-server-authoritative-dispatch.md) | Server-authoritative dispatch with a worker | Superseded by 0006 |
 | [0006](0006-backend-convex.md) | Backend on Convex (scheduler, reactive queries, function-level authz) | Accepted |
+| [0007](0007-deep-modules.md) | Deep modules | Accepted |
+| [0008](0008-shared-helpers-and-town.md) | Shared helpers and one town check | Accepted |
+| [0009](0009-payables-and-reliability.md) | One table of payments, one reliability module, admin split by area | Accepted |
+| [0010](0010-one-answer-per-rule.md) | One answer per rule: listings, food orders, admin search, the driver's day | Accepted |
 
 ## Template
 

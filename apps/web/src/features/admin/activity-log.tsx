@@ -171,7 +171,7 @@ export function ActivityLog() {
 
       <DataTable label="Activity log entries" data={pageStatus === "LoadingFirstPage" ? undefined : rows} columns={ACTIVITY_COLUMNS} getRowId={(r) => r._id}
         complete={pageStatus === "Exhausted"} className={cn("min-w-[48rem]", ADMIN_PADDING)} rowClassName={() => "align-top"} loadingText="Loading activity…"
-        empty={pageStatus === "Exhausted" ? (search || narrowed ? "No entries match these filters." : "No activity yet.") : "No matches in the entries checked so far."} />
+        empty={pageStatus === "Exhausted" ? (search || narrowed ? "No entries match these filters." : "No activity yet.") : "Searching…"} />
       <AdminLoadMore status={pageStatus} loadMore={loadMore} label="entries" searching={Boolean(search.trim())} />
     </Card>
   );

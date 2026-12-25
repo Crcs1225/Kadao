@@ -6,7 +6,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
-import { matches, pageOptions } from "./lib/adminPages";
+import { adminListPage, matches } from "./lib/adminPages";
 import { audit } from "./lib/audit";
 import { optionalProfile, requirePermission, requireProfile } from "./lib/auth";
 import { deleteBugReport, deleteBugReportsOf } from "./lib/bugReports";
@@ -88,9 +88,11 @@ export const list = query({
         : severity
           ? table.withIndex("by_tenantId_and_severity", (q) => q.eq("tenantId", tenantId).eq("severity", severity))
           : table.withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId));
-    const result = await reports.order("desc").paginate(pageOptions(paginationOpts));
-    const rows = await Promise.all(result.page.map((r) => adminRow(ctx, r)));
-    return { ...result, page: rows.filter((r) => matches(search, r.whatHappened, r.reporterName, r.phoneModel, r.appVersion)) };
+    return await adminListPage<"bugReports", Awaited<ReturnType<typeof adminRow>>>(reports.order("desc"), paginationOpts, {
+      narrowed: Boolean(search?.trim()),
+      rows: (docs) => Promise.all(docs.map((r) => adminRow(ctx, r))),
+      keep: (r) => matches(search, r.whatHappened, r.reporterName, r.phoneModel, r.appVersion),
+    });
   },
 });
 

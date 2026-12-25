@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { restaurantOf } from "./ownRestaurant";
 
 /**
  * Invites tied to a business (G-05, decided 2026-12-14). An admin invites an owner either to claim a free listing
@@ -51,7 +52,7 @@ export async function attachClaim(ctx: MutationCtx, invite: Doc<"accountInvites"
   // The dashboards show one resort and one restaurant per owner: a second would be left unmanaged.
   const owned = invite.claim.kind === "resort"
     ? await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", invite.tenantId).eq("ownerId", profileId)).first()
-    : await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", profileId)).first();
+    : await restaurantOf(ctx, profileId);
   if (owned) throw new ConvexError({ code: "already_owns_listing" });
   if (invite.claim.kind === "resort") await ctx.db.patch("resorts", doc._id as Id<"resorts">, { ownerId: profileId });
   else await ctx.db.patch("restaurants", doc._id as Id<"restaurants">, { ownerId: profileId });

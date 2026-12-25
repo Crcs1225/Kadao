@@ -3,6 +3,7 @@ import { guideCertified, isTrusted, restaurantPaperValid, trustedUntil, verifica
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { localDate } from "./time";
+import { restaurantOf } from "./ownRestaurant";
 
 /** Kadao Trusted (G-08): which partner a paper belongs to, whether it is Verified, and its Trusted end date. */
 
@@ -45,7 +46,7 @@ export async function myPartner(ctx: QueryCtx, me: Doc<"profiles">): Promise<{ k
     return doc ? { kind: "resort", doc } : null;
   }
   if (me.activeRole === "restaurant") {
-    const doc = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const doc = await restaurantOf(ctx, me._id);
     return doc && doc.tenantId === me.tenantId ? { kind: "restaurant", doc } : null;
   }
   if (me.activeRole === "guide") {

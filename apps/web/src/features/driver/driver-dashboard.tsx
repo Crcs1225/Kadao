@@ -7,8 +7,8 @@ import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useConvexConnectionState, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { Banknote, Check, CircleCheck, CircleX, Headphones, Slash, X, Zap, Clock, MapPin, Power, ScanLine, ShieldAlert, Signal, Star } from "lucide-react";
-import { countOf, dayText, TRIP_LABEL } from "@kadao/core";
+import { Banknote, Check, CircleCheck, CircleX, Headphones, Slash, X, Zap, MapPin, Power, ScanLine, ShieldAlert, Signal, Star } from "lucide-react";
+import { countOf, papersNotice, TRIP_LABEL } from "@kadao/core";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -24,12 +24,12 @@ import { useVisibleServerClock } from "@/lib/use-visible-server-clock";
 
 import { DriverLocationSharing } from "./driver-location-sharing";
 import { DriverTripMap } from "./driver-trip-map";
+import { ExtrasControls, OvertimeControls } from "./extra-time-controls";
 import { TripQrScanner } from "./trip-qr-scanner";
 import { Loading, PageLoading } from "@/components/ui/loading";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ChatToggle } from "@/features/chat/chat-panel";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
 const section = `${dashboardCard} scroll-mt-24 p-5 sm:p-6`;
 
@@ -89,6 +89,7 @@ function DriverHome() {
 
   if (!home) return <PageLoading />;
   const { driver, trip, offer } = home;
+  const notice = papersNotice(home.papers);
 
   return (
     <div className="mx-auto max-w-[88rem] space-y-5">
@@ -96,8 +97,8 @@ function DriverHome() {
       {error ? <ErrorNote>{error}</ErrorNote> : null}
       <DashboardColumns columns="lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-y-5">
         <div className="min-w-0 space-y-5">
-          {papersNotice(home.papers) ? (
-            <p role="status" className={`rounded-3xl p-4 text-sm font-semibold ${papersNotice(home.papers)!.urgent ? "bg-danger-soft text-danger" : "bg-warning-soft text-ink"}`}>{papersNotice(home.papers)!.text}</p>
+          {notice ? (
+            <p role="status" className={`rounded-3xl p-4 text-sm font-semibold ${notice.urgent ? "bg-danger-soft text-danger" : "bg-warning-soft text-ink"}`}>{notice.text}</p>
           ) : null}
           {offer ? <OfferCard key={offer.offerId} offer={offer} skipsLeft={home.skipsLeft} /> : null}
           {home.upcoming.length ? <UpcomingRides rides={home.upcoming} /> : null}
@@ -513,144 +514,4 @@ function UpcomingRides({ rides }: { rides: Home["upcoming"] }) {
       </ul>
     </section>
   );
-}
-
-/**
- * Charter extras: waiting past the free time (two-way), or overtime and extra km (day tours), at the
- * rates saved with the booking. The tourist must confirm the exact amount before it is cash to collect.
- */
-function ExtrasControls({ bookingId, tripType, extras, rates }: { bookingId: Id<"bookings">; tripType: "two_way" | "half_day" | "whole_day"; extras: Trip["extras"]; rates: NonNullable<Trip["extraRates"]> }) {
-  const propose = useMutation(api.charterExtras.propose);
-  const [open, setOpen] = useState(false);
-  const [minutes, setMinutes] = useState("60");
-  const [km, setKm] = useState("0");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const twoWay = tripType === "two_way";
-
-  if (extras?.status === "confirmed") return <p className="mt-4 rounded-2xl bg-primary-soft p-3 font-bold text-primary">Extras confirmed: {pesoExact(extras.amount)} cash</p>;
-  if (extras?.status === "proposed" && !open) {
-    return (
-      <div className="mt-4 rounded-2xl bg-warning-soft p-3">
-        <p className="font-bold text-warning">Waiting for the passenger to confirm {pesoExact(extras.amount)}</p>
-        <p className="text-xs text-muted">Collect it only after they confirm in their app.</p>
-      </div>
-    );
-  }
-  if (!open) {
-    return (
-      <div className="mt-4 space-y-2">
-        {extras?.status === "declined" ? <p className="text-sm text-danger">The passenger declined the extras.</p> : null}
-        <Button type="button" onClick={() => setOpen(true)} variant="outline" size="lg">
-          <Clock size={16} aria-hidden /> {twoWay ? "Ask for waiting time" : "Ask for overtime or extra km"}
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <form className="mt-4 space-y-3 rounded-2xl border border-line p-4" onSubmit={(e) => {
-      e.preventDefault();
-      setPending(true);
-      setError(null);
-      const m = Number(minutes) || 0;
-      propose({ bookingId, waitingMinutes: twoWay ? m : 0, overtimeMinutes: twoWay ? 0 : m, extraKm: twoWay ? 0 : Number(km) || 0 })
-        .then(() => setOpen(false))
-        .catch((err: unknown) => setError(errorText(err)))
-        .finally(() => setPending(false));
-    }}>
-      <label className="grid gap-1 text-sm font-semibold text-ink">
-        {twoWay ? `Minutes waited past the free ${rates.waitingFreeMinutes ?? 0} min` : "Minutes past the package"}
-        <Input className="min-h-11 rounded-2xl px-4" type="number" min="0" max="720" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
-        <span className="text-xs font-normal text-muted">{pesoExact((twoWay ? rates.waitingPerHour : rates.overtimePerHour) ?? 0)} per started hour</span>
-      </label>
-      {twoWay ? null : (
-        <label className="grid gap-1 text-sm font-semibold text-ink">
-          Kilometres past the included {rates.includedKm ?? 0} km
-          <Input className="min-h-11 rounded-2xl px-4" type="number" min="0" max="300" step="0.1" inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value)} />
-          <span className="text-xs font-normal text-muted">{pesoExact(rates.extraKm ?? 0)} per started km</span>
-        </label>
-      )}
-      {error ? <ErrorNote>{error}</ErrorNote> : null}
-      <div className="flex gap-2">
-        <Button type="button" onClick={() => setOpen(false)} variant="outline" size="lg">Cancel</Button>
-        <Button type="submit" disabled={pending} size="lg">{pending ? "Sending…" : "Ask the passenger"}</Button>
-      </div>
-    </form>
-  );
-}
-
-/** D-07: ask for time past the cutoff (optionally one more stop). The tourist must confirm it. */
-function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<"bookings">; overtime: Trip["overtime"]; cutoff: string }) {
-  const propose = useMutation(api.tours.proposeOvertime);
-  const [minutes, setMinutes] = useState(60);
-  const [stop, setStop] = useState("");
-  const [open, setOpen] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  if (overtime?.status === "confirmed") {
-    return <p className="mt-4 rounded-2xl bg-primary-soft p-3 font-bold text-primary">Extra time confirmed: {overtime.minutesPastCutoff} min · {pesoExact(overtime.amount)} cash</p>;
-  }
-  if (overtime?.status === "proposed" && !open) {
-    return (
-      <div className="mt-4 rounded-2xl bg-warning-soft p-3">
-        <p className="font-bold text-warning">Waiting for the tourist to confirm {pesoExact(overtime.amount)}</p>
-        <p className="text-xs text-muted">Do not add the time until they confirm in their app.</p>
-      </div>
-    );
-  }
-  if (!open) {
-    return (
-      <div className="mt-4 space-y-2">
-        {overtime?.status === "declined" ? <p className="text-sm text-danger">The tourist declined the extra time. Finish by {cutoff}.</p> : null}
-        <Button type="button" onClick={() => setOpen(true)} variant="outline" size="lg">
-          <Clock size={16} aria-hidden /> Add time / one more stop
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <div className="mt-4 space-y-3 rounded-2xl border border-line p-4">
-      <fieldset>
-        <legend className="mb-2 text-xs font-bold uppercase tracking-widest text-muted">Minutes past {cutoff}</legend>
-        <div className="flex flex-wrap gap-2">
-          {[30, 60, 90, 120].map((m) => (
-            <label key={m} className={`flex min-h-11 cursor-pointer items-center rounded-full border px-4 text-sm font-semibold ${m === minutes ? "border-primary bg-primary-soft text-primary" : "border-line bg-white text-ink"}`}>
-              <input type="radio" name="overtime-minutes" checked={m === minutes} onChange={() => setMinutes(m)} className="sr-only" />
-              {m} min
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <Input className="min-h-11 rounded-2xl px-4" placeholder="Extra stop (optional)" maxLength={80} value={stop} onChange={(e) => setStop(e.target.value)} />
-      {error ? <ErrorNote>{error}</ErrorNote> : null}
-      <div className="flex gap-2">
-        <Button type="button" onClick={() => setOpen(false)} variant="outline" size="lg">
-          Cancel
-        </Button>
-        <Button type="button"
-          disabled={pending}
-          onClick={() => {
-            setPending(true);
-            setError(null);
-            propose({ bookingId, minutesPastCutoff: minutes, extraStop: stop.trim() || null })
-              .then(() => setOpen(false))
-              .catch((e: unknown) => setError(errorText(e)))
-              .finally(() => setPending(false));
-          }}
-          size="lg"
- >
-          {pending ? "Sending…" : "Ask the tourist"}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-/** R-07: what to tell the driver about their license and OR/CR, or null when nothing is due soon. */
-function papersNotice(p: { state: "missing" | "valid" | "expiring" | "expired"; first: { paper: "license" | "registration"; expiresOn: string; daysLeft: number } | null }) {
-  const paper = p.first ? (p.first.paper === "license" ? "driver's license" : "vehicle OR/CR") : "";
-  if (p.state === "expired") return { urgent: true, text: `Your ${paper} expired on ${dayText(p.first!.expiresOn, true)}. You won't get offers until you show the renewed ${paper} to Kadao.` };
-  if (p.state === "expiring") return { urgent: false, text: `Your ${paper} expires ${p.first!.daysLeft === 0 ? "today" : p.first!.daysLeft === 1 ? "tomorrow" : `in ${p.first!.daysLeft} days`} (${dayText(p.first!.expiresOn, true)}). Renew it and show it to Kadao to keep getting offers.` };
-  return null;
 }

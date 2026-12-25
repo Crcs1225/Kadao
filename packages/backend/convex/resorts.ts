@@ -20,11 +20,12 @@ import { terminalPlace } from "./lib/rideRoutes";
 import { notifyBooking } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { requireInTown, requireNotAboutMe, requireNotMyListing } from "./lib/town";
-import { assertFewOpenRequests, assertStay, availableResortOwner, bookingContact, bookingPromotions, findStayRoom, nights, ownResort, payStay, presentGuestStay, presentOwnerStay, presentStay, presentStayReview, promotionQuote, reviewableStay, stayAnswerBy, stayFacts, stayPayBy } from "./lib/stays";
+import { assertFewOpenRequests, assertStay, bookingContact, bookingPromotions, findStayRoom, nights, ownResort, payStay, presentGuestStay, presentOwnerStay, presentStay, presentStayReview, promotionQuote, reviewableStay, stayAnswerBy, stayFacts, stayPayBy } from "./lib/stays";
 import { cancelReason, partnerLetDown } from "./lib/reliability";
 import { storePhotos } from "./media";
 import { payDeadlinePassed } from "./lib/deadlines";
 import { listingContacts } from "./listingLeads";
+import { answeringAccount } from "./lib/openToCustomers";
 
 const selectedPromotion = v.optional(v.union(v.string(), v.null()));
 
@@ -38,7 +39,7 @@ export const get = query({
     const tenant = await ctx.db.get("tenants", resort.tenantId);
     if (!tenant || !(await canBrowseService(ctx, tenant, "stays"))) return null;
     const rooms = await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).take(50);
-    const owner = await availableResortOwner(ctx, resort);
+    const owner = await answeringAccount(ctx, { kind: "resort", doc: resort });
     const tier = verificationTier(resort.permit, localDate(Date.now()));
     return {
       _id: resort._id,
@@ -81,7 +82,7 @@ export const request = idempotentMutation("resorts.request", {
     if (!resort || resort.tenantId !== me.tenantId || !room || room.resortId !== resort._id) throw new ConvexError({ code: "unknown_resort" });
     requireNotMyListing(me, resort.ownerId);
     assertStay(args.checkIn, args.checkOut);
-    const owner = await availableResortOwner(ctx, resort);
+    const owner = await answeringAccount(ctx, { kind: "resort", doc: resort });
     if (!owner) throw new ConvexError({ code: "resort_not_on_kadao" });
     const guests = args.guests ?? 1;
     if (!Number.isInteger(guests) || guests < 1 || guests > room.capacity) throw new ConvexError({ code: "stay_guest_capacity" });
@@ -140,7 +141,7 @@ export const inquire = mutation({
     await requireOpenService(ctx, me.tenantId, "stays");
     const resort = await ctx.db.get("resorts", args.resortId);
     requireInTown(resort, me, "unknown_resort");
-    const owner = await availableResortOwner(ctx, resort);
+    const owner = await answeringAccount(ctx, { kind: "resort", doc: resort });
     if (!owner) throw new ConvexError({ code: "resort_not_on_kadao" });
     const message = args.message.trim();
     if (message.length === 0 || message.length > 500) throw new ConvexError({ code: "invalid_message" });

@@ -9,6 +9,7 @@ import { addNotification } from "./lib/notifications";
 import { localDate } from "./lib/time";
 import { deletePapersOf, refreshTrusted } from "./lib/trust";
 import { attachOwnedUpload } from "./media";
+import { restaurantOf } from "./lib/ownRestaurant";
 
 /**
  * Staff manage stays and restaurants by hand (decided 2026-12-15): the super admin adds, edits and deletes
@@ -278,7 +279,7 @@ async function detachOwner(ctx: MutationCtx, me: Me, l: Listing) {
   if (owner && owner.tenantId === me.tenantId) {
     const stillOwns = l.kind === "resort"
       ? await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", me.tenantId).eq("ownerId", owner._id)).first()
-      : await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", owner._id)).first();
+      : await restaurantOf(ctx, owner._id);
     if (!stillOwns && owner.roles.includes(l.kind)) {
       const roles = owner.roles.filter((role) => role !== l.kind);
       if (!roles.length) roles.push("tourist");
@@ -325,7 +326,7 @@ export const assignOwner = mutation({
     // The consoles show one resort and one restaurant per owner: a second would be left unmanaged.
     const other = args.kind === "resort"
       ? await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", me.tenantId).eq("ownerId", owner._id)).first()
-      : await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", owner._id)).first();
+      : await restaurantOf(ctx, owner._id);
     if (other) throw new ConvexError({ code: args.kind === "resort" ? "owner_has_resort" : "owner_has_restaurant", resort: other.name });
     const previous = l.doc.ownerId;
     await detachOwner(ctx, me, l);

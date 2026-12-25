@@ -6,14 +6,17 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
+import { adminListPage, matches } from "./lib/adminPages";
 import { requirePermission } from "./lib/auth";
 import { localDate } from "./lib/time";
 import { canBrowseService, operationsVersionInForce, settingsInForce, tenantBySlug } from "./lib/tenant";
 import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { requireInTown, requireNotAboutMe } from "./lib/town";
+import { takesBookings } from "./lib/openToCustomers";
 import { strikeSummary } from "./lib/reliability";
 import { listingContacts } from "./listingLeads";
+import { findOwnRestaurant, ownRestaurant } from "./lib/ownRestaurant";
 
 /**
  * P2-12: restaurants and menus. Owners (role `restaurant`) manage their listing; the admin approves
@@ -22,8 +25,6 @@ import { listingContacts } from "./listingLeads";
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const MAX_ITEMS = 150;
-/** Restaurants of one town the admin search looks through. */
-const MAX_ADMIN_SEARCH = 2000;
 
 const photoUrl = (ctx: QueryCtx, id: Id<"_storage"> | undefined, demo?: string) =>
   id ? ctx.storage.getUrl(id) : Promise.resolve(demo && /^\/restaurant-demo\/[a-z0-9-]+\.webp$/.test(demo) ? demo : null);
@@ -69,11 +70,12 @@ const categoryOrder = (c: string) => {
   return i === -1 ? MENU_CATEGORIES.length : i;
 };
 
-async function presentItems(ctx: QueryCtx, r: Doc<"restaurants">, items: Doc<"menuItems">[]) {
+/** `open`: the restaurant takes bookings now. */
+async function presentItems(ctx: QueryCtx, r: Doc<"restaurants">, items: Doc<"menuItems">[], open: boolean) {
   const sorted = [...items].sort((a, b) => categoryOrder(a.category) - categoryOrder(b.category) || a.name.localeCompare(b.name));
   return await Promise.all(sorted.map(async (i) => ({
     _id: i._id, name: i.name, description: i.description, category: i.category, price: i.price, serves: i.serves,
-    available: i.available, orderable: r.ownerId !== null && menuItemOrderable(r, i), photoUrl: await photoUrl(ctx, i.photoId, i.demoPhoto),
+    available: i.available, orderable: open && menuItemOrderable(r, i), photoUrl: await photoUrl(ctx, i.photoId, i.demoPhoto),
   })));
 }
 
@@ -82,7 +84,7 @@ function priceRange(items: Doc<"menuItems">[]) {
   return prices.length ? { min: Math.min(...prices), max: Math.max(...prices) } : null;
 }
 
-/** What the restaurant offers: meal pre-orders (with how they are served) and event-space inquiries. */
+/** What the restaurant is set to offer: meal pre-orders (with how they are served) and event-space inquiries. */
 export function restaurantServices(r: Doc<"restaurants">) {
   const fulfillment = r.fulfillment ?? DEFAULT_FULFILLMENT;
   // Only a badge (G-06): orders need no paper since 2026-12-17.
@@ -101,6 +103,13 @@ export function restaurantServices(r: Doc<"restaurants">) {
     eventCapacity: r.eventCapacity ?? 0,
     eventDetails: r.eventDetails ?? "",
   };
+}
+
+/** What a customer can use now: nothing to order or ask while nobody can answer. */
+async function servicesForCustomers(ctx: QueryCtx, r: Doc<"restaurants">) {
+  const open = await takesBookings(ctx, { kind: "restaurant", doc: r });
+  const services = restaurantServices(r);
+  return { open, services: open ? services : { ...services, acceptsPreorders: false, methods: [], acceptsEvents: false } };
 }
 
 // ───────────────────────── public ─────────────────────────
@@ -125,7 +134,7 @@ export const list = query({
     const method = args.method ?? "any";
     const cards = await Promise.all(result.page.map(async (r) => {
       const items = await itemsOf(ctx, r._id);
-      const services = restaurantServices(r);
+      const { services } = await servicesForCustomers(ctx, r);
       const categories = [...new Set(items.filter((i) => i.available).map((i) => i.category))];
       if (service === "preorder" && services.methods.length === 0) return null;
       if (service === "event" && !services.acceptsEvents) return null;
@@ -152,17 +161,18 @@ export const get = query({
     const id = ctx.db.normalizeId("restaurants", args.restaurantId);
     const r = id ? await ctx.db.get("restaurants", id) : null;
     if (!r || r.tenantId !== tenant._id || !restaurantListable(r)) return null;
-    const eventSettings = r.acceptsEvents && args.onDate ? await operationsVersionInForce(ctx, tenant._id, args.onDate) : null;
+    const { open, services } = await servicesForCustomers(ctx, r);
+    const eventSettings = services.acceptsEvents && args.onDate ? await operationsVersionInForce(ctx, tenant._id, args.onDate) : null;
     return {
       _id: r._id, name: r.name, cuisine: r.cuisine, description: r.description, address: r.address, openingHours: r.openingHours,
-      phone: r.phone, photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...restaurantServices(r),
+      phone: r.phone, photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...services,
       // Free listing (no owner yet): its own socials, reached through tracked links.
       contacts: r.ownerId === null ? listingContacts({ kind: "restaurant", doc: r }) : null,
       freeListing: r.ownerId === null,
       eventMaxDaysAhead: eventSettings && args.onDate
         ? (await settingsInForce(ctx, tenant, args.onDate, eventSettings)).config.restaurants.eventMaxDaysAhead
         : null,
-      menu: await presentItems(ctx, r, await itemsOf(ctx, r._id)),
+      menu: await presentItems(ctx, r, await itemsOf(ctx, r._id), open),
     };
   },
 });
@@ -170,18 +180,6 @@ export const get = query({
 export const categories = query({ args: {}, handler: async () => [...MENU_CATEGORIES] });
 
 // ───────────────────────── owner ─────────────────────────
-
-async function owner(ctx: QueryCtx) {
-  const me = await requirePermission(ctx, "restaurant:manage_listing");
-  const restaurant = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
-  return { me, restaurant };
-}
-
-async function ownRestaurant(ctx: QueryCtx) {
-  const { me, restaurant } = await owner(ctx);
-  if (!restaurant) throw new ConvexError({ code: "no_restaurant_listing" });
-  return { me, restaurant };
-}
 
 const MAX_RIDERS = 30;
 
@@ -197,14 +195,14 @@ export async function presentRider(ctx: QueryCtx, r: Doc<"restaurantRiders">) {
 export const mine = query({
   args: {},
   handler: async (ctx) => {
-    const { restaurant: r } = await owner(ctx);
+    const { restaurant: r } = await findOwnRestaurant(ctx);
     if (!r) return null;
     return {
       restaurant: {
         _id: r._id, name: r.name, description: r.description, cuisine: r.cuisine, address: r.address, openingHours: r.openingHours,
         location: r.location ?? null, phone: r.phone, status: r.status, photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...restaurantServices(r),
       },
-      menu: await presentItems(ctx, r, await itemsOf(ctx, r._id)),
+      menu: await presentItems(ctx, r, await itemsOf(ctx, r._id), true),
       riders: await Promise.all((await ridersOf(ctx, r._id)).map((x) => presentRider(ctx, x))),
     };
   },
@@ -257,7 +255,7 @@ export const setRiderPhoto = mutation({
 export const create = mutation({
   args: profileFields,
   handler: async (ctx, args) => {
-    const { me, restaurant } = await owner(ctx);
+    const { me, restaurant } = await findOwnRestaurant(ctx);
     if (restaurant) throw new ConvexError({ code: "restaurant_exists" });
     const profile = cleanProfile(args);
     const id = await ctx.db.insert("restaurants", { tenantId: me.tenantId, ownerId: me._id, ...profile, status: "pending", acceptsPreorders: false });
@@ -445,32 +443,18 @@ export const adminPage = query({
   },
   handler: async (ctx, { paginationOpts, status, search, ownership }) => {
     const me = await requirePermission(ctx, "verification:manage");
-    const numItems = Math.max(1, Math.min(20, Math.floor(paginationOpts.numItems) || 10));
     const listed = ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => {
       const tenant = q.eq("tenantId", me.tenantId);
       return status ? tenant.eq("status", status) : tenant;
     });
-    const needle = search?.trim().toLowerCase().slice(0, 160);
-    if (!needle && !ownership) {
-      const result = await listed.paginate({ ...paginationOpts, numItems, maximumRowsRead: 40, maximumBytesRead: 1024 * 1024 });
-      return { ...result, page: await Promise.all(result.page.map((r) => adminRestaurantRow(ctx, r))) };
-    }
-    // Filter the whole town first, then page: filtering one page at a time hid every match further down the list.
-    const found = (await Promise.all((await listed.take(MAX_ADMIN_SEARCH)).map(async (r) => {
-      if (ownership && (ownership === "free") !== (r.ownerId === null)) return null;
-      const has = (...values: (string | undefined)[]) => values.some((value) => value?.toLowerCase().includes(needle ?? ""));
-      if (has(r.name, r.cuisine, r.address)) return r;
-      const ownerProfile = r.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
-      return ownerProfile?.tenantId === r.tenantId && has(ownerProfile.name, ownerProfile.username) ? r : null;
-    }))).filter((r) => r !== null);
-    // The cursor is the number of matches already shown.
-    const from = Math.max(0, Math.floor(Number(paginationOpts.cursor)) || 0);
-    const next = from + numItems;
-    return {
-      page: await Promise.all(found.slice(from, next).map((r) => adminRestaurantRow(ctx, r))),
-      isDone: next >= found.length,
-      continueCursor: String(next),
-    };
+    // Match on the listing and its owner first: a full row also reads dishes and strikes.
+    const found = await adminListPage<"restaurants", { r: Doc<"restaurants">; owner: Doc<"profiles"> | null }>(listed, paginationOpts, {
+      narrowed: Boolean(search?.trim() || ownership),
+      rows: (docs) => Promise.all(docs.map(async (r) => ({ r, owner: r.ownerId ? await ctx.db.get("profiles", r.ownerId) : null }))),
+      keep: ({ r, owner }) => (!ownership || (ownership === "free") === (r.ownerId === null))
+        && matches(search, r.name, r.cuisine, r.address, ...(owner?.tenantId === r.tenantId ? [owner.name, owner.username] : [])),
+    });
+    return { ...found, page: await Promise.all(found.page.map(({ r }) => adminRestaurantRow(ctx, r))) };
   },
 });
 

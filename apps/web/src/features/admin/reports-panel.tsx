@@ -87,7 +87,7 @@ export function ReportsPanel({ kind }: { kind: "incident" | "dispute" }) {
 
       <DataTable label={title} data={pageStatus === "LoadingFirstPage" ? undefined : rows} columns={columns} getRowId={(r) => r._id}
         complete={pageStatus === "Exhausted"} className={cn("min-w-[46rem]", ADMIN_PADDING)} loadingText="Loading reports…"
-        empty={pageStatus === "Exhausted" ? "No reports match these filters." : "No matches in the records checked so far."} />
+        empty={pageStatus === "Exhausted" ? "No reports match these filters." : "Searching…"} />
       <AdminLoadMore status={pageStatus} loadMore={loadMore} label="reports" searching={Boolean(search.trim())} />
       {selectedId ? <ReportDetailDialog key={selectedId} reportId={selectedId} onClose={() => setSelectedId(null)} /> : null}
     </Card>

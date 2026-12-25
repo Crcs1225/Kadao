@@ -6,6 +6,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { action, env, internalAction, internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
+import { adminListPage, matches } from "./lib/adminPages";
 import { requirePermission } from "./lib/auth";
 import { activeBookingForDriver, takeDriverOffDuty } from "./lib/dispatch";
 import { addNotification } from "./lib/notifications";
@@ -18,6 +19,7 @@ import { emailBody, emailEnabled, sendCountedEmail } from "./lib/emailBudget";
 import { inviteBusiness, inviteEmail } from "./lib/inviteBusiness";
 import { leadFollowsInvite } from "./lib/leadInvites";
 import { refreshTrustedOf } from "./lib/trust";
+import { restaurantOf } from "./lib/ownRestaurant";
 
 const access = v.union(v.literal("active"), v.literal("suspended"), v.literal("unlinked"));
 const account = v.object({
@@ -56,18 +58,11 @@ export const list = query({
     const scoped = activeRole
       ? profiles.withIndex("by_tenantId_and_activeRole", (q) => q.eq("tenantId", actor.tenantId).eq("activeRole", activeRole))
       : profiles.withIndex("by_tenantId", (q) => q.eq("tenantId", actor.tenantId));
-    const result = await scoped.order("desc").paginate({
-      ...paginationOpts,
-      numItems: Number.isSafeInteger(paginationOpts.numItems) ? Math.max(1, Math.min(50, paginationOpts.numItems)) : 20,
-      maximumRowsRead: 100,
-      maximumBytesRead: 1024 * 1024,
+    return await adminListPage<"profiles", ReturnType<typeof accountRow>>(scoped.order("desc"), paginationOpts, {
+      narrowed: Boolean(search?.trim() || access),
+      rows: async (docs) => docs.map(accountRow),
+      keep: (row) => (!access || access === (row.suspended ? "suspended" : row.linked ? "active" : "unlinked")) && matches(search, row.name, row.username),
     });
-    const needle = search?.slice(0, 160).trim().toLowerCase();
-    const page = result.page.map(accountRow).filter((row) => {
-      const state = row.suspended ? "suspended" : row.linked ? "active" : "unlinked";
-      return (!access || access === state) && (!needle || [row.name, row.username].some((value) => value.toLowerCase().includes(needle)));
-    });
-    return { ...result, page };
   },
 });
 
@@ -199,7 +194,7 @@ async function requireRoleFree(ctx: MutationCtx, target: Doc<"profiles">, remove
   }
   const listing = removed === "resort"
     ? await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", target.tenantId).eq("ownerId", target._id)).first()
-    : removed === "restaurant" ? await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", target._id)).first() : null;
+    : removed === "restaurant" ? await restaurantOf(ctx, target._id) : null;
   if (listing) throw new ConvexError({ code: "role_has_listing" });
 }
 

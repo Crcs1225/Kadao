@@ -161,7 +161,7 @@ export const scan = mutation({
       }
       // Ready: this scan is the hand-over, so the order is served and the meal is released to the restaurant.
       if (order.status !== "ready") return result(order.checkedInAt === undefined ? "checked_in" : "waiting", `Order ${order.code}: the customer is here. Scan again when the order is ready.`);
-      await closeOrder(ctx, { ...order, checkedInAt: order.checkedInAt ?? now }, restaurant, "served", { byScan: true });
+      await closeOrder(ctx, { ...order, checkedInAt: order.checkedInAt ?? now }, "served", { byScan: true });
       await recordScan(ctx, pass, me._id, now, "end", "order.served_by_scan");
       return result("completed", `Order ${order.code} served.`);
     }
