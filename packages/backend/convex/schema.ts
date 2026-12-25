@@ -379,6 +379,7 @@ export default defineSchema({
     .index("by_userId", ["userId"])
     .index("by_clerkTokenIdentifier", ["clerkTokenIdentifier"])
     .index("by_username", ["username"])
+    .index("by_tenantId_and_phone", ["tenantId", "phone"])
     .index("by_tenantId_and_activeRole", ["tenantId", "activeRole"])
     .index("by_tenantId_and_creditBalance", ["tenantId", "creditBalance"])
     .index("by_tenantId", ["tenantId"]),
@@ -1401,6 +1402,8 @@ export default defineSchema({
     stayCheck: v.optional(v.id("listingInquiries")),
     /** A saved ride that can be booked now: tapping the notice opens the booking page. */
     rideRequest: v.optional(v.id("rideRequests")),
+    /** The role was just given: tapping the notice opens its form (license, papers), which Kadao checks before any job. */
+    partnerForm: v.optional(v.union(v.literal("driver"), v.literal("guide"))),
     read: v.boolean(),
   }).index("by_profileId", ["profileId"]).index("by_profileId_and_read", ["profileId", "read"]),
 

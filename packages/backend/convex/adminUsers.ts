@@ -239,13 +239,35 @@ export const setRoles = mutation({
       tenantId: actor.tenantId, actorId: actor._id, action: "user.set_roles", entity: "profiles", entityId: target._id,
       detail: [...added.map((r) => `+${r}`), ...removed.map((r) => `-${r}`)].join(", "),
     });
-    await addNotification(ctx, {
-      tenantId: target.tenantId, profileId: target._id, title: "Your Kadao access changed",
-      body: added.length ? "Kadao gave your account a new role. Switch to it in your account." : "Kadao removed a role from your account. Contact Kadao if this is a mistake.",
-    });
+    let guided = 0;
+    for (const r of added) if ((r === "driver" || r === "guide") && await askForPapers(ctx, target, r)) guided++;
+    if (!added.length || guided < added.length) {
+      await addNotification(ctx, {
+        tenantId: target.tenantId, profileId: target._id, title: "Your Kadao access changed",
+        body: added.length ? "Kadao gave your account a new role. Switch to it in your account." : "Kadao removed a role from your account. Contact Kadao if this is a mistake.",
+      });
+    }
     return null;
   },
 });
+
+/** The button that opens each role's side of the app (mobile role-options.ts). */
+const SWITCH_LABEL = { driver: "Switch to driving", guide: "Switch to guiding" } as const;
+
+/**
+ * A new driver or guide cannot work until Kadao checked their form, so their notice says exactly what to do and
+ * opens the form. False when Kadao already has their details (the role was given back): nothing to fill in.
+ */
+async function askForPapers(ctx: MutationCtx, target: Doc<"profiles">, kind: "driver" | "guide") {
+  const record = await ctx.db.query(kind === "driver" ? "drivers" : "guides").withIndex("by_profileId", (q) => q.eq("profileId", target._id)).unique();
+  if (record && record.status !== "rejected") return false;
+  await addNotification(ctx, {
+    tenantId: target.tenantId, profileId: target._id, partnerForm: kind,
+    title: kind === "driver" ? "Next step: send your driver papers" : "Next step: send your guide papers",
+    body: `In the Kadao app, open Profile, tap ${SWITCH_LABEL[kind]}, then Fill in the ${kind} form. Kadao checks it, then you can start.`,
+  });
+  return true;
+}
 
 /** For a driver or staff member who forgot their password: the admin reads the new one to them. Shown once. */
 export const resetPassword = mutation({

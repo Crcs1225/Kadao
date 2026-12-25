@@ -55,7 +55,8 @@ export function UpdatesScreen({ role, top }: { role: 'tourist' | 'driver' | 'gui
                 if (!n.read) void markRead({ notificationId: n._id });
                 if (role === 'admin' && n.staffQueue) {
                   router.navigate({ pathname: '/admin/reviews', params: { queue: n.staffQueue } });
-                } else if (n.rideRequest && role === 'tourist') router.push('/tourist/book-ride');
+                } else if (n.partnerForm) router.push({ pathname: '/partner/[kind]', params: { kind: n.partnerForm } });
+                else if (n.rideRequest && role === 'tourist') router.push('/tourist/book-ride');
                 else if (n.bookingId) open(n.bookingId);
               }}
               className={cn('flex-row gap-4 p-4', !n.read && 'border-primary/30 bg-primary-soft')}>

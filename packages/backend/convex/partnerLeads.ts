@@ -2,7 +2,8 @@ import { RETENTION_DAYS } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
-import { internalMutation, mutation, query } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { notifyActiveRoles } from "./lib/notify";
@@ -83,6 +84,28 @@ export const submit = mutation({
 
 // ───────────────────────── admins ─────────────────────────
 
+/** More accounts than this on one number says nothing about who sent the request. */
+const MAX_ACCOUNTS = 3;
+
+/**
+ * Accounts in this town with the request's mobile number or email. People type their own number, so a match is a
+ * hint for the admin who calls them, never proof: nothing is given without the admin pressing the button.
+ */
+async function accountsOf(ctx: QueryCtx, lead: Doc<"partnerLeads">, superAdmin: boolean) {
+  const byPhone = (phone: string) => ctx.db.query("profiles").withIndex("by_tenantId_and_phone", (q) => q.eq("tenantId", lead.tenantId).eq("phone", phone)).take(MAX_ACCOUNTS);
+  // Account pages keep the number as typed ("+639…" or "09…").
+  const phones = [...await byPhone(lead.phone), ...await byPhone(`+63${lead.phone.slice(1)}`)];
+  const email = lead.email;
+  const emails = email ? await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", email)).take(MAX_ACCOUNTS) : [];
+  const found = new Map([...emails, ...phones].map((p) => [p._id, p]));
+  return [...found.values()].filter((p) => p.tenantId === lead.tenantId && !p.deletedAt).slice(0, MAX_ACCOUNTS).map((p) => ({
+    id: p._id, name: p.name, username: p.username, roles: p.roles, suspended: p.suspended,
+    sameEmail: emails.some((e) => e._id === p._id), samePhone: phones.some((e) => e._id === p._id),
+    /** The super admin gives roles, but not to themselves or another super admin (adminUsers.setRoles). */
+    canGiveRole: superAdmin && !p.suspended && !p.roles.includes("super_admin"),
+  }));
+}
+
 export const list = query({
   args: { status: leadStatus, paginationOpts: paginationOptsValidator },
   handler: async (ctx, { status, paginationOpts }) => {
@@ -93,7 +116,9 @@ export const list = query({
     return {
       ...result,
       page: await Promise.all(result.page.map(async (lead) => ({
-        ...lead, handledByName: lead.handledBy ? (await ctx.db.get("profiles", lead.handledBy))?.name ?? null : null,
+        ...lead,
+        accounts: status === "new" || status === "contacted" ? await accountsOf(ctx, lead, me.activeRole === "super_admin") : [],
+        handledByName: lead.handledBy ? (await ctx.db.get("profiles", lead.handledBy))?.name ?? null : null,
       }))),
     };
   },

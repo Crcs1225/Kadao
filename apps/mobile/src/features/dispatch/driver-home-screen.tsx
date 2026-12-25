@@ -31,9 +31,12 @@ import { useSubmit } from '@kadao/ui/use-submit';
 /** A pending application or a suspension gets an explanation instead of the dashboard. */
 export function DriverHomeScreen() {
   const account = useQuery(api.dispatch.driverAccount, {});
+  // The role was just given: the form is still to be sent, or Kadao is checking it.
+  const mine = useQuery(api.partners.mine, account === null ? {} : 'skip');
+  const sent = mine?.kinds.find((k) => k.kind === 'driver')?.application?.status === 'submitted';
   const { signOut } = useSession();
   const t = useT();
-  if (account === undefined) {
+  if (account === undefined || (account === null && mine === undefined)) {
     return (
       <Screen>
         <Loading />
@@ -42,10 +45,12 @@ export function DriverHomeScreen() {
   }
   if (account && account.status === 'approved') return <DriverHome />;
   const copy =
-    account?.status === 'pending'
+    account?.status === 'pending' || sent
       ? { title: t('Application under review'), body: t('The Kadao admin is checking your license and vehicle papers. You can receive bookings once you are approved.') }
       : account?.status === 'suspended'
         ? { title: t('Account suspended'), body: t('You cannot receive bookings while a report is reviewed. Contact Kadao support.') }
+        : account === null
+          ? { title: t('One step left'), body: t('Send the driver form with your license and OR/CR. You can receive bookings once Kadao approves it.') }
         : { title: t('Not available'), body: t('This driver account cannot receive bookings. Contact Kadao support.') };
   return (
     <Screen className="px-6">
@@ -58,7 +63,7 @@ export function DriverHomeScreen() {
         </Text>
       ) : null}
       <Text className="mt-3 text-muted">{copy.body}</Text>
-      {account === null || account.status === 'rejected' ? <Button title={t('Fill in the driver form')} className="mt-8" onPress={() => router.push('/partner/driver')} /> : null}
+      {!sent && (account === null || account.status === 'rejected') ? <Button title={t('Fill in the driver form')} className="mt-8" onPress={() => router.push('/partner/driver')} /> : null}
       <Button title={t('Sign out')} variant="outline" className="mt-3" onPress={() => void forgetThisPhone().then(signOut).then(() => router.replace('/sign-in'))} />
     </Screen>
   );
