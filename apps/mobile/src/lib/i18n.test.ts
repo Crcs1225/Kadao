@@ -10,7 +10,7 @@ const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1
 const SCREENS = [
   'features/dispatch/location-disclosure.tsx', 'features/home/stories.tsx', 'features/dispatch/driver-home-screen.tsx', 'features/dispatch/offer-sheet.tsx', 'features/dispatch/extras-controls.tsx', '../../../packages/core/src/driverDay.ts', 'features/booking/extras-card.tsx', 'features/earnings/earnings-screen.tsx',
   'features/booking/book-ride-screen.tsx', 'features/booking/saved-rides.tsx', 'features/booking/checkout-screen.tsx', 'features/booking/booking-detail-screen.tsx',
-  'features/home/tourist-home-screen.tsx', 'features/explore/explore-screen.tsx', 'features/explore/recent-searches.tsx', 'features/explore/explore-map.tsx', 'features/booking/trips-screen.tsx', 'features/account/booking-row.tsx', 'features/account/account-page.tsx', 'features/account/tourist-account-screen.tsx',
+  'features/home/tourist-home-screen.tsx', 'features/explore/explore-screen.tsx', 'features/explore/recent-searches.tsx', 'features/explore/explore-map.tsx', 'features/booking/trips-screen.tsx', 'features/account/booking-row.tsx', 'features/account/account-page.tsx', 'features/account/tourist-profile-screen.tsx', 'features/account/tourist-account-screen.tsx',
   'features/updates/updates-screen.tsx', 'features/restaurants/cart-screen.tsx', 'features/restaurants/restaurant-screen.tsx', 'features/restaurants/restaurants-screen.tsx', 'features/dispatch/driver-account-screen.tsx', 'components/ui/forms.tsx', 'features/offline/start-screen.tsx', 'features/offline/trip-steps.tsx', 'features/offline/waiting-note.tsx', 'features/safety/sos-panel.tsx', 'features/safety/sos-screen.tsx', 'components/date-calendar.tsx', 'components/time-field.tsx', 'components/bot-check.tsx', 'features/account/profile-photo.tsx', 'features/partners/partner-screen.tsx', 'features/partners/partner-form-screen.tsx', 'features/auth/password-field.tsx', 'features/auth/auth-header.tsx',
   'features/booking/fare-breakdown.tsx', 'features/booking/contact-buttons.tsx', 'features/booking/late-driver-card.tsx',
   'features/dispatch/countdown-ring.tsx', 'components/ui/bottom-nav.tsx', 'components/ui/status-screens.tsx', 'app/+not-found.tsx', 'features/auth/clerk-sign-in-screen.tsx',
@@ -50,13 +50,13 @@ describe('Filipino translations (R-12)', () => {
     expect(STATUS_LABELS.filter((text) => FIL[text] === undefined)).toEqual([]);
   });
 
-  it('leave no plain English text on the tourist booking screens', () => {
-    for (const file of ['features/booking/booking-detail-screen.tsx', 'features/booking/book-ride-screen.tsx', 'features/booking/checkout-screen.tsx', 'features/booking/late-driver-card.tsx', 'features/booking/fare-breakdown.tsx']) {
+  it('leave no plain English text on the tourist booking and profile screens', () => {
+    for (const file of ['features/booking/booking-detail-screen.tsx', 'features/booking/book-ride-screen.tsx', 'features/booking/checkout-screen.tsx', 'features/booking/late-driver-card.tsx', 'features/booking/fare-breakdown.tsx', 'features/account/tourist-profile-screen.tsx']) {
       const src = readFileSync(join(__dirname, '..', file), 'utf8');
       const plain = [...src.matchAll(/>\s*([A-Z][a-z]+(?: [a-z']+)+[^<>{}]*)\s*</g)].map((m) => m[1]!.trim());
       const props = [...src.matchAll(/\b(?:title|placeholder|label|hint)="([^"]*[a-z][^"]*)"/g)].map((m) => m[1]!);
-      // Brand names stay as they are.
-      expect([...plain, ...props].filter((text) => text !== 'GCash' && text !== 'Maya'), file).toEqual([]);
+      // Brand names, language names and the support address stay as they are.
+      expect([...plain, ...props].filter((text) => !['GCash', 'Maya', 'English', 'Filipino', 'support@kadao.app'].includes(text)), file).toEqual([]);
     }
   });
 });

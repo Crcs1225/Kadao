@@ -1241,4 +1241,13 @@ export const FIL: Record<string, string> = {
   "Order served": "Naibigay na ang order",
   "Tour completed": "Tapos na ang tour",
   "{guest}: nothing to do yet": "{guest}: wala pang gagawin",
+  "Wallet": "Wallet",
+  "Travel": "Biyahe",
+  "Places you want to see": "Mga lugar na gusto mong puntahan",
+  "Travel interests": "Mga hilig sa biyahe",
+  "Messages": "Mga mensahe",
+  "Account details": "Detalye ng account",
+  "Name, mobile and emergency contact": "Pangalan, mobile at emergency contact",
+  "From cancelled bookings and promos. Used for booking fees.": "Galing sa mga kinanselang booking at promo. Pambayad sa mga booking fee.",
+  "Your bookings stay saved. Sign in again any time.": "Mananatiling naka-save ang mga booking mo. Puwede kang mag-sign in ulit kahit kailan.",
 };
