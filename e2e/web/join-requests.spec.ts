@@ -8,8 +8,8 @@ import { signedInPage } from "./pages";
 test("a super admin gives the driver role from a join request", async ({ browser }, info) => {
   test.skip(!STAFF_PASSWORD, "Set KADAO_E2E_STAFF_PASSWORD to sign in as staff.");
   const [tourist, root] = [await signIn("tourist"), await signIn("superadmin")];
-  const me = await tourist.query(api.me.details, {});
-  test.skip(!me.phone, "The demo tourist has no mobile number on staging");
+  const phone = (await tourist.query(api.me.details, {}))?.phone ?? "";
+  test.skip(!phone, "The demo tourist has no mobile number on staging");
   const profile = (await tourist.query(api.me.profile, {}))!;
   const before = profile.roles.filter((r) => r !== "driver");
   const detail = () => root.query(api.adminUsers.detail, { profileId: profile._id });
@@ -26,8 +26,8 @@ test("a super admin gives the driver role from a join request", async ({ browser
 
   const visitor = anonymous();
   const { siteKey } = await visitor.query(api.botCheck.config, {});
-  if (siteKey) await visitor.action(api.botCheck.verify, { purpose: "request_access", who: me.phone!, token: "XXXX.DUMMY.TOKEN.XXXX" });
-  await visitor.mutation(api.partnerLeads.submit, { tenantSlug: TENANT, kind: "driver", name, phone: me.phone!, message: "Staging test" });
+  if (siteKey) await visitor.action(api.botCheck.verify, { purpose: "request_access", who: phone, token: "XXXX.DUMMY.TOKEN.XXXX" });
+  await visitor.mutation(api.partnerLeads.submit, { tenantSlug: TENANT, kind: "driver", name, phone, message: "Staging test" });
 
   const page = await signedInPage(browser, "superadmin");
   try {
