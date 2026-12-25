@@ -1,4 +1,4 @@
-import { DEFAULT_RATE_CARD, MAX_CHARTER_RETURN_HOURS, VEHICLE_TYPES, type LandVehicle } from "@kadao/core";
+import { DEFAULT_RATE_CARD, MAX_CHARTER_RETURN_HOURS, VEHICLE_TYPES, type LandVehicle, RETENTION_DAYS } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -20,8 +20,6 @@ import { landVehicle, tripType } from "./schema";
  */
 
 const MAX_WAITING = 3;
-const KEEP_DAYS = 90;
-const KEEP_AFTER_REMINDER_DAYS = 7;
 const REMIND_BATCH = 100;
 const COUNT_LIMIT = 1000;
 
@@ -165,8 +163,8 @@ export const purgeOld = internalMutation({
   returns: v.null(),
   handler: async (ctx) => {
     const now = Date.now();
-    const old = await ctx.db.query("rideRequests").withIndex("by_creation_time", (q) => q.lt("_creationTime", now - KEEP_DAYS * DAY_MS)).take(500);
-    const reminded = await ctx.db.query("rideRequests").withIndex("by_notifiedAt", (q) => q.gt("notifiedAt", 0).lt("notifiedAt", now - KEEP_AFTER_REMINDER_DAYS * DAY_MS)).take(500);
+    const old = await ctx.db.query("rideRequests").withIndex("by_creation_time", (q) => q.lt("_creationTime", now - RETENTION_DAYS.savedRides * DAY_MS)).take(500);
+    const reminded = await ctx.db.query("rideRequests").withIndex("by_notifiedAt", (q) => q.gt("notifiedAt", 0).lt("notifiedAt", now - RETENTION_DAYS.remindedRides * DAY_MS)).take(500);
     for (const id of new Set([...old, ...reminded].map((r) => r._id))) await ctx.db.delete("rideRequests", id);
     return null;
   },

@@ -1,6 +1,6 @@
 "use client";
 
-import { countOf, dayText } from "@kadao/core";
+import { countOf, dayText, ownerStayWords, pickupWords } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
 import { BedDouble, MoreVertical, Star } from "lucide-react";
@@ -30,6 +30,8 @@ const weekday = (date: string) => new Intl.DateTimeFormat("en-PH", { weekday: "s
 const shortDate = (date: string) => new Intl.DateTimeFormat("en-PH", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 
 /** The resort dashboard's first page: who needs an answer, who arrives, rooms filled tonight and online takings. */
+/** The dashboard query's own names for a stay, and what the owner reads. */
+const STAY_WORDS = { Requested: ownerStayWords("requested"), Confirmed: ownerStayWords("confirmed"), Completed: ownerStayWords("completed") } as const;
 type RecentStay = NonNullable<FunctionReturnType<typeof api.businessDashboard.resort>>["stays"][number];
 const recentCol = dataColumns<RecentStay>();
 const RECENT_COLUMNS = recentCol.columns([
@@ -40,7 +42,7 @@ const RECENT_COLUMNS = recentCol.columns([
   recentCol.accessor("checkIn", { header: "Stay dates", meta: { className: "whitespace-nowrap text-muted" }, cell: ({ row: { original: stay } }) => `${shortDate(stay.checkIn)} – ${shortDate(stay.checkOut)}` }),
   recentCol.accessor((stay) => stay.room ?? "Room", { id: "room", header: "Room", meta: { className: "text-ink" } }),
   recentCol.accessor((stay) => stay.amount ?? undefined, { id: "total", header: "Total", sortUndefined: "last", meta: { className: "whitespace-nowrap font-bold text-ink" }, cell: ({ row: { original: stay } }) => stay.amount !== null ? pesoExact(stay.amount) : "—" }),
-  recentCol.accessor("status", { header: "Status", cell: ({ getValue }) => <Pill tone={getValue() === "Requested" ? "warning" : getValue() === "Completed" ? "neutral" : "success"}>{getValue()}</Pill> }),
+  recentCol.accessor("status", { header: "Status", cell: ({ getValue }) => <Pill tone={STAY_WORDS[getValue()].tone}>{STAY_WORDS[getValue()].label}</Pill> }),
   recentCol.display({
     id: "actions", header: () => <span className="sr-only">Actions</span>,
     cell: ({ row: { original: stay } }) => (
@@ -74,7 +76,7 @@ export function ResortOverview() {
   function downloadRecentBookings() {
     const rows = [
       ["Guest", "Check-in", "Check-out", "Room", "Total (PHP)", "Status"],
-      ...visibleStays.map((stay) => [stay.guest, stay.checkIn, stay.checkOut, stay.room ?? "", stay.amount === null ? "" : (stay.amount / 100).toFixed(2), stay.status]),
+      ...visibleStays.map((stay) => [stay.guest, stay.checkIn, stay.checkOut, stay.room ?? "", stay.amount === null ? "" : (stay.amount / 100).toFixed(2), STAY_WORDS[stay.status].label]),
     ];
     const csv = rows.map((row) => row.map((value) => {
       const safe = /^[\s]*[=+@-]/.test(value) ? `'${value}` : value;
@@ -145,9 +147,9 @@ export function ResortOverview() {
                 <SelectTrigger aria-label="Filter recent bookings by status" className="min-h-10 w-auto rounded-xl bg-slate-50 font-semibold"><SelectValue /></SelectTrigger>
                 <SelectContent align="end">
                   <SelectItem value="all">All statuses</SelectItem>
-                  <SelectItem value="Requested">Requested</SelectItem>
-                  <SelectItem value="Confirmed">Confirmed</SelectItem>
-                  <SelectItem value="Completed">Completed</SelectItem>
+                  <SelectItem value="Requested">{STAY_WORDS.Requested.label}</SelectItem>
+                  <SelectItem value="Confirmed">{STAY_WORDS.Confirmed.label}</SelectItem>
+                  <SelectItem value="Completed">{STAY_WORDS.Completed.label}</SelectItem>
                 </SelectContent>
               </Select><Button type="button" onClick={downloadRecentBookings} variant="outline">Download</Button></div>
             </div>
@@ -181,7 +183,7 @@ export function ResortOverview() {
           </ListCard>
           <div id="driver-pickups" className="scroll-mt-24"><ListCard title="Driver pickups" href="/resort/bookings" linkLabel="View stays" empty={d.pickups.length ? null : "No driver pickups under way."}>
             {d.pickups.map((pickup) => <li key={pickup.id} className="py-3 text-sm">
-              <p className="font-bold">{pickup.pickup}</p><p className="text-xs text-muted">{shortDate(pickup.date)} · {pickup.status === "offering" ? "Finding driver" : pickup.status === "accepted" ? "Driver assigned" : "On the way"}</p>
+              <p className="font-bold">{pickup.pickup}</p><p className="text-xs text-muted">{shortDate(pickup.date)} · {pickupWords(pickup.status).label}</p>
             </li>)}
           </ListCard>
           </div>

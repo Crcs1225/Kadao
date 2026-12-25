@@ -1,4 +1,4 @@
-import { dayText } from '@kadao/core';
+import { dayText, orderWords } from '@kadao/core';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
@@ -44,21 +44,6 @@ import { OrderProgressArt } from './order-progress-art';
 import { METHOD_LABEL } from './restaurants-screen';
 import { CheckInPassButton } from '@/features/check-in/check-in-pass';
 
-const STATUS: Record<string, string> = {
-  pending_payment: 'Waiting for payment',
-  requested: 'Waiting for the restaurant',
-  confirmed: 'Accepted',
-  preparing: 'Preparing',
-  cooking: 'Cooking',
-  ready: 'Ready',
-  out_for_delivery: 'On the way',
-  served: 'Done',
-  no_show: 'Not picked up',
-  declined: 'Declined',
-  expired: 'Not answered',
-  cancelled: 'Cancelled',
-};
-
 /** One pre-order: pay it, follow the kitchen phases, cancel while allowed, message or call the restaurant. */
 export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
   const t = useT();
@@ -90,7 +75,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
   const usesCredit = o ? creditNote(credit, creditApplied, "Kadao's booking fee (credit never pays the meal)") : null;
 
   const phaseIndex = o.phases.indexOf(o.status);
-  const ended = ['declined', 'expired', 'cancelled', 'no_show'].includes(o.status);
+  const words = orderWords(o);
   // Just paid and waiting for the restaurant's answer: celebrate. Once it accepts, the tracker tells the news.
   const justPaid = !!o.payment && o.status === 'requested';
   const payButton = o.status === 'pending_payment' && mode !== 'qr';
@@ -132,7 +117,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
               <Box className="gap-2 bg-pink/40 p-5">
                 {/* Over the name: beside it, a long name had half the width. */}
                 <Box className="flex-row">
-                  <Badge label={STATUS[o.status] ?? o.status} tone={ended ? 'danger' : o.status === 'served' ? 'success' : 'primary'} />
+                  <Badge label={t(words.label)} tone={words.tone} />
                 </Box>
                 <Text weight="extrabold" className="text-xl">{o.restaurant.name}</Text>
                 <Text className="text-sm text-muted">{`${METHOD_LABEL[o.fulfillment]} · ${dayText(o.date)} at ${clockLabel(o.time)}${o.fulfillment === 'dine_in' ? ` · ${o.pax} pax` : ''}`}</Text>
@@ -147,7 +132,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
           <SectionCard title="Order progress" index={1}>
             <Box className="flex-row items-center gap-3">
               <Box className="min-w-0 flex-1">
-                <Tracker steps={o.phases.map((p) => STATUS[p] ?? p)} current={phaseIndex} />
+                <Tracker steps={o.phases.map((p) => t(orderWords({ status: p, fulfillment: o.fulfillment }).label))} current={phaseIndex} />
               </Box>
               {width >= 360 && fontScale <= 1.25 ? <OrderProgressArt status={o.status} /> : null}
             </Box>

@@ -28,6 +28,9 @@ export function rankResorts<T extends { tier: VerificationTier; rating: number; 
 
 // ───────────────────────── permit reminders (P1-13 AC6) ─────────────────────────
 
+/** How far ahead the expiry date of a partner's paper may be: permits are yearly, accreditations run up to 3 years. */
+export const PAPER_MAX_YEARS = { permit: 3, trusted: 5 } as const;
+
 /** Days before a permit's expiry on which the owner is reminded to renew. */
 export const PERMIT_REMINDER_DAYS = [30, 7, 1] as const;
 

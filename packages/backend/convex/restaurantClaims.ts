@@ -1,5 +1,5 @@
 import { attachOwnedUpload } from "./media";
-import { CLAIM_REASON_LABEL, MAX_CLAIM_PHOTOS, claimProblems, formatPesoExact } from "@kadao/core";
+import { CLAIM_REASON_LABEL, MAX_CLAIM_PHOTOS, claimProblems, formatPesoExact, RETENTION_DAYS } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -353,9 +353,6 @@ export const decide = mutation({
 
 // ───────────────────────── photo retention ─────────────────────────
 
-/** Claim photos are kept this long after the claim ended (decided 2026-12-06). */
-export const CLAIM_PHOTO_RETENTION_MS = 365 * 24 * HOUR_MS;
-
 /**
  * When the claim ended, or null while it can still change: refunded or closed claims end at their last
  * answer or decision; a declined claim ends when it can no longer be taken to Kadao. Open, "refunded in
@@ -384,7 +381,7 @@ export const purgeOldClaimPhotos = internalMutation({
         for (const c of claims) {
           if (c.photosPurgedAt !== undefined || purged >= 100) continue;
           const ended = claimEndedAt(c, restaurants.claimEscalateHours);
-          if (ended === null || now < ended + CLAIM_PHOTO_RETENTION_MS) continue;
+          if (ended === null || now < ended + RETENTION_DAYS.claimPhotos * 24 * HOUR_MS) continue;
           for (const id of [...c.photos, ...(c.answer?.photos ?? [])]) await ctx.storage.delete(id);
           await ctx.db.patch("restaurantClaims", c._id, { photos: [], ...(c.answer ? { answer: { ...c.answer, photos: [] } } : {}), photosPurgedAt: now });
           purged++;

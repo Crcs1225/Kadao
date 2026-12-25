@@ -1,3 +1,4 @@
+import { RETENTION_DAYS } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v, type Infer } from "convex/values";
 
@@ -24,7 +25,6 @@ export type ChatThread = Infer<typeof chatThread>;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 export const CHAT_MAX_LENGTH = 1000;
-export const CHAT_RETENTION_DAYS = 90;
 const SHOWN = 100;
 /** A burst guard: at most this many messages per person per chat in a minute. */
 const MAX_PER_MINUTE = 10;
@@ -412,7 +412,7 @@ export const purgeOldMessages = internalMutation({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
-    const cutoff = Date.now() - CHAT_RETENTION_DAYS * DAY;
+    const cutoff = Date.now() - RETENTION_DAYS.chatMessages * DAY;
     const old = await ctx.db.query("chatMessages").withIndex("by_creation_time", (q) => q.lt("_creationTime", cutoff)).take(500);
     for (const m of old) await ctx.db.delete("chatMessages", m._id);
     if (old.length === 500) await ctx.scheduler.runAfter(0, internal.chat.purgeOldMessages, {});

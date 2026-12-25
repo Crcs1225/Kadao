@@ -3,8 +3,7 @@ import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { CLAIM_REASON_LABEL, CLAIM_REASONS, MAX_CLAIM_PHOTOS, parsePesos, type ClaimReason } from '@kadao/core';
 import { colors } from '@kadao/ui';
-import { useAction, useMutation, useQuery } from 'convex/react';
-import * as ImagePicker from 'expo-image-picker';
+import { useMutation, useQuery } from 'convex/react';
 import { ImagePlus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Box } from '@/components/ui/gluestack';
@@ -12,6 +11,7 @@ import { Box } from '@/components/ui/gluestack';
 import { Badge, Button, Card, Chip, ErrorText, Input, Label, PickedPhoto, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import { pickImages, usePhotoUpload, type PickedImage } from '@/lib/photo-upload';
 import { useNow } from '@/lib/use-now';
 
 const when = (at: number) => new Date(at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -24,8 +24,6 @@ const STATUS: Record<string, { label: string; tone: 'warning' | 'success' | 'neu
   refunded: { label: 'Refunded', tone: 'success' },
   closed: { label: 'Closed', tone: 'neutral' },
 };
-
-type Photo = { uri: string; mimeType: string };
 
 /** P2-14: ask for money back on a served order, with photos; then follow the answer. */
 export function OrderClaim({ orderId }: { orderId: Id<'restaurantOrders'> }) {
@@ -41,20 +39,24 @@ function ClaimForm({ orderId, itemsTotal, fileUntil }: { orderId: Id<'restaurant
   const t = useT();
   const money = useMoneyConfirmation();
   const file = useMutation(api.restaurantClaims.file);
-  const uploadMedia = useAction(api.media.upload);
+  const upload = usePhotoUpload();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<ClaimReason>('missing_item');
   const [amount, setAmount] = useState('');
   const [details, setDetails] = useState('');
-  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [photos, setPhotos] = useState<PickedImage[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const centavos = parsePesos(amount);
   const valid = centavos !== null && centavos >= 1 && centavos <= itemsTotal && details.trim().length >= 5;
 
   async function pick() {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6, allowsMultipleSelection: true, selectionLimit: MAX_CLAIM_PHOTOS - photos.length });
-    if (!result.canceled) setPhotos([...photos, ...result.assets.map((a) => ({ uri: a.uri, mimeType: a.mimeType ?? 'image/jpeg' }))].slice(0, MAX_CLAIM_PHOTOS));
+    setError(null);
+    try {
+      setPhotos([...photos, ...await pickImages(MAX_CLAIM_PHOTOS - photos.length)]);
+    } catch (e) {
+      setError(t(errorMessage(e)));
+    }
   }
 
   async function send() {
@@ -62,14 +64,10 @@ function ClaimForm({ orderId, itemsTotal, fileUntil }: { orderId: Id<'restaurant
     setError(null);
     try {
       const ids: Id<'_storage'>[] = [];
-      for (const p of photos) {
-        const bytes = await (await fetch(p.uri)).arrayBuffer();
-        if (bytes.byteLength > 5 * 1024 * 1024) throw new Error('Choose photos under 5 MB.');
-        ids.push(await uploadMedia({ purpose: 'restaurant_claim', bytes, mime: p.mimeType }));
-      }
+      for (const photo of photos) ids.push(await upload(photo, 'restaurant_claim'));
       await file({ orderId, reason, amount: centavos!, details, photos: ids });
     } catch (e) {
-      setError(e instanceof Error && !('data' in e) ? e.message : errorMessage(e));
+      setError(t(errorMessage(e)));
     } finally {
       setBusy(false);
     }

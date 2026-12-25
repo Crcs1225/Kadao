@@ -1,16 +1,17 @@
 import { api } from '@kadao/backend/api';
 import { colors, diagonal, gradients } from '@kadao/ui';
-import { useConvex, useQuery } from 'convex/react';
+import { useQuery } from 'convex/react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Bell, ClipboardList, Compass, Download, FileText, Handshake, Heart, HelpCircle, KeyRound, Languages, LogOut, Mail, MessageCircle, Trash2, UserRound, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import Constants from 'expo-constants';
-import { Linking, Share } from 'react-native';
+import { Linking } from 'react-native';
 
 import { Avatar, Button, Chip, ConfirmDialog, enterStep, LargeTitleScreen, MenuGroup, MenuRow, MotionView, Text, useNotify } from '@/components/ui';
 import { Box, Pressable } from '@/components/ui/gluestack';
 import { RoleSwitch } from '@/features/account/role-switch';
+import { useShareMyData } from '@/features/account/use-share-my-data';
 import { SafetyButton } from '@/features/safety/safety-button';
 import { useSession } from '@/lib/auth';
 import { errorMessage, pesoExact } from '@/lib/format';
@@ -26,15 +27,14 @@ export function TouristProfileScreen() {
   const { signOut } = useSession();
   const { lang, setLang } = useLanguage();
   const notify = useNotify();
-  const convex = useConvex();
+  const share = useShareMyData();
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const handle = profile?.username.includes('@') ? profile.username : `@${profile?.username ?? ''}`;
 
   async function shareMyData() {
     try {
-      const data = await convex.query(api.me.exportData, {});
-      await Share.share({ title: 'My Kadao data', message: JSON.stringify(data, null, 2) });
+      await share();
     } catch (e) {
       notify.error(`Could not prepare your data. ${errorMessage(e)}`);
     }

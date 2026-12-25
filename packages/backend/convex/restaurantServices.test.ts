@@ -196,6 +196,7 @@ describe("bug sweep: nothing is held or blocked forever", () => {
     await owner.mutation(api.restaurantOrders.advance, { orderId: cooked });
     await t.mutation(internal.restaurantOrders.settleAbandoned, { orderId: neverCooked });
     await t.mutation(internal.restaurantOrders.settleAbandoned, { orderId: cooked });
+    expect((await t.run((ctx) => ctx.db.get("restaurantOrders", neverCooked)))!.cancelledBy).toBe("kadao");
     const status = async (id: typeof cooked) => t.run(async (ctx) => {
       const o = (await ctx.db.get("restaurantOrders", id))!;
       return [o.status, (await ctx.db.get("gatewayCharges", o.chargeId!))!.status];

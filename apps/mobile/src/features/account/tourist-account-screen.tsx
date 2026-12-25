@@ -1,13 +1,12 @@
 import { api } from '@kadao/backend/api';
-import { useConvex, useQuery } from 'convex/react';
+import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { Bell, Download, Heart, Trash2, Wallet } from 'lucide-react-native';
-import { Alert, Share } from 'react-native';
+import { Bell, Heart, Wallet } from 'lucide-react-native';
 import { Box } from '@/components/ui/gluestack';
 
 import { MenuGroup, Card, IconTile, Label, MenuRow, Text } from '@/components/ui';
 import { useSession } from '@/lib/auth';
-import { errorMessage, pesoExact } from '@/lib/format';
+import { pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { forgetThisPhone } from '@/lib/push';
 import { useProfile } from '@/lib/session';
@@ -20,19 +19,9 @@ export function TouristAccountScreen() {
   const profile = useProfile();
   const credit = useQuery(api.bookings.creditBalance, {});
   const { signOut } = useSession();
-  const convex = useConvex();
-
-  async function shareMyData() {
-    try {
-      const data = await convex.query(api.me.exportData, {});
-      await Share.share({ title: 'My Kadao data', message: JSON.stringify(data, null, 2) });
-    } catch (e) {
-      Alert.alert(t('Could not prepare your data'), errorMessage(e));
-    }
-  }
 
   return (
-    <AccountPage name={profile?.name ?? ''} detail={profile ? (profile.username.includes('@') ? profile.username : `@${profile.username}`) : null} onSignOut={() => forgetThisPhone().then(signOut)} deleteRow={false}>
+    <AccountPage name={profile?.name ?? ''} detail={profile ? (profile.username.includes('@') ? profile.username : `@${profile.username}`) : null} onSignOut={() => forgetThisPhone().then(signOut)}>
       <Card onPress={() => router.push('/tourist/wallet')} className="flex-row items-center gap-4">
         <IconTile Icon={Wallet} tone="warning" size={52} />
         <Box className="flex-1">
@@ -45,10 +34,6 @@ export function TouristAccountScreen() {
         <MenuRow Icon={Wallet} tone="warning" label={t('Wallet and cash-out')} onPress={() => router.push('/tourist/wallet')} />
         <MenuRow Icon={Heart} tone="pink" label={t('Favorites')} onPress={() => router.push('/tourist/favorites')} />
         <MenuRow Icon={Bell} tone="primary" label={t('Notifications')} onPress={() => router.push('/tourist/updates')} />
-      </MenuGroup>
-      <MenuGroup title={t('My data')}>
-        <MenuRow Icon={Download} tone="success" label={t('Download my data')} onPress={() => void shareMyData()} />
-        <MenuRow Icon={Trash2} tone="danger" label={t('Delete account')} onPress={() => router.push('/delete-account')} />
       </MenuGroup>
     </AccountPage>
   );

@@ -776,6 +776,7 @@ export default defineSchema({
     reply: v.optional(v.string()),
     repliedAt: v.optional(v.number()),
   }).index("by_stayId", ["stayId"])
+    .index("by_authorId", ["authorId"])
     .index("by_resortId_and_status", ["resortId", "status"])
     .index("by_tenantId_and_status", ["tenantId", "status"]),
 
@@ -788,6 +789,7 @@ export default defineSchema({
     comment: v.string(),
   })
     .index("by_bookingId", ["bookingId"])
+    .index("by_touristId", ["touristId"])
     .index("by_driverId", ["driverId"])
     .index("by_tenantId", ["tenantId"]),
 
@@ -853,6 +855,7 @@ export default defineSchema({
     refund: v.optional(v.object({ toMethod: v.number(), toCredit: v.number(), at: v.number() })),
   })
     .index("by_bookingId", ["bookingId"])
+    .index("by_profileId", ["profileId"])
     .index("by_bookingId_and_status", ["bookingId", "status"])
     .index("by_tenantId", ["tenantId"])
     .index("by_tenantId_and_status", ["tenantId", "status"]),
@@ -1162,6 +1165,8 @@ export default defineSchema({
     /** The restaurant must accept or decline before this time, or the order expires (full refund). */
     respondBy: v.optional(v.number()),
     declineReason: v.optional(v.string()),
+    /** Who cancelled it, saved since 2026-12-25; older cancelled orders have none and just say "Cancelled". */
+    cancelledBy: v.optional(v.union(v.literal("customer"), v.literal("restaurant"), v.literal("kadao"))),
     code: v.string(),
     /** When the restaurant scanned the customer's check-in QR (checkIns.ts): the proof the customer came. */
     checkedInAt: v.optional(v.number()),
@@ -1208,6 +1213,8 @@ export default defineSchema({
     /** When the place marked the event done (the deposit is then released to it). */
     completedAt: v.optional(v.number()),
     cancelledBy: v.optional(v.union(v.literal("customer"), v.literal("restaurant"))),
+    /** Nobody answered before the date passed (closeUnanswered). */
+    closed: v.optional(v.object({ by: v.literal("no_answer") })),
   })
     .index("by_touristId", ["touristId"])
     .index("by_touristId_and_restaurantId_and_status", ["touristId", "restaurantId", "status"])
@@ -1327,6 +1334,7 @@ export default defineSchema({
     finishedBy: v.optional(v.id("profiles")),
   })
     .index("by_token", ["token"])
+    .index("by_touristId", ["touristId"])
     .index("by_kind_and_bookingId", ["kind", "bookingId"]),
 
   guideReviews: defineTable({
@@ -1339,6 +1347,7 @@ export default defineSchema({
     reply: v.optional(v.string()),
   })
     .index("by_guideId", ["guideId"])
+    .index("by_touristId", ["touristId"])
     .index("by_guideBookingId", ["guideBookingId"]),
 
   /**
@@ -1351,7 +1360,7 @@ export default defineSchema({
     threadKey: v.string(),
     senderId: v.id("profiles"),
     body: v.string(),
-  }).index("by_threadKey", ["threadKey"]),
+  }).index("by_threadKey", ["threadKey"]).index("by_senderId", ["senderId"]),
 
   /** When each person last read a chat (for the unread count). */
   chatReads: defineTable({
@@ -1376,7 +1385,7 @@ export default defineSchema({
     status: v.union(v.literal("open"), v.literal("closed")),
     resolution: v.optional(v.string()),
     closedBy: v.optional(v.id("profiles")),
-  }).index("by_tenantId_and_status", ["tenantId", "status"]).index("by_threadKey", ["threadKey"]),
+  }).index("by_tenantId_and_status", ["tenantId", "status"]).index("by_threadKey", ["threadKey"]).index("by_reporterId", ["reporterId"]),
 
   notifications: defineTable({
     tenantId: v.id("tenants"),
@@ -1469,6 +1478,7 @@ export default defineSchema({
     note: v.optional(v.string()),
   })
     .index("by_stayId", ["stayId"])
+    .index("by_touristId", ["touristId"])
     .index("by_tenantId_and_status", ["tenantId", "status"]),
 
   refundRequests: defineTable({

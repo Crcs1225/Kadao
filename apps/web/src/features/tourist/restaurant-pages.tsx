@@ -4,7 +4,7 @@ import { DetailUnavailable } from "@/components/ui/detail-unavailable";
 import { ListingContacts } from "@/features/site/listing-contacts";
 import { ListingInquiryForm } from "@/features/site/listing-inquiry-form";
 import { api } from "@kadao/backend/api";
-import { clockLabel, countOf, dayText, isFreshPoint, openAt, weekdayOf } from "@kadao/core";
+import { clockLabel, countOf, dayText, eventWords, isFreshPoint, openAt, type OrderStatus, orderWords, weekdayOf } from "@kadao/core";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -22,6 +22,7 @@ import { useCatalogTenant } from "@/features/site/public-catalog-gate";
 import { errorText } from "@/lib/errors";
 import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
 import { manilaDate, manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
+import { Pill } from "@/components/ui/console-ui";
 import { useNow } from "@/lib/use-now";
 
 import { TypeBadge } from "./checkout-parts";
@@ -40,34 +41,6 @@ import { CheckInPassButton } from "@/features/check-in/check-in-pass";
 
 type Order = FunctionReturnType<typeof api.restaurantOrders.get>;
 type Method = RestaurantDetail["methods"][number];
-
-export const ORDER_STATUS: Record<string, { label: string; className: string }> = {
-  pending_payment: { label: "Unpaid", className: "bg-warning-soft text-warning" },
-  requested: { label: "Waiting for the restaurant", className: "bg-primary-soft text-primary" },
-  confirmed: { label: "Confirmed", className: "bg-success-soft text-success" },
-  preparing: { label: "Being prepared", className: "bg-success-soft text-success" },
-  cooking: { label: "Cooking", className: "bg-success-soft text-success" },
-  ready: { label: "Ready", className: "bg-success-soft text-success" },
-  out_for_delivery: { label: "On the way", className: "bg-success-soft text-success" },
-  served: { label: "Served", className: "bg-cream text-muted" },
-  no_show: { label: "No-show", className: "bg-danger-soft text-danger" },
-  declined: { label: "Declined · refunded", className: "bg-cream text-muted" },
-  expired: { label: "Not answered · refunded", className: "bg-cream text-muted" },
-  cancelled: { label: "Cancelled", className: "bg-cream text-muted" },
-};
-
-export function OrderStatus({ status }: { status: string }) {
-  const s = ORDER_STATUS[status] ?? ORDER_STATUS.requested!;
-  return <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${s.className}`}>{s.label}</span>;
-}
-
-const EVENT_STATUS: Record<string, { label: string; className: string }> = {
-  requested: { label: "Waiting for the place", className: "bg-primary-soft text-primary" },
-  accepted: { label: "Accepted", className: "bg-success-soft text-success" },
-  declined: { label: "Declined", className: "bg-cream text-muted" },
-  cancelled: { label: "Cancelled", className: "bg-cream text-muted" },
-  expired: { label: "Not answered", className: "bg-cream text-muted" },
-};
 
 /** Orders that are over: nothing left to do or follow. */
 const FINISHED_ORDER = new Set(["served", "no_show", "declined", "expired", "cancelled"]);
@@ -139,7 +112,7 @@ export function RestaurantEventPage() {
   const confirm = useConfirm();
   const [error, setError] = useState<string | null>(null);
   if (e === undefined) return <PageLoading />;
-  const st = EVENT_STATUS[e.status] ?? EVENT_STATUS.requested!;
+  const st = eventWords({ status: e.status, date: e.date, completed: e.completedAt !== null }, manilaToday());
   const canCancel = e.canCancel;
   return (
     <div className="mx-auto max-w-3xl">
@@ -147,7 +120,7 @@ export function RestaurantEventPage() {
       <PageTitle title={e.occasion}>{e.restaurant.name}</PageTitle>
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <span className="inline-flex items-center gap-2 rounded-full bg-primary-soft px-3 py-1 text-sm font-bold text-primary"><PartyPopper size={16} aria-hidden /> Event place</span>
-        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${st.className}`}>{st.label}</span>
+        <Pill tone={st.tone}>{st.label}</Pill>
       </div>
       <section className={`${card} space-y-4`}>
         <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
@@ -368,12 +341,13 @@ export function RestaurantOrderDetailPage() {
   const [confirming, setConfirming] = useState(false);
   if (o === undefined) return <PageLoading />;
   const canCancel = o.canCancel;
+  const st = orderWords(o);
 
   return (
     <div className="mx-auto max-w-3xl">
       <Link href="/dashboard/restaurants" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted hover:text-primary"><ArrowLeft size={16} aria-hidden /> Restaurants</Link>
       <PageTitle title={`Order ${o.code}`}>{o.restaurant.name}</PageTitle>
-      <div className="mb-6 flex flex-wrap items-center gap-3"><TypeBadge type={{ kind: "restaurant" }} /><OrderStatus status={o.status} /></div>
+      <div className="mb-6 flex flex-wrap items-center gap-3"><TypeBadge type={{ kind: "restaurant" }} /><Pill tone={st.tone}>{st.label}</Pill></div>
       <section className={`${card} space-y-4`}>
         <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
           <span className="inline-flex items-center gap-1.5"><Clock3 size={14} aria-hidden />{METHOD_LABEL[o.fulfillment]} · {dayText(o.date)} at {clockLabel(o.time)}{o.fulfillment === "dine_in" ? ` · ${o.pax} pax` : ""}</span>
@@ -384,7 +358,7 @@ export function RestaurantOrderDetailPage() {
         {o.status !== "pending_payment" ? <ChatToggle thread={{ kind: "order", id: o._id }} label="Message the restaurant" /> : null}
         {o.rider && o.status === "out_for_delivery" ? <RiderCard rider={o.rider} pin={o.deliveryPin} /> : null}
         <OrderLines o={o} />
-        {o.declineReason ? <p className="rounded-2xl bg-cream p-3 text-sm text-ink">Restaurant&apos;s reason: {o.declineReason}</p> : null}
+        {o.declineReason ? <p className="rounded-2xl bg-cream p-3 text-sm text-ink">{o.cancelledBy === "kadao" ? "Reason" : "Restaurant's reason"}: {o.declineReason}</p> : null}
         {o.payment ? (
           <p className="text-sm text-muted">
             Paid {pesoExact(o.payment.charged)} by {o.payment.method === "card" ? "card" : o.payment.method === "gcash" ? "GCash" : "Maya"}{o.payment.creditApplied ? ` and ${pesoExact(o.payment.creditApplied)} Kadao credit` : ""} · ref <span className="font-mono">{o.payment.reference}</span>
@@ -430,10 +404,10 @@ export function OrderLines({ o }: { o: Pick<Order, "items" | "quote" | "note"> }
 const READY_LABEL = { dine_in: "Table ready", pickup: "Ready for pickup", delivery: "Ready" } as const;
 const DONE_LABEL = { dine_in: "Served", pickup: "Picked up", delivery: "Delivered" } as const;
 
-function phaseLabel(phase: string, fulfillment: keyof typeof READY_LABEL) {
+function phaseLabel(phase: OrderStatus, fulfillment: keyof typeof READY_LABEL) {
   if (phase === "ready") return READY_LABEL[fulfillment];
   if (phase === "served") return DONE_LABEL[fulfillment];
-  return ({ confirmed: "Confirmed", preparing: "Preparing", cooking: "Cooking", out_for_delivery: "On the way" } as Record<string, string>)[phase] ?? phase;
+  return orderWords({ status: phase, fulfillment }).label;
 }
 
 /** Live phases of the order, like a food delivery app: updates as the kitchen moves it along. */

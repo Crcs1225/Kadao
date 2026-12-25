@@ -1,7 +1,7 @@
 import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { closedNote, dayText } from '@kadao/core';
+import { closedNote, dayText, guideStatusWords, guideWords } from '@kadao/core';
 import { useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { router } from 'expo-router';
@@ -10,30 +10,26 @@ import { Box } from '@/components/ui/gluestack';
 
 import { ChipRow, SummaryRow, Badge, Button, Card, Chip, EmptyState, ErrorText, Header, Input, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
-import { clockLabel, whenLabel } from '@/lib/time';
+import { useT } from '@/lib/i18n';
+import { clockLabel, manilaToday, whenLabel } from '@/lib/time';
 import { CheckInPassButton } from '@/features/check-in/check-in-pass';
 
 type Booking = FunctionReturnType<typeof api.guides.touristHistory>['page'][number];
 type Filter = 'all' | Booking['status'];
 
-const STATUS: Record<Booking['status'], { label: string; tone: 'warning' | 'success' | 'neutral' | 'primary' }> = {
-  requested: { label: 'Waiting for the guide', tone: 'warning' },
-  accepted: { label: 'Accepted', tone: 'success' },
-  declined: { label: 'Declined', tone: 'neutral' },
-  cancelled: { label: 'Cancelled', tone: 'neutral' },
-  completed: { label: 'Done', tone: 'primary' },
-};
+const STATUSES: Booking['status'][] = ['requested', 'accepted', 'declined', 'cancelled', 'completed'];
 
 /** The tourist's guide requests and tours: cancel before the day, rate after it. */
 export function MyGuideToursScreen() {
   const [filter, setFilter] = useState<Filter>('all');
+  const t = useT();
   const { results, status, loadMore } = usePaginatedQuery(api.guides.touristHistory, { status: filter }, { initialNumItems: 12 });
   return (
     <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(12) : undefined} header={<Header title="Your guide tours" />}>
       <Box className="gap-4 px-6">
         <ChipRow>
           <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
-          {(Object.keys(STATUS) as Booking['status'][]).map((s) => <Chip key={s} label={STATUS[s].label} selected={filter === s} onPress={() => setFilter(s)} />)}
+          {STATUSES.map((s) => <Chip key={s} label={t(guideStatusWords(s).label)} selected={filter === s} onPress={() => setFilter(s)} />)}
         </ChipRow>
         {status === 'LoadingFirstPage' ? <Loading /> : null}
         {status !== 'LoadingFirstPage' && results.length === 0 ? <EmptyState inset={false} title="No guide tours yet" body="Pick a guide and an open day." /> : null}
@@ -46,6 +42,7 @@ export function MyGuideToursScreen() {
 }
 
 function TourCard({ b }: { b: Booking }) {
+  const t = useT();
   const cancel = useMutation(api.guides.cancel);
   const money = useMoneyConfirmation();
   const review = useMutation(api.guides.review);
@@ -54,7 +51,7 @@ function TourCard({ b }: { b: Booking }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Accepted is not confirmed until Kadao's fee is paid.
-  const s = b.feeDue ? { label: 'Fee to pay', tone: 'warning' as const } : b.status === 'accepted' ? { label: 'Confirmed', tone: 'success' as const } : STATUS[b.status];
+  const s = guideWords({ ...b, closedBy: b.closed?.by }, manilaToday());
   const canCancel = b.canCancel;
   const act = (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -66,7 +63,7 @@ function TourCard({ b }: { b: Booking }) {
     <Card className="gap-2">
       <Box className="flex-row items-center justify-between gap-2">
         <Text weight="bold" className="flex-1 text-base">{b.guideName}</Text>
-        <Badge label={s.label} tone={s.tone} />
+        <Badge label={t(s.label)} tone={s.tone} />
       </Box>
       <Text className="text-sm text-muted">{dayText(b.date)} · {clockLabel(b.startTime)} · {b.groupSize} pax</Text>
       <Box className="gap-1 rounded-xl bg-cream p-3">
@@ -85,7 +82,7 @@ function TourCard({ b }: { b: Booking }) {
           <Button title={`Pay ${pesoExact(b.fee)} fee`} onPress={() => router.push(`/tourist/guides/checkout/${b._id}`)} />
         </Box>
       ) : b.feePaid && b.status === 'accepted' ? <Text className="text-sm text-muted">{`Kadao's ${pesoExact(b.fee)} booking fee is paid. The tour is confirmed.`}</Text> : null}
-      {b.status === 'accepted' && !b.feeDue ? <CheckInPassButton kind="tour" bookingId={b._id} /> : null}
+      {b.status === 'accepted' && !b.feeUnpaid ? <CheckInPassButton kind="tour" bookingId={b._id} /> : null}
       {canCancel && b.checkedInAt === null ? <Button title={b.status === 'accepted' ? 'Cancel tour' : 'Withdraw request'} variant="outline" loading={busy} onPress={() => money.confirm({
         title: b.status === 'accepted' ? 'Cancel this guided tour?' : 'Withdraw this request?',
         message: 'If you paid the booking fee, Kadao applies the cancellation policy. Any eligible refund goes back to how you paid.',

@@ -22,6 +22,8 @@ import { listingContacts } from "./listingLeads";
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const MAX_ITEMS = 150;
+/** Restaurants of one town the admin search looks through. */
+const MAX_ADMIN_SEARCH = 2000;
 
 const photoUrl = (ctx: QueryCtx, id: Id<"_storage"> | undefined, demo?: string) =>
   id ? ctx.storage.getUrl(id) : Promise.resolve(demo && /^\/restaurant-demo\/[a-z0-9-]+\.webp$/.test(demo) ? demo : null);
@@ -443,14 +445,32 @@ export const adminPage = query({
   },
   handler: async (ctx, { paginationOpts, status, search, ownership }) => {
     const me = await requirePermission(ctx, "verification:manage");
-    const result = await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => {
+    const numItems = Math.max(1, Math.min(20, Math.floor(paginationOpts.numItems) || 10));
+    const listed = ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => {
       const tenant = q.eq("tenantId", me.tenantId);
       return status ? tenant.eq("status", status) : tenant;
-    }).paginate({ ...paginationOpts, numItems: Math.max(1, Math.min(20, Math.floor(paginationOpts.numItems) || 10)), maximumRowsRead: 40, maximumBytesRead: 1024 * 1024 });
-    const rows = await Promise.all(result.page.map((r) => adminRestaurantRow(ctx, r)));
+    });
     const needle = search?.trim().toLowerCase().slice(0, 160);
-    return { ...result, page: rows.filter((r) => (!ownership || (ownership === "free") === (r.owner === null))
-      && (!needle || [r.name, r.cuisine, r.address, r.owner?.name, r.owner?.username].some((value) => value?.toLowerCase().includes(needle)))) };
+    if (!needle && !ownership) {
+      const result = await listed.paginate({ ...paginationOpts, numItems, maximumRowsRead: 40, maximumBytesRead: 1024 * 1024 });
+      return { ...result, page: await Promise.all(result.page.map((r) => adminRestaurantRow(ctx, r))) };
+    }
+    // Filter the whole town first, then page: filtering one page at a time hid every match further down the list.
+    const found = (await Promise.all((await listed.take(MAX_ADMIN_SEARCH)).map(async (r) => {
+      if (ownership && (ownership === "free") !== (r.ownerId === null)) return null;
+      const has = (...values: (string | undefined)[]) => values.some((value) => value?.toLowerCase().includes(needle ?? ""));
+      if (has(r.name, r.cuisine, r.address)) return r;
+      const ownerProfile = r.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
+      return ownerProfile?.tenantId === r.tenantId && has(ownerProfile.name, ownerProfile.username) ? r : null;
+    }))).filter((r) => r !== null);
+    // The cursor is the number of matches already shown.
+    const from = Math.max(0, Math.floor(Number(paginationOpts.cursor)) || 0);
+    const next = from + numItems;
+    return {
+      page: await Promise.all(found.slice(from, next).map((r) => adminRestaurantRow(ctx, r))),
+      isDone: next >= found.length,
+      continueCursor: String(next),
+    };
   },
 });
 

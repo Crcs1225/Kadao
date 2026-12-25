@@ -7,11 +7,10 @@ import { useAction, useMutation, usePaginatedQuery } from "convex/react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
-import { button, card, ErrorNote, LoadOlder, PageTitle } from "@/features/tourist/tourist-ui";
+import { button, card, ErrorNote, LoadOlder, PageTitle, StayPill } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
-
-import { selectedPhotos } from "./stay-photos";
+import { preparePhotos } from "@/lib/photo";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loading } from "@/components/ui/loading";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -30,7 +29,7 @@ export function StayRequestsPage() {
         <ul className="grid items-start gap-4 xl:grid-cols-2">
           {rows.map((stay) => <li key={stay._id} className={`${card} space-y-2`}>
             <Link href={`/dashboard/stays/${stay.resortId}`} className="text-lg font-extrabold underline">{stay.resortName}</Link>
-            <p className="text-sm capitalize text-ink">{stay.completedAt !== null ? "completed" : stay.status} · {stay.roomName ?? "General inquiry"}</p>
+            <p className="flex flex-wrap items-center gap-2 text-sm text-ink"><StayPill stay={stay} /> {stay.roomName ?? "General inquiry"}</p>
             {stay.roomName && <p className="text-sm text-muted">{dayRange(stay.checkIn, stay.checkOut)}{stay.guests ? ` · ${countOf(stay.guests, "guest")}` : ""}</p>}
             {stay.stayPrice && <p className="text-sm font-bold">{pesoExact(stay.stayPrice.total)}</p>}
             {stay.closed ? <p className="rounded-input bg-warning-soft p-3 text-sm text-ink">{closedNote(stay.closed, stay.resortName)}{stay.closed.by === "partner" && stay.depositPaid ? " You get back everything you paid." : ""}</p> : null}
@@ -126,7 +125,7 @@ function StayReviewForm({ stayId }: { stayId: Id<"resortBookings"> }) {
     setBusy(true);
     try {
       await send({ stayId, rating: Number(data.get("rating")), comment: String(data.get("comment") ?? ""),
-        photos: await selectedPhotos((form.elements.namedItem("photos") as HTMLInputElement).files, 3) });
+        photos: await preparePhotos((form.elements.namedItem("photos") as HTMLInputElement).files, 3) });
     } catch (failure) {
       setError(errorText(failure));
     } finally {
@@ -142,7 +141,7 @@ function StayReviewForm({ stayId }: { stayId: Id<"resortBookings"> }) {
           {[5, 4, 3, 2, 1].map((rating) => <SelectItem key={rating} value={String(rating)}>{rating} out of 5</SelectItem>)}
         </SelectContent></Select></label>
         <label className="block text-sm font-bold">Your review<Textarea name="comment" className={`min-h-11 rounded-2xl px-4 py-2`} rows={4} required maxLength={2_000} /></label>
-        <label className="block text-sm font-bold">Photos (optional, up to 3, max 900 KB each)
+        <label className="block text-sm font-bold">Photos (optional, up to 3)
           <input name="photos" className="block w-full text-sm" type="file" accept="image/jpeg,image/png,image/webp" multiple />
         </label>
         <Button type="submit" disabled={busy} size="lg">{busy ? "Submitting..." : "Submit review"}</Button>

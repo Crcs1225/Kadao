@@ -1,6 +1,6 @@
 "use client";
 
-import { countOf, dayText } from "@kadao/core";
+import { countOf, dayText, pickupWords } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import { usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
@@ -23,7 +23,6 @@ import { cn } from "@/lib/cn";
 import type { FunctionReturnType } from "convex/server";
 
 const pickupCol = dataColumns<FunctionReturnType<typeof api.resorts.confirmedStayPage>["page"][number]>();
-const PICKUP_STATUS: Record<string, string> = { offering: "Finding a driver", accepted: "Driver assigned", in_progress: "On the way", completed: "Arrived", cancelled: "Cancelled" };
 
 export function ResortDriverRequests() {
   const today = manilaToday();
@@ -36,7 +35,7 @@ export function ResortDriverRequests() {
     pickupCol.accessor("checkIn", { header: "Check-in", cell: ({ getValue }) => dayText(getValue()) }),
     pickupCol.accessor((stay) => stay.pickupStatus ?? "", {
       id: "pickup", header: "Pick-up status",
-      cell: ({ row: { original: stay } }) => stay.pickupBookingId ? <Pill tone="primary">{PICKUP_STATUS[stay.pickupStatus ?? ""] ?? stay.pickupStatus}</Pill> : <span className="text-muted">Not requested</span>,
+      cell: ({ row: { original: stay } }) => stay.pickupBookingId ? <Pill tone="primary">{pickupWords(stay.pickupStatus ?? "offering").label}</Pill> : <span className="text-muted">Not requested</span>,
     }),
     pickupCol.display({
       id: "action", header: "Action",

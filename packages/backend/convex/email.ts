@@ -1,3 +1,4 @@
+import { RETENTION_DAYS } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { components } from "./_generated/api";
@@ -73,9 +74,9 @@ export const purgeSent = internalMutation({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
-    await ctx.runMutation(components.resend.lib.cleanupOldEmails, { olderThan: 7 * DAY });
-    await ctx.runMutation(components.resend.lib.cleanupAbandonedEmails, { olderThan: 7 * DAY });
-    const old = await ctx.db.query("emailLog").withIndex("by_at", (q) => q.lt("at", Date.now() - 7 * DAY)).take(500);
+    await ctx.runMutation(components.resend.lib.cleanupOldEmails, { olderThan: RETENTION_DAYS.sentEmails * DAY });
+    await ctx.runMutation(components.resend.lib.cleanupAbandonedEmails, { olderThan: RETENTION_DAYS.sentEmails * DAY });
+    const old = await ctx.db.query("emailLog").withIndex("by_at", (q) => q.lt("at", Date.now() - RETENTION_DAYS.sentEmails * DAY)).take(500);
     for (const row of old) await ctx.db.delete("emailLog", row._id);
     return null;
   },

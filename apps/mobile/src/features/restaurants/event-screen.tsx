@@ -1,4 +1,4 @@
-import { countOf, dayText } from '@kadao/core';
+import { countOf, dayText, eventWords } from '@kadao/core';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { useMutation, useQuery } from 'convex/react';
@@ -39,16 +39,9 @@ import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
 import { clockLabel, manilaToday } from '@/lib/time';
 
-const STATUS: Record<string, { label: string; tone: 'warning' | 'success' | 'neutral' }> = {
-  requested: { label: 'Waiting for the place', tone: 'warning' },
-  accepted: { label: 'Accepted', tone: 'success' },
-  declined: { label: 'Declined', tone: 'neutral' },
-  cancelled: { label: 'Cancelled', tone: 'neutral' },
-  expired: { label: 'Not answered', tone: 'neutral' },
-};
-
 /** One event inquiry: the place's answer, the deposit to pay (Q24), withdraw or cancel while allowed. */
 export function EventScreen({ eventId }: { eventId: Id<'restaurantEvents'> }) {
+  const t = useT();
   const [today] = useState(() => manilaToday());
   const e = useQuery(api.restaurantEvents.get, { eventId, today });
   const cancel = useMutation(api.restaurantEvents.cancel);
@@ -60,7 +53,7 @@ export function EventScreen({ eventId }: { eventId: Id<'restaurantEvents'> }) {
         <LoadingState label="Loading your inquiry…" />
       </Screen>
     );
-  const st = STATUS[e.status] ?? STATUS.requested!;
+  const st = eventWords({ status: e.status, date: e.date, completed: e.completedAt !== null }, today);
   const canCancel = e.canCancel;
 
   return (
@@ -73,7 +66,7 @@ export function EventScreen({ eventId }: { eventId: Id<'restaurantEvents'> }) {
                 <Box className="h-11 w-11 items-center justify-center rounded-input bg-white">
                   <Icon as={PartyPopper} size="lg" className="text-primary" />
                 </Box>
-                <Badge label={st.label} tone={st.tone} />
+                <Badge label={t(st.label)} tone={st.tone} />
               </Box>
               <Text weight="extrabold" className="text-xl">
                 {e.occasion}

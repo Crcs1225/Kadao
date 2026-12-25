@@ -11,8 +11,6 @@ export const MAX_BUG_SCREENSHOTS = 3;
 /** Per account and Manila day: enough for a testing session, too few to flood the admins. */
 export const MAX_BUG_REPORTS_PER_DAY = 5;
 export const MAX_BUG_REPLY = 1000;
-/** Said in the privacy policy: a report and its screenshots go this long after it was marked Fixed or Won't fix. */
-export const BUG_REPORT_RETENTION_DAYS = 180;
 
 export const BUG_TEXT_LIMITS = {
   whatHappened: { min: 5, max: 1000 },

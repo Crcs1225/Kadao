@@ -14,8 +14,7 @@ import { button, card, ErrorNote, PageTitle } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-
-const MAX_PHOTO_BYTES = 900_000;
+import { preparePhoto } from "@/lib/photo";
 
 /** D-09: report the driver of one of your trips. Serious reports are flagged for staff review. */
 export function ReportPage() {
@@ -38,10 +37,10 @@ export function ReportPage() {
     setPending(true);
     setError(null);
     try {
-      const attachment = photo ? { bytes: await photo.arrayBuffer(), mime: photo.type } : undefined;
+      const attachment = photo ? await preparePhoto(photo) : undefined;
       setDone(await submitReport({ bookingId, category: selected.id, text, photo: attachment }));
     } catch (e) {
-      setError(e instanceof Error && e.message.startsWith("The photo") ? e.message : errorText(e));
+      setError(errorText(e));
     } finally {
       inFlight.current = false;
       setPending(false);
@@ -95,9 +94,8 @@ export function ReportPage() {
               type="file"
               accept="image/*"
               onChange={(e) => {
-                const f = e.target.files?.[0] ?? null;
-                setError(f && f.size > MAX_PHOTO_BYTES ? "The photo is larger than 900 KB. Choose a smaller one." : null);
-                setPhoto(f && f.size <= MAX_PHOTO_BYTES ? f : null);
+                setError(null);
+                setPhoto(e.target.files?.[0] ?? null);
               }}
               className="block w-full text-sm text-muted file:mr-4 file:min-h-11 file:rounded-2xl file:border-0 file:bg-primary-soft file:px-4 file:font-semibold file:text-primary"
  />

@@ -1,10 +1,9 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
-import { useAction, useMutation, useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
 import { Check, Clock, ImageUp, QrCode, XCircle } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -13,6 +12,7 @@ import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { Button, Card, ErrorText, Input, Label, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import { pickImage, usePhotoUpload, type PickedImage } from '@/lib/photo-upload';
 import { useDemoPayments } from '@/lib/session';
 import { pickupTimeLabel } from '@/lib/time';
 
@@ -47,8 +47,6 @@ export function payMode({ accounts, demo }: ReturnType<typeof usePayOptions>, du
   if (accounts.length > 0) return 'qr';
   return demo ? 'demo' : 'unavailable';
 }
-
-const MAX_PROOF = 5 * 1024 * 1024;
 
 /**
  * Pay by QR (decided 2026-12-07, until a gateway is connected): scan Kadao's GCash or Maya QR, pay the
@@ -103,9 +101,9 @@ function QrPaymentForm({ subject, amount, accounts, account, latest, detailsChan
   const confirmation = useMoneyConfirmation();
   const [reviewed, setReviewed] = useState(false);
   const submit = useMutation(api.manualPayments.submit);
-  const uploadMedia = useAction(api.media.upload);
+  const upload = usePhotoUpload();
   const [reference, setReference] = useState('');
-  const [proof, setProof] = useState<{ uri: string; mime: string } | null>(null);
+  const [proof, setProof] = useState<PickedImage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const recipient = t('Send {amount} to {name} ({number}) through {method}.', {
@@ -113,12 +111,13 @@ function QrPaymentForm({ subject, amount, accounts, account, latest, detailsChan
   });
 
   async function pickProof() {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
-    const asset = result.canceled ? null : result.assets[0];
-    if (!asset) return;
-    if (asset.fileSize && asset.fileSize > MAX_PROOF) return setError('Choose a screenshot under 5 MB.');
     setError(null);
-    setProof({ uri: asset.uri, mime: asset.mimeType ?? 'image/jpeg' });
+    try {
+      const image = await pickImage('library');
+      if (image) setProof(image);
+    } catch (e) {
+      setError(t(errorMessage(e)));
+    }
   }
 
   async function send() {
@@ -127,11 +126,7 @@ function QrPaymentForm({ subject, amount, accounts, account, latest, detailsChan
     setSending(true);
     try {
       let proofId: Id<'_storage'> | undefined;
-      if (proof) {
-        const bytes = await (await fetch(proof.uri)).arrayBuffer();
-        if (bytes.byteLength > MAX_PROOF) throw new Error('Choose a screenshot under 5 MB.');
-        proofId = await uploadMedia({ purpose: 'payment_proof', bytes, mime: proof.mime });
-      }
+      if (proof) proofId = await upload(proof, 'payment_proof');
       await submit({
         subject, method: account.method, reference, ...(proofId ? { proofId } : {}),
         expected: { amount, accountVersion: account.version },
@@ -139,7 +134,7 @@ function QrPaymentForm({ subject, amount, accounts, account, latest, detailsChan
       setReference('');
       setProof(null);
     } catch (e) {
-      setError(errorMessage(e));
+      setError(t(errorMessage(e)));
     } finally {
       setSending(false);
     }

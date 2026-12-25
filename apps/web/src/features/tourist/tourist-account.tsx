@@ -9,14 +9,16 @@ import { useRef, useState } from "react";
 
 import { Card } from "@/components/ui/card";
 import { AccountSettings } from "@/features/auth/account-settings";
+import { DownloadMyData } from "@/features/auth/download-my-data";
 import { errorText } from "@/lib/errors";
 
-import { DeleteAccount, DownloadMyData } from "./delete-account";
+import { DeleteAccount } from "./delete-account";
 import { ErrorNote, PageTitle } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { preparePhoto } from "@/lib/photo";
 
 type Details = NonNullable<FunctionReturnType<typeof api.me.details>>;
 
@@ -139,11 +141,10 @@ function PhotoPicker({ photoUrl, name }: { photoUrl: string | null; name: string
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function upload(file: File) {
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 5 * 1024 * 1024) return setError("Choose a JPG, PNG or WebP photo under 5 MB.");
     setBusy(true);
     setError(null);
     try {
-      const photoId = await uploadMedia({ purpose: "profile_photo", bytes: await file.arrayBuffer(), mime: file.type });
+      const photoId = await uploadMedia({ purpose: "profile_photo", ...await preparePhoto(file) });
       await setPhoto({ photoId });
     } catch (e) {
       setError(e instanceof Error && e.message === "upload" ? "The photo could not be uploaded. Try again." : errorText(e));

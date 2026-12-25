@@ -12,7 +12,7 @@ import { localDate } from "./lib/time";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { idempotentMutation } from "./lib/idempotency";
 import { addNotification, notifyBooking } from "./lib/notifications";
-import { partnerLetDown } from "./lib/reliability";
+import { cancelReason, partnerLetDown } from "./lib/reliability";
 import { requireNotMyListing } from "./lib/town";
 
 /**
@@ -43,12 +43,15 @@ async function paymentOf(ctx: QueryCtx, e: Doc<"restaurantEvents">) {
   return c ? { method: c.method, reference: c.reference, charged: c.charged, creditApplied: c.creditApplied, status: c.status } : null;
 }
 
+/** A request nobody answered before the date is expired, also before the job closed it. */
+export const eventStatus = (e: Doc<"restaurantEvents">, today: string) =>
+  e.closed || (e.status === "requested" && unansweredAfter(e.date, today)) ? ("expired" as const) : e.status;
+
 async function present(ctx: QueryCtx, e: Doc<"restaurantEvents">, today: string) {
   const r = await ctx.db.get("restaurants", e.restaurantId);
   return {
     _id: e._id, _creationTime: e._creationTime, date: e.date, time: e.time, guests: e.guests, occasion: e.occasion, message: e.message,
-    // A request nobody answered before the date is shown as expired (nothing to do anymore).
-    status: e.status === "requested" && unansweredAfter(e.date, today) ? ("expired" as const) : e.status, reply: e.reply ?? null,
+    status: eventStatus(e, today), reply: e.reply ?? null,
     restaurant: { _id: e.restaurantId, name: r?.name ?? "Restaurant", address: r?.address ?? "", phone: r?.phone ?? null },
     deposit: e.deposit ?? 0, bookingFee: e.bookingFee ?? 0, completedAt: e.completedAt ?? null, cancelledBy: e.cancelledBy ?? null,
     canCancel: customerMayCancel.event({ status: e.status, paid: e.chargeId !== undefined, completed: e.completedAt !== undefined }),
@@ -88,7 +91,27 @@ export const request = idempotentMutation("restaurantEvents.request", {
     });
     const e = (await ctx.db.get("restaurantEvents", id))!;
     await notifyBooking(ctx, e.tenantId, r.ownerId, "New event inquiry", `${occasion}: ${countOf(args.guests, "guest")} on ${dayText(args.date)} at ${clockLabel(args.time)}. Answer in your restaurant dashboard.`);
+    // An answer is still taken on the day itself. The morning after, not at midnight: people are told.
+    await ctx.scheduler.runAt(eventAt(args.date, "08:00") + DAY_MS, internal.restaurantEvents.closeUnanswered, { eventId: id });
     return id;
+  },
+});
+
+/** Nobody answered before the date passed: the customer is told, and it counts for the place as for stays and tours. */
+export const closeUnanswered = internalMutation({
+  args: { eventId: v.id("restaurantEvents") },
+  returns: v.null(),
+  handler: async (ctx, { eventId }) => {
+    const e = await ctx.db.get("restaurantEvents", eventId);
+    if (e?.status !== "requested") return null;
+    await ctx.db.patch("restaurantEvents", e._id, { status: "declined", closed: { by: "no_answer" } });
+    const r = await ctx.db.get("restaurants", e.restaurantId);
+    const customer = { to: e.touristId, title: "The place did not answer", body: `${r?.name ?? "The place"} did not answer your event inquiry for ${dayText(e.date)}, so it was closed. You paid nothing.` };
+    if (!r) await notifyBooking(ctx, e.tenantId, customer.to, customer.title, customer.body);
+    else await partnerLetDown(ctx, { tenantId: e.tenantId, partner: { kind: "restaurant", id: r._id }, name: r.name, type: "no_answer", table: "restaurantEvents", booking: e._id, log: { actorId: null }, notices: [
+      customer, { to: r.ownerId, title: "Event inquiry closed", body: `You did not answer the event inquiry for ${dayText(e.date)} in time.` },
+    ] });
+    return null;
   },
 });
 
@@ -254,7 +277,7 @@ async function ownEvent(ctx: QueryCtx, eventId: Id<"restaurantEvents">) {
   const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
   const e = await ctx.db.get("restaurantEvents", eventId);
   if (!r || !e || e.restaurantId !== r._id) throw new ConvexError({ code: "request_not_found" });
-  return { r, e };
+  return { me, r, e };
 }
 
 /** The place marks an accepted event done (from its date on): a paid deposit is released to it. */
@@ -276,19 +299,18 @@ export const cancelByPlace = mutation({
   args: { eventId: v.id("restaurantEvents"), reason: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { r, e } = await ownEvent(ctx, args.eventId);
+    const { me, r, e } = await ownEvent(ctx, args.eventId);
     if (!partnerMayCancel.event({ status: e.status, completed: e.completedAt !== undefined })) throw new ConvexError({ code: "cannot_cancel" });
     // The customer already sent the deposit: Kadao checks it first, then the place can cancel and refund it.
     if (await manualPaymentWaiting(ctx, e._id)) throw new ConvexError({ code: "customer_payment_pending" });
-    const reason = args.reason.trim();
-    if (reason.length < 3 || reason.length > 500) throw new ConvexError({ code: "invalid_reason" });
+    const reason = cancelReason(args.reason);
     let back = "";
     if (e.chargeId) {
       const refund = await refundInFull(ctx, e.chargeId);
       back = ` ${refundSentence(refund)}`;
     }
     await ctx.db.patch("restaurantEvents", e._id, { status: "cancelled", cancelledBy: "restaurant", reply: reason });
-    await partnerLetDown(ctx, { tenantId: e.tenantId, partner: { kind: "restaurant", id: r._id }, name: r.name, type: "cancelled", booking: `restaurantEvents:${e._id}`, notices: [
+    await partnerLetDown(ctx, { tenantId: e.tenantId, partner: { kind: "restaurant", id: r._id }, name: r.name, type: "cancelled", table: "restaurantEvents", booking: e._id, log: { actorId: me._id, detail: reason }, notices: [
       { to: e.touristId, title: "Event cancelled by the place", body: `${r.name} cancelled ${e.occasion} on ${dayText(e.date)}: ${reason}${back}` },
     ] });
     return null;

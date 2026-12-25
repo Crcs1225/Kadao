@@ -32,7 +32,7 @@ export const mine = query({
         const destination = status === "accepted" ? b.pickupLocation : b.dropoffLocation;
         rides.push({
           bookingId: b._id, kind: b.kind, status,
-          headline: status === "offering" ? "Finding your driver" : status === "accepted" ? (live ? "Your driver is on the way" : "Your driver is confirmed") : `On the way to ${b.dropoffName ?? "your destination"}`,
+          headline: status === "offering" ? "Finding your driver" : status === "accepted" ? (live ? "Your driver is on the way" : "Driver assigned") : `On the way to ${b.dropoffName ?? "your destination"}`,
           pickupName: b.pickup, dropoffName: b.dropoffName ?? null, tripCode: status === "accepted" ? b.tripCode : null,
           pickup: b.pickupLocation ?? null, dropoff: b.dropoffLocation ?? null,
           driver: driverPoint,

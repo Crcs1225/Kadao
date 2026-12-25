@@ -1,3 +1,4 @@
+import { RETENTION_DAYS } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -26,8 +27,6 @@ const SERVICE_LABEL: Record<WaitService, { name: string; path: string }> = {
   entertainment: { name: "Entertainment", path: "/entertainment" },
 };
 const CONFIRMS_PER_DAY = 20;
-const UNCONFIRMED_DAYS = 7;
-const KEEP_DAYS = 365;
 /** Launch emails per run of the hourly job (each is one email from the daily budget). */
 const LAUNCH_BATCH = 20;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -192,13 +191,13 @@ export const purge = internalMutation({
   returns: v.null(),
   handler: async (ctx) => {
     const now = Date.now();
-    const expired = await ctx.db.query("serviceWaitlist").withIndex("by_createdAt", (q) => q.lt("createdAt", now - KEEP_DAYS * DAY_MS)).take(500);
+    const expired = await ctx.db.query("serviceWaitlist").withIndex("by_createdAt", (q) => q.lt("createdAt", now - RETENTION_DAYS.waitlist * DAY_MS)).take(500);
     for (const row of expired) await ctx.db.delete("serviceWaitlist", row._id);
     for (const tenant of await ctx.db.query("tenants").take(50)) {
       for (const service of ["rentals", "entertainment"] as const) {
         const unconfirmed = await ctx.db.query("serviceWaitlist").withIndex("by_tenantId_and_service_and_confirmedAt", (q) =>
           q.eq("tenantId", tenant._id).eq("service", service).eq("confirmedAt", undefined)).take(500);
-        for (const row of unconfirmed) if (row.createdAt < now - UNCONFIRMED_DAYS * DAY_MS) await ctx.db.delete("serviceWaitlist", row._id);
+        for (const row of unconfirmed) if (row.createdAt < now - RETENTION_DAYS.unconfirmedWaitlist * DAY_MS) await ctx.db.delete("serviceWaitlist", row._id);
       }
     }
     for (const tenant of await ctx.db.query("tenants").take(50)) await purgeDailyCounters(ctx, tenant._id, COUNTER_KEY, localDate(now - DAY_MS));

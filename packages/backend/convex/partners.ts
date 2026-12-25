@@ -1,4 +1,4 @@
-import { checkPartnerForm, parsePesos, PARTNER_FORMS, partnerSpecialties, type PartnerKind } from "@kadao/core";
+import { checkPartnerForm, parsePesos, PARTNER_FORMS, partnerSpecialties, type PartnerKind, RETENTION_DAYS } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -27,8 +27,6 @@ import { requireInTown } from "./lib/town";
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Papers and answers of an application that was not approved are deleted after this (privacy.md). */
-const KEEP_CLOSED_DAYS = 30;
 const MAX_PER_MONTH = 5;
 const files = v.array(v.object({ key: v.string(), fileId: v.id("_storage") }));
 type Values = Record<string, string>;
@@ -299,7 +297,7 @@ export const purgeClosed = internalMutation({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
-    const before = Date.now() - KEEP_CLOSED_DAYS * DAY_MS;
+    const before = Date.now() - RETENTION_DAYS.closedApplications * DAY_MS;
     let full = false;
     for (const status of ["rejected", "withdrawn"] as const) {
       const rows = await ctx.db.query("partnerApplications").withIndex("by_status_and_decidedAt", (q) => q.eq("status", status).lt("decidedAt", before)).take(50);

@@ -52,7 +52,7 @@ it("publishes only moderated photos from completed rides to the booked place", a
 
   await expect(admin.mutation(api.catalog.removeSpotPhoto, { bookingId })).rejects.toThrow();
   expect(await tourist.query(api.catalog.spot, { ...place, slug: "unknown" })).toBeNull();
-  expect((await tourist.query(api.me.exportData, {})).visitorPhotos).toHaveLength(1);
+  expect((await tourist.query(api.me.exportData, {})).records.visitorPhotos).toHaveLength(1);
   const [published] = (await admin.query(api.catalog.spotPhotoQueue, { ...queue, status: "approved" })).page;
   expect(published?.id).toBe(photo!.id);
   await admin.mutation(api.catalog.moderateSpotPhoto, { id: published!.id, approve: false });

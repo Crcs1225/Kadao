@@ -15,7 +15,7 @@ import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { DriverPhoto } from "./driver-photo";
 import { TouristAccountMenu } from "./tourist-account-menu";
 import { TouristDriversCard } from "./tourist-drivers-card";
-import { ACTIVE, StatusPill, statusKey } from "./tourist-ui";
+import { ACTIVE, StatusPill, statusKey, StayPill } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
 
 /** Tourist dashboard (Superdesign "Kadao Tourist Dashboard"), limited to what Kadao really does. */
@@ -197,7 +197,7 @@ export function DashboardPage() {
                   <li key={s._id} className="rounded-2xl bg-cream p-4 text-sm">
                     <p className="font-semibold text-ink">{s.resortName}</p>
                     <p className="text-xs text-muted">
-                      {s.status === "inquiry" ? "Inquiry" : `${s.roomName ?? "Room"} · ${dayRange(s.checkIn, s.checkOut)}`} · <span className="font-semibold">{s.status}</span>
+                      {s.status === "inquiry" ? "Inquiry" : `${s.roomName ?? "Room"} · ${dayRange(s.checkIn, s.checkOut)}`} · <StayPill stay={s} />
                     </p>
                     {s.reply ? <p className="mt-2 rounded-xl bg-white p-2 text-xs text-ink">Reply: {s.reply}</p> : null}
                   </li>

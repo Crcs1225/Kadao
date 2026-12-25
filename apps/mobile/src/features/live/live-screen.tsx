@@ -1,5 +1,5 @@
 import { api } from '@kadao/backend/api';
-import { isFreshPoint } from '@kadao/core';
+import { isFreshPoint, orderWords } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import * as Location from 'expo-location';
@@ -19,9 +19,8 @@ import { manilaToday } from '@/lib/time';
 
 import { pickupDemoAt, PICKUP_DEMO_SPEED_KMH, PICKUP_DEMO_TARGET } from './pickup-demo';
 
-const KITCHEN: Record<string, string> = { confirmed: 'Accepted', preparing: 'Preparing', cooking: 'Cooking', ready: 'Ready' };
-const DELIVERY_STEPS = ['Accepted', 'Preparing', 'On the way', 'Delivered'];
-const RIDE_STEPS = ['Finding driver', 'To pickup', 'On trip', 'Arrived'];
+const DELIVERY_STEPS = ['Confirmed', 'Being prepared', 'On the way', 'Delivered'];
+const RIDE_STEPS = ['Finding a driver', 'To pickup', 'On the trip', 'Arrived'];
 
 type Live = FunctionReturnType<typeof api.live.mine>;
 type Activity = {
@@ -116,7 +115,7 @@ export function LiveScreen() {
     id: 'pickup-demo', kind: 'Ride', label: 'Driver demo',
     headline: preview.etaMinutes > 0 ? 'Your driver is on the way' : 'Your driver has arrived',
     detail: 'Bolinao town center pickup',
-    steps: preview.etaMinutes > 0 ? RIDE_STEPS : ['Finding driver', 'At pickup', 'On trip', 'Arrived'],
+    steps: preview.etaMinutes > 0 ? RIDE_STEPS : ['Finding a driver', 'At pickup', 'On the trip', 'Arrived'],
     step: 1, gpsFresh: true,
     etaMinutes: preview.etaMinutes || null, etaTarget: 'pickup',
     name: 'Demo driver', vehicle: 'Tricycle', plate: null,
@@ -171,7 +170,7 @@ export function LiveScreen() {
               <Text weight="bold">{k.restaurant}</Text>
               <Text className="text-xs text-muted">{t('Order {code}', { code: k.code })} · {k.time}</Text>
             </Box>
-            <Badge label={t(KITCHEN[k.status] ?? k.status)} tone={k.status === 'ready' ? 'success' : 'primary'} />
+            <Badge label={t(orderWords(k).label)} tone={k.status === 'ready' ? 'success' : 'primary'} />
           </Card>
         ))}
       </Box>

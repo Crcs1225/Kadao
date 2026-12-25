@@ -1,6 +1,6 @@
 "use client";
 
-import { clockLabel, countOf, dayText } from "@kadao/core";
+import { clockLabel, countOf, dayText, ownerOrderWords } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
 import { BellRing, ChefHat, PartyPopper, Bike } from "lucide-react";
@@ -18,7 +18,6 @@ import { useNow } from "@/lib/use-now";
 import { METHOD_LABEL } from "./restaurant-directory";
 import { RestaurantConsole } from "./restaurant-console";
 
-const PHASE: Record<string, string> = { confirmed: "Confirmed", preparing: "Preparing", cooking: "Cooking", ready: "Ready", out_for_delivery: "On the way" };
 const SETUP_LINKS = { permit: "/restaurant/settings#permit", payout: "/restaurant/payouts", approved: "/restaurant/settings", photo: "/restaurant/settings", menu: "/restaurant/menu", services: "/restaurant/settings", riders: "/restaurant/riders" };
 
 /** The restaurant dashboard's first page: what needs you now, today's kitchen and your online takings. */
@@ -72,7 +71,7 @@ export function RestaurantOverview() {
             {d.upNext.map((o) => (
               <li key={o._id} className="flex items-center justify-between gap-2 py-2 text-sm">
                 <span className="min-w-0"><b className="tabular-nums">{clockLabel(o.time)}</b> · {o.code} · {countOf(o.items, "item")}</span>
-                <Pill tone={o.status === "ready" || o.status === "out_for_delivery" ? "success" : "primary"}>{PHASE[o.status] ?? o.status}</Pill>
+                <Pill tone={ownerOrderWords(o).tone}>{ownerOrderWords(o).label}</Pill>
               </li>
             ))}
           </ListCard>

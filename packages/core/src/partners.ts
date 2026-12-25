@@ -1,4 +1,6 @@
+import { DAY_MS, manilaDate } from "./manila";
 import { parsePesos } from "./money";
+import { PAPER_MAX_YEARS } from "./resort";
 import type { Role } from "./roles";
 
 /**
@@ -19,6 +21,8 @@ export interface PartnerField {
   min?: number;
   max?: number;
   pattern?: RegExp;
+  /** A `date` can be at most this many years ahead (a typo like 2207 is refused). */
+  maxYears?: number;
   choices?: readonly { value: string; label: string }[];
 }
 export interface PartnerForm {
@@ -78,7 +82,7 @@ export const PARTNER_FORMS: Record<PartnerKind, PartnerForm> = {
       { key: "stayType", label: "Kind of place", type: "choice", choices: [{ value: "resort", label: "Resort" }, { value: "hotel", label: "Hotel" }, { value: "transient", label: "Transient house" }] },
       { key: "address", label: "Address", type: "text", hint: "Street and barangay", min: 4, max: 160 },
       { key: "description", label: "About the place", type: "long", min: 10, max: 600 },
-      { key: "permitExpiresOn", label: "Permit valid until", type: "date", hint: "With your permit you get the Verified badge", optional: true },
+      { key: "permitExpiresOn", label: "Permit valid until", type: "date", hint: "With your permit you get the Verified badge", optional: true, maxYears: PAPER_MAX_YEARS.permit },
     ],
     files: permit,
     terms: BUSINESS_TERMS,
@@ -93,19 +97,23 @@ export const PARTNER_FORMS: Record<PartnerKind, PartnerForm> = {
       { key: "address", label: "Address", type: "text", hint: "Street and barangay", min: 4, max: 160 },
       { key: "openingHours", label: "Opening hours", type: "text", hint: "e.g. 9:00 AM - 9:00 PM daily", min: 3, max: 120 },
       { key: "description", label: "About the restaurant", type: "long", optional: true, max: 600 },
-      { key: "permitExpiresOn", label: "Permit valid until", type: "date", hint: "With your permit you get the Verified badge", optional: true },
+      { key: "permitExpiresOn", label: "Permit valid until", type: "date", hint: "With your permit you get the Verified badge", optional: true, maxYears: PAPER_MAX_YEARS.permit },
     ],
     files: permit,
     terms: BUSINESS_TERMS,
   },
 };
 
+/** The last day a paper may still run to, from today (YYYY-MM-DD). */
+export const latestPaperExpiry = (today: string, years: number) => manilaDate(Date.parse(`${today}T00:00:00+08:00`) + years * 366 * DAY_MS);
+
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 
 function problem(f: PartnerField, value: string, today: string): string | null {
   if (!value) return f.optional ? null : `${f.label}: fill this in.`;
   switch (f.type) {
-    case "date": return !isDate(value) ? `${f.label}: choose a date.` : value < today ? `${f.label}: it has expired. Renew it first.` : null;
+    case "date": return !isDate(value) ? `${f.label}: choose a date.` : value < today ? `${f.label}: it has expired. Renew it first.`
+      : f.maxYears && value > latestPaperExpiry(today, f.maxYears) ? `${f.label}: at most ${f.maxYears} years from now. Check the year.` : null;
     case "choice": return f.choices!.some((c) => c.value === value) ? null : `${f.label}: choose one.`;
     case "number": return /^\d+$/.test(value) && Number(value) >= f.min! && Number(value) <= f.max! ? null : `${f.label}: from ${f.min} to ${f.max}.`;
     case "pesos": {

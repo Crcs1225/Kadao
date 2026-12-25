@@ -19,9 +19,9 @@ import { Alert, Section } from "@/components/ui/console-ui";
 import { errorText } from "@/lib/errors";
 import { manilaToday, pesoExact } from "@/lib/format";
 import { parsePesos } from "@/lib/money-input";
+import { preparePhotos } from "@/lib/photo";
 
 import { stayTypes } from "./stay-directory";
-import { selectedPhotos } from "./stay-photos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -144,8 +144,8 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
               </div>)}
             </div>
             <div className="mt-6 border-t border-line pt-5">
-              <OwnerForm label="Add photos" reset onSuccess={() => setPendingPhotos([])} save={async (_data, form) => { const photos = await selectedPhotos((form.elements.namedItem("photos") as HTMLInputElement).files, 4); if (photos.length) await addGalleryPhotos({ photos }); }}>
-                <p className="text-sm text-muted">Add up to four JPEG, PNG or WebP photos at a time, 900 KB each. Your gallery can hold 20 photos.</p>
+              <OwnerForm label="Add photos" reset onSuccess={() => setPendingPhotos([])} save={async (_data, form) => { const photos = await preparePhotos((form.elements.namedItem("photos") as HTMLInputElement).files, 4); if (photos.length) await addGalleryPhotos({ photos }); }}>
+                <p className="text-sm text-muted">Add up to four photos at a time. Your gallery can hold 20 photos.</p>
                 <label className="block text-sm font-bold">Choose photos<input name="photos" className="mt-2 block w-full text-sm font-normal" type="file" accept="image/jpeg,image/png,image/webp" multiple required onChange={(event) => setPendingPhotos(Array.from(event.target.files ?? []))} /></label>
                 {previewUrls.length > 0 && <div className="grid grid-cols-3 gap-2">{previewUrls.map((url, index) => <img loading="lazy" decoding="async" key={url} src={url} alt={`Selected photo ${index + 1}`} className="aspect-square w-full rounded-xl object-cover" />)}</div>}
               </OwnerForm>
@@ -219,7 +219,7 @@ function RoomEditor({ room, onDone }: { room?: Room; onDone: () => void }) {
     setBusy(true);
     setError("");
     try {
-      const photos = await selectedPhotos((form.elements.namedItem("photos") as HTMLInputElement).files, 4);
+      const photos = await preparePhotos((form.elements.namedItem("photos") as HTMLInputElement).files, 4);
       const roomId = await saveRoom({
         roomId: savedId, name: value(data, "name"), description: value(data, "description"),
         nightlyRate: parsePesos(value(data, "rate")) ?? -1, capacity: Number(data.get("capacity")), units: Number(data.get("units")),
@@ -245,7 +245,7 @@ function RoomEditor({ room, onDone }: { room?: Room; onDone: () => void }) {
         <label className="block text-sm font-bold">Number of rooms<Input name="units" className="mt-1" type="number" min="1" max="50" defaultValue={room?.units ?? 1} required /></label>
         {room?.photos?.length ? <div className="flex flex-wrap gap-2">{room.photos.map((photo) => <img loading="lazy" decoding="async" key={photo} src={photo} alt={room.name} className="size-20 rounded-xl object-cover" />)}</div> : null}
         <label className="block text-sm font-bold">Room photos<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple className="mt-2 block w-full text-sm font-normal" /></label>
-        <p className="text-xs text-muted">Choose up to four JPEG, PNG or WebP photos under 900 KB each. New photos replace existing photos.</p>
+        <p className="text-xs text-muted">Choose up to four photos. New photos replace existing photos.</p>
       </fieldset>
       {error && <Alert>{error}</Alert>}
       <div className={dialogActions}><Button type="button" variant="outline" disabled={busy} onClick={onDone}>Cancel</Button><Button type="submit" disabled={busy}>{busy ? "Saving..." : room ? "Save changes" : "Add room"}</Button></div>

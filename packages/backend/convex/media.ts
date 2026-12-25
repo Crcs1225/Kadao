@@ -1,9 +1,11 @@
-﻿import { ConvexError, v } from "convex/values";
+﻿import { MAX_DOCUMENT_BYTES, PHOTO } from "@kadao/core";
+import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { action, internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { action, internalMutation, type ActionCtx, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission, requireProfile } from "./lib/auth";
+import { isPhoto } from "./lib/images";
 
 import { mediaPurpose } from "./schema";
 type Purpose = typeof mediaPurpose.type;
@@ -25,15 +27,13 @@ async function uploader(ctx: QueryCtx, purpose: Purpose) {
 }
 
 function allowedFile(purpose: Purpose, mime: string, bytes: ArrayBuffer) {
-  const max = (purpose === "resort_permit" || purpose === "restaurant_permit" || purpose === "partner_paper" || purpose === "trust_paper" ? 10 : 5) * 1024 * 1024;
+  const document = purpose === "resort_permit" || purpose === "restaurant_permit" || purpose === "partner_paper" || purpose === "trust_paper";
+  const max = document ? MAX_DOCUMENT_BYTES : PHOTO.maxSentBytes;
   if (bytes.byteLength === 0 || bytes.byteLength > max) return false;
-  const data = new Uint8Array(bytes);
-  if (mime === "image/jpeg") return data[0] === 255 && data[1] === 216 && data[2] === 255;
-  if (mime === "image/png") return [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => data[index] === byte);
-  const head = String.fromCharCode(...data.slice(0, 12));
-  if (mime === "image/webp") return head.startsWith("RIFF") && head.endsWith("WEBP");
+  if (mime === "image/jpeg" || mime === "image/png" || mime === "image/webp") return isPhoto(mime, bytes);
+  const head = String.fromCharCode(...new Uint8Array(bytes.slice(0, 12)));
   if (purpose === "profile_photo") return false;
-  if (mime === "application/pdf") return (purpose === "resort_permit" || purpose === "restaurant_permit" || purpose === "partner_paper" || purpose === "trust_paper") && head.startsWith("%PDF-");
+  if (mime === "application/pdf") return document && head.startsWith("%PDF-");
   if (mime === "image/gif") return head.startsWith("GIF87a") || head.startsWith("GIF89a");
   if (mime === "image/bmp") return head.startsWith("BM");
   return /^image\/(heic|heif|avif)$/.test(mime) && head.slice(4, 8) === "ftyp";
@@ -90,6 +90,23 @@ export const upload = action({
     return storageId;
   },
 });
+
+/**
+ * Photos sent together with the record they belong to (a trip report, a stay review, a gallery): checked, stored and
+ * handed to `commit`. When the record is refused, the files are deleted. Check who may do it before calling this.
+ */
+export async function storePhotos<T>(ctx: ActionCtx, photos: { bytes: ArrayBuffer; mime: string }[], { limit, code }: { limit: number; code: "invalid_photo" | "invalid_stay_photos" }, commit: (ids: Id<"_storage">[]) => Promise<T>): Promise<T> {
+  if (photos.length > limit || photos.some((photo) => photo.bytes.byteLength > PHOTO.maxSentBytes || !isPhoto(photo.mime, photo.bytes))) throw new ConvexError({ code });
+  if (photos.length > 0) await ctx.runMutation(internal.media.reserveUpload, { bytes: photos.reduce((total, photo) => total + photo.bytes.byteLength, 0) });
+  const ids: Id<"_storage">[] = [];
+  try {
+    for (const photo of photos) ids.push(await ctx.storage.store(new Blob([photo.bytes], { type: photo.mime })));
+    return await commit(ids);
+  } catch (error) {
+    await Promise.allSettled(ids.map((id) => ctx.storage.delete(id)));
+    throw error;
+  }
+}
 
 /** Consume the receipt in the same transaction that attaches the file. */
 export async function attachOwnedUpload(ctx: MutationCtx, storageId: Id<"_storage">, profileId: Id<"profiles">, purpose: Purpose) {

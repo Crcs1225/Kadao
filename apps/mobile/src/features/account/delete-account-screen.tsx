@@ -9,9 +9,11 @@ import { Box } from '@/components/ui/gluestack';
 import { Button, Card, ErrorText, Header, InfoNote, Input, Screen, Text } from '@/components/ui';
 import { useSession } from '@/lib/auth';
 import { errorMessage, messageForCode, pesoExact } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 
 /** Delete the account (app store and Data Privacy Act): erases personal details and unlinks the sign-in. */
 export function DeleteAccountScreen() {
+  const t = useT();
   const check = useQuery(api.me.deletionCheck, {});
   const remove = useMutation(api.me.deleteAccount);
   const { signOut } = useSession();
@@ -27,7 +29,7 @@ export function DeleteAccountScreen() {
       await signOut().catch(() => undefined);
       router.replace('/sign-in');
     } catch (e) {
-      setError(errorMessage(e));
+      setError(t(errorMessage(e)));
       setBusy(false);
     }
   }
@@ -38,7 +40,7 @@ export function DeleteAccountScreen() {
         <Card className="gap-2">
           <Text className="text-sm">
             Your name, mobile, photo, address, emergency contact, favorites and notifications are erased and you are signed out.
-            Paid bookings and payments stay on record without your details, as the law requires.
+            Bookings, payments, safety reports and the words of your reviews stay without your name. The full list is at kadao.app/delete-account.
           </Text>
         </Card>
         {check === undefined ? <ActivityIndicator color={colors.primary} /> : check.blocker ? (

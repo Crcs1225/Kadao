@@ -1,7 +1,7 @@
 import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import { ChatButton } from '@/features/chat/chat-button';
-import { clockLabel, countOf, dayText, eventDepositValid } from '@kadao/core';
+import { CANCEL_REASON, clockLabel, countOf, dayText, eventDepositValid, ownerEventWords } from '@kadao/core';
 import { useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { CalendarDays } from 'lucide-react-native';
@@ -51,11 +51,12 @@ function EventCard({ event, today }: { event: Event; today: string }) {
   const [cancelReason, setCancelReason] = useState('');
   const [deposit, setDeposit] = useState('');
   const [decision, setDecision] = useState<'accept' | 'decline' | null>(null);
+  const words = ownerEventWords({ status: event.status, completed: event.completedAt !== null });
   const amount = Math.round(Number(deposit) * 100);
   const validDeposit = /^\d*(\.\d{1,2})?$/.test(deposit) && eventDepositValid(amount);
 
   return (
-    <SectionCard Icon={CalendarDays} title={event.occasion} right={<Badge label={event.completedAt ? 'Completed' : event.status} />}>
+    <SectionCard Icon={CalendarDays} title={event.occasion} right={<Badge label={words.label} tone={words.tone} />}>
       <Text weight="bold">{dayText(event.date)} at {clockLabel(event.time)}</Text>
       <Text className="text-sm text-muted">{event.guestFirstName} · {countOf(event.guests, 'guest')}</Text>
       {event.message ? <InfoNote>{event.message}</InfoNote> : null}
@@ -90,7 +91,7 @@ function EventCard({ event, today }: { event: Event; today: string }) {
           {cancelling ? (
             <>
               <InfoNote>Any paid deposit will be refunded.</InfoNote>
-              <Input accessibilityLabel="Cancellation reason" placeholder="Cancellation reason" value={cancelReason} onChangeText={setCancelReason} maxLength={500} />
+              <Input accessibilityLabel="Cancellation reason" placeholder="Cancellation reason" value={cancelReason} onChangeText={setCancelReason} maxLength={CANCEL_REASON.max} />
               <Button title="Confirm cancellation" loading={busy === 'cancel'} disabled={busy !== null || cancelReason.trim().length < 3}
                 onPress={() => money.confirm({
                   title: 'Cancel this event?',

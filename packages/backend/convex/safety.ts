@@ -1,8 +1,10 @@
+import { RETENTION_DAYS } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { action, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
+import { storePhotos } from "./media";
 import { requirePermission, requireProfile } from "./lib/auth";
 import { audit } from "./lib/audit";
 import { manilaWhen, offerNext, openOfferForDriver } from "./lib/dispatch";
@@ -127,19 +129,9 @@ export const submitReport = action({
   returns: reportResult,
   handler: async (ctx, { photo, ...args }): Promise<{ suspended: boolean }> => {
     if (args.text.trim().length > 1000) throw new ConvexError({ code: "report_too_long" });
-    let photoId: Id<"_storage"> | null = null;
-    if (photo) {
-      await ctx.runQuery(internal.safety.reportUploadAccess, { bookingId: args.bookingId });
-      if (!validPhoto(photo.bytes, photo.mime)) throw new ConvexError({ code: "invalid_photo" });
-      await ctx.runMutation(internal.media.reserveUpload, { bytes: photo.bytes.byteLength });
-      photoId = await ctx.storage.store(new Blob([photo.bytes], { type: photo.mime }));
-    }
-    try {
-      return await ctx.runMutation(internal.safety.commitReport, { ...args, photoId });
-    } catch (error) {
-      if (photoId) await ctx.storage.delete(photoId);
-      throw error;
-    }
+    if (photo) await ctx.runQuery(internal.safety.reportUploadAccess, { bookingId: args.bookingId });
+    return await storePhotos(ctx, photo ? [photo] : [], { limit: 1, code: "invalid_photo" }, async ([photoId]): Promise<{ suspended: boolean }> =>
+      await ctx.runMutation(internal.safety.commitReport, { ...args, photoId: photoId ?? null }));
   },
 });
 
@@ -148,18 +140,6 @@ export const commitReport = internalMutation({
   returns: reportResult,
   handler: async (ctx, args) => await saveReport(ctx, args),
 });
-
-function validPhoto(data: ArrayBuffer, mime: string) {
-  if (data.byteLength > 900_000) return false;
-  const bytes = new Uint8Array(data);
-  if (mime === "image/jpeg") return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
-  if (mime === "image/png") return [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte);
-  if (mime === "image/webp") {
-    const header = String.fromCharCode(...bytes.slice(0, 12));
-    return header.startsWith("RIFF") && header.endsWith("WEBP");
-  }
-  return false;
-}
 
 async function saveReport(ctx: MutationCtx, args: { bookingId: Id<"bookings">; category: Category; text: string; photoId: Id<"_storage"> | null }) {
   const { me, booking, driverId } = await reportableBooking(ctx, args.bookingId, args.category);
@@ -208,15 +188,12 @@ export const reportCategories = query({
   handler: async () => (Object.entries(REPORT_CATEGORIES) as [Category, (typeof REPORT_CATEGORIES)[Category]][]).map(([id, c]) => ({ id, ...c })),
 });
 
-/** Privacy policy: precise SOS locations are kept 30 days, then only the event (count) remains. */
-export const SOS_LOCATION_RETENTION_DAYS = 30;
-
-/** Daily job (crons.ts): drop coordinates from SOS events older than the retention period. */
+/** Daily job (crons.ts): drop coordinates from old SOS events; the event itself (the count) remains. */
 export const purgeOldSosLocations = internalMutation({
   args: {},
   returns: v.number(),
   handler: async (ctx) => {
-    const cutoff = Date.now() - SOS_LOCATION_RETENTION_DAYS * DAY_MS;
+    const cutoff = Date.now() - RETENTION_DAYS.sosLocations * DAY_MS;
     const old = await ctx.db.query("sosEvents").withIndex("by_located", (q) => q.eq("located", true).lt("_creationTime", cutoff)).take(500);
     for (const e of old) await ctx.db.patch("sosEvents", e._id, { lat: null, lng: null, located: false });
     return old.length;

@@ -1,4 +1,4 @@
-import { formatPesoExact } from "@kadao/core";
+import { formatPesoExact, RETENTION_DAYS } from "@kadao/core";
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -18,7 +18,6 @@ import { setBookings, type TrafficKind } from "./lib/traffic";
  * from the period before. Reads the daily rows only (trafficDays), never the raw leads.
  */
 
-const KEEP_DAYS = 800;
 const MAX_DAYS = 366;
 /** Rows a table reads at most (one per listing and day): enough for the pilot; the page says when it is cut short. */
 const READ_LIMIT = 8000;
@@ -158,7 +157,7 @@ export const purgeOld = internalMutation({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
-    const before = localDate(Date.now() - KEEP_DAYS * DAY_MS);
+    const before = localDate(Date.now() - RETENTION_DAYS.trafficDays * DAY_MS);
     for (const tenant of await ctx.db.query("tenants").take(50)) {
       const old = await ctx.db.query("trafficDays").withIndex("by_tenantId_and_day", (q) => q.eq("tenantId", tenant._id).lt("day", before)).take(500);
       for (const row of old) await ctx.db.delete("trafficDays", row._id);
