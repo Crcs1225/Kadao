@@ -3,7 +3,7 @@ import { type FilterBuilder, type NamedTableInfo } from "convex/server";
 import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
 import type { DataModel, Doc, Id } from "../_generated/dataModel";
-import { type ActionCtx, type MutationCtx, type QueryCtx } from "../_generated/server";
+import { type MutationCtx, type QueryCtx } from "../_generated/server";
 import { requirePermission } from "./auth";
 import { chargeWithSplit, type GatewayMethod, type ManualCharge } from "./gateway";
 import { configToday } from "./tenant";

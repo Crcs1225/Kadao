@@ -13,7 +13,7 @@ import { METHOD_LABEL, refundAfterRelease } from "./lib/gateway";
 import { configToday, operationsVersionInForce } from "./lib/tenant";
 import { localDate } from "./lib/time";
 import { privateMediaUrl } from "./lib/privateMedia";
-import { addNotification, notifyBooking } from "./lib/notifications";
+import { notifyBooking } from "./lib/notifications";
 import { requireInTown } from "./lib/town";
 import { findOwnRestaurant } from "./lib/ownRestaurant";
 
@@ -193,7 +193,7 @@ async function ownerClaim(ctx: QueryCtx, claimId: Id<"restaurantClaims">) {
 export const inbox = query({
   args: {},
   handler: async (ctx) => {
-    const { me, restaurant: r } = await findOwnRestaurant(ctx);
+    const { restaurant: r } = await findOwnRestaurant(ctx);
     if (!r) return [];
     const rows = [];
     // Claims still moving. Decided ones (refunded, closed) are in decidedPage.
@@ -212,7 +212,7 @@ export const inbox = query({
 export const decidedPage = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {
-    const { me, restaurant: r } = await findOwnRestaurant(ctx);
+    const { restaurant: r } = await findOwnRestaurant(ctx);
     if (!r) return { page: [], isDone: true, continueCursor: "" };
     const result = await ctx.db.query("restaurantClaims").withIndex("by_restaurantId", (q) => q.eq("restaurantId", r._id))
       .filter((q) => q.or(q.eq(q.field("status"), "refunded"), q.eq(q.field("status"), "closed")))

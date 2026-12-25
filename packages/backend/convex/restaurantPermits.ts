@@ -1,7 +1,7 @@
 import { dayText, RESTAURANT_PAPER_LABEL } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
-import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { notifyBooking } from "./lib/notifications";

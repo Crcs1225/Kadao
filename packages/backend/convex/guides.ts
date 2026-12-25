@@ -10,7 +10,7 @@ import { canBrowseService, configToday, operationsVersionInForce, settingsInForc
 import { DAY_MS, localDate } from "./lib/time";
 import { notifyActiveRoles } from "./lib/notify";
 import { audit } from "./lib/audit";
-import { addNotification, notifyBooking } from "./lib/notifications";
+import { notifyBooking } from "./lib/notifications";
 import { requireInTown, requireNotMyListing } from "./lib/town";
 import { feeUnpaid, feeView, settleOnCancel } from "./guideFees";
 import { releaseToBusiness } from "./lib/gateway";
