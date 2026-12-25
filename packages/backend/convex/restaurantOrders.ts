@@ -18,6 +18,7 @@ import { addNotification, notifyBooking } from "./lib/notifications";
 import { cancelReason, partnerLetDown } from "./lib/reliability";
 import { requireNotMyListing } from "./lib/town";
 import { takesBookings } from "./lib/openToCustomers";
+import { findOwnRestaurant } from "./lib/ownRestaurant";
 
 /**
  * P2-13 restaurant pre-orders (docs/roadmap/phase-2-expand-bolinao.md). The tourist pays the whole
@@ -296,8 +297,7 @@ export const settleAbandoned = internalMutation({
 // ───────────────────────── restaurant ─────────────────────────
 
 async function ownerOrder(ctx: QueryCtx, orderId: Id<"restaurantOrders">) {
-  const me = await requirePermission(ctx, "restaurant:manage_listing");
-  const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+  const { me, restaurant: r } = await findOwnRestaurant(ctx);
   const o = await ctx.db.get("restaurantOrders", orderId);
   if (!r || !o || o.restaurantId !== r._id) throw new ConvexError({ code: "order_not_found" });
   return { me, r, o };
@@ -330,8 +330,7 @@ const ORDER_GROUPS = {
 export const inboxPage = query({
   args: { group: v.union(v.literal("new"), v.literal("active"), v.literal("done")), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { group, paginationOpts }) => {
-    const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const { me, restaurant: r } = await findOwnRestaurant(ctx);
     if (!r) return { page: [], isDone: true, continueCursor: "" };
     const statuses = ORDER_GROUPS[group];
     const result = await ctx.db.query("restaurantOrders").withIndex("by_restaurantId", (q) => q.eq("restaurantId", r._id))
@@ -350,8 +349,7 @@ export const inboxPage = query({
 export const inboxCounts = query({
   args: {},
   handler: async (ctx) => {
-    const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const { me, restaurant: r } = await findOwnRestaurant(ctx);
     const counts = { new: 0, active: 0, done: 0 };
     if (!r) return counts;
     for (const [group, statuses] of Object.entries(ORDER_GROUPS) as [keyof typeof counts, readonly Doc<"restaurantOrders">["status"][]][]) {
@@ -364,8 +362,7 @@ export const inboxCounts = query({
 export const inbox = query({
   args: {},
   handler: async (ctx) => {
-    const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const { me, restaurant: r } = await findOwnRestaurant(ctx);
     if (!r) return [];
     const rows = [];
     for (const status of ["requested", "confirmed", "preparing", "cooking", "ready", "out_for_delivery", "served", "no_show", "declined", "expired", "cancelled"] as const) {

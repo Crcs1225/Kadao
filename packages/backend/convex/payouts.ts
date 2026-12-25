@@ -11,6 +11,7 @@ import { ownResort } from "./lib/stays";
 import { ACCOUNT_CHANGE_HOLD_MS, ACCOUNT_LABEL, BUSINESS_TABLE, asBusiness, changePayoutAccount, loadBusiness, patchBusiness, refOf, type Business, type BusinessDoc, type BusinessRef } from "./lib/payoutAccount";
 import { addNotification } from "./lib/notifications";
 import { payableLabel } from "./lib/payables";
+import { ownRestaurant } from "./lib/ownRestaurant";
 
 /**
  * P2-15 business payouts and statements (docs/roadmap/phase-2-expand-bolinao.md): restaurants
@@ -155,9 +156,7 @@ async function ownBusiness(ctx: QueryCtx): Promise<{ me: Doc<"profiles">; b: Bus
     if (!guide) throw new ConvexError({ code: "guide_not_found" });
     return { me, b: await asBusiness(ctx, { kind: "guide", doc: guide }) };
   }
-  await requirePermission(ctx, "restaurant:manage_listing");
-  const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
-  if (!r) throw new ConvexError({ code: "restaurant_not_found" });
+  const { restaurant: r } = await ownRestaurant(ctx);
   return { me, b: await asBusiness(ctx, { kind: "restaurant", doc: r }) };
 }
 

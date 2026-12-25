@@ -6,6 +6,7 @@ import { query, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
 import { DAY_MS, localDate } from "./lib/time";
 import { restaurantServices } from "./restaurants";
+import { findOwnRestaurant } from "./lib/ownRestaurant";
 
 /**
  * Overview pages of the restaurant and resort dashboards: what needs the owner now, today's numbers,
@@ -33,8 +34,7 @@ export const restaurant = query({
   args: { today: v.string() },
   handler: async (ctx, { today }) => {
     if (!DATE.test(today)) return null;
-    const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const { me, restaurant: r } = await findOwnRestaurant(ctx);
     if (!r) return null;
     const byStatus = async (status: OrderStatus, n = 50) =>
       await ctx.db.query("restaurantOrders").withIndex("by_restaurantId_and_status", (q) => q.eq("restaurantId", r._id).eq("status", status)).order("desc").take(n);

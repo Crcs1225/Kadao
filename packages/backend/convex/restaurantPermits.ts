@@ -8,6 +8,7 @@ import { notifyBooking } from "./lib/notifications";
 import { deletePaperFile, dropExpiredPermitFiles, rejectionNote, remindPaper, requireExpiry, requireNotLapsed, takePaperFile, tellAdmins } from "./lib/papers";
 import { privateMediaUrl } from "./lib/privateMedia";
 import { requireNotAboutMe } from "./lib/town";
+import { ownRestaurant } from "./lib/ownRestaurant";
 
 /**
  * G-06 (decided 2026-12-14): a restaurant is Verified with a business permit or a barangay business clearance on file
@@ -16,13 +17,6 @@ import { requireNotAboutMe } from "./lib/town";
  */
 
 const kindArg = v.union(v.literal("business_permit"), v.literal("barangay_clearance"));
-
-async function ownRestaurant(ctx: QueryCtx) {
-  const me = await requirePermission(ctx, "restaurant:manage_listing");
-  const restaurant = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
-  if (!restaurant) throw new ConvexError({ code: "no_restaurant_listing" });
-  return { me, restaurant };
-}
 
 // ───────────────────────── owner ─────────────────────────
 

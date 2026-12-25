@@ -15,6 +15,7 @@ import { addNotification, notifyBooking } from "./lib/notifications";
 import { cancelReason, partnerLetDown } from "./lib/reliability";
 import { requireNotMyListing } from "./lib/town";
 import { takesBookings } from "./lib/openToCustomers";
+import { findOwnRestaurant } from "./lib/ownRestaurant";
 
 /**
  * P2-16: event-space inquiries (birthdays, reunions, team dinners). The customer sends the date,
@@ -161,8 +162,7 @@ export const cancel = mutation({
 export const inbox = query({
   args: { today: v.string() },
   handler: async (ctx, { today }) => {
-    const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const { me, restaurant: r } = await findOwnRestaurant(ctx);
     if (!r) return [];
     const rows = [];
     for (const status of ["requested", "accepted", "declined", "cancelled"] as const) {
@@ -180,8 +180,7 @@ export const inbox = query({
 export const inboxPage = query({
   args: { today: v.string(), open: v.boolean(), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { today, open, paginationOpts }) => {
-    const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const { me, restaurant: r } = await findOwnRestaurant(ctx);
     if (!r) return { page: [], isDone: true, continueCursor: "" };
     const result = await ctx.db.query("restaurantEvents").withIndex("by_restaurantId", (q) => q.eq("restaurantId", r._id))
       .filter((q) => open ? q.eq(q.field("status"), "requested") : q.neq(q.field("status"), "requested"))
@@ -200,8 +199,7 @@ export const waitingCount = query({
   args: {},
   returns: v.number(),
   handler: async (ctx) => {
-    const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const { me, restaurant: r } = await findOwnRestaurant(ctx);
     if (!r) return 0;
     return (await ctx.db.query("restaurantEvents").withIndex("by_restaurantId_and_status", (q) => q.eq("restaurantId", r._id).eq("status", "requested")).take(100)).length;
   },
@@ -212,8 +210,7 @@ export const answer = mutation({
   args: { eventId: v.id("restaurantEvents"), accept: v.boolean(), reply: v.string(), deposit: v.optional(v.number()) },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const { me, restaurant: r } = await findOwnRestaurant(ctx);
     const e = await ctx.db.get("restaurantEvents", args.eventId);
     if (!r || !e || e.restaurantId !== r._id) throw new ConvexError({ code: "request_not_found" });
     if (e.status !== "requested") throw new ConvexError({ code: "already_answered" });
@@ -272,8 +269,7 @@ export async function payEvent(ctx: MutationCtx, me: Doc<"profiles">, e: Doc<"re
 }
 
 async function ownEvent(ctx: QueryCtx, eventId: Id<"restaurantEvents">) {
-  const me = await requirePermission(ctx, "restaurant:manage_listing");
-  const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+  const { me, restaurant: r } = await findOwnRestaurant(ctx);
   const e = await ctx.db.get("restaurantEvents", eventId);
   if (!r || !e || e.restaurantId !== r._id) throw new ConvexError({ code: "request_not_found" });
   return { me, r, e };

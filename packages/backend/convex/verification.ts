@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { signedInProfile } from "./lib/auth";
 import { localDate } from "./lib/time";
+import { restaurantOf } from "./lib/ownRestaurant";
 
 /**
  * "Get verified" (G-06, decided 2026-12-14): the signed-in partner's checklist for their active role. Verified (blue
@@ -32,7 +33,7 @@ export const mine = query({
       }, today));
     }
     if (me.activeRole === "restaurant") {
-      const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+      const r = await restaurantOf(ctx, me._id);
       if (!r) return null;
       const menu = await ctx.db.query("menuItems").withIndex("by_restaurantId", (q) => q.eq("restaurantId", r._id)).take(10);
       return out("restaurant", restaurantChecklist({ permit: r.permit ?? null, payoutAccount: !!r.payoutAccount, menuItems: menu.length }, today));

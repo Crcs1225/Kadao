@@ -15,6 +15,7 @@ import { requireInTown, requireNotAboutMe } from "./lib/town";
 import { takesBookings } from "./lib/openToCustomers";
 import { strikeSummary } from "./lib/reliability";
 import { listingContacts } from "./listingLeads";
+import { findOwnRestaurant, ownRestaurant } from "./lib/ownRestaurant";
 
 /**
  * P2-12: restaurants and menus. Owners (role `restaurant`) manage their listing; the admin approves
@@ -181,18 +182,6 @@ export const categories = query({ args: {}, handler: async () => [...MENU_CATEGO
 
 // ───────────────────────── owner ─────────────────────────
 
-async function owner(ctx: QueryCtx) {
-  const me = await requirePermission(ctx, "restaurant:manage_listing");
-  const restaurant = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
-  return { me, restaurant };
-}
-
-async function ownRestaurant(ctx: QueryCtx) {
-  const { me, restaurant } = await owner(ctx);
-  if (!restaurant) throw new ConvexError({ code: "no_restaurant_listing" });
-  return { me, restaurant };
-}
-
 const MAX_RIDERS = 30;
 
 async function ridersOf(ctx: QueryCtx, restaurantId: Id<"restaurants">) {
@@ -207,7 +196,7 @@ export async function presentRider(ctx: QueryCtx, r: Doc<"restaurantRiders">) {
 export const mine = query({
   args: {},
   handler: async (ctx) => {
-    const { restaurant: r } = await owner(ctx);
+    const { restaurant: r } = await findOwnRestaurant(ctx);
     if (!r) return null;
     return {
       restaurant: {
@@ -267,7 +256,7 @@ export const setRiderPhoto = mutation({
 export const create = mutation({
   args: profileFields,
   handler: async (ctx, args) => {
-    const { me, restaurant } = await owner(ctx);
+    const { me, restaurant } = await findOwnRestaurant(ctx);
     if (restaurant) throw new ConvexError({ code: "restaurant_exists" });
     const profile = cleanProfile(args);
     const id = await ctx.db.insert("restaurants", { tenantId: me.tenantId, ownerId: me._id, ...profile, status: "pending", acceptsPreorders: false });

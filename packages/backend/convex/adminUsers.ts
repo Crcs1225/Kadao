@@ -18,6 +18,7 @@ import { emailBody, emailEnabled, sendCountedEmail } from "./lib/emailBudget";
 import { inviteBusiness, inviteEmail } from "./lib/inviteBusiness";
 import { leadFollowsInvite } from "./lib/leadInvites";
 import { refreshTrustedOf } from "./lib/trust";
+import { restaurantOf } from "./lib/ownRestaurant";
 
 const access = v.union(v.literal("active"), v.literal("suspended"), v.literal("unlinked"));
 const account = v.object({
@@ -199,7 +200,7 @@ async function requireRoleFree(ctx: MutationCtx, target: Doc<"profiles">, remove
   }
   const listing = removed === "resort"
     ? await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", target.tenantId).eq("ownerId", target._id)).first()
-    : removed === "restaurant" ? await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", target._id)).first() : null;
+    : removed === "restaurant" ? await restaurantOf(ctx, target._id) : null;
   if (listing) throw new ConvexError({ code: "role_has_listing" });
 }
 

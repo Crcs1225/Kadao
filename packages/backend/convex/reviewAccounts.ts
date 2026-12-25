@@ -7,6 +7,7 @@ import { audit } from "./lib/audit";
 import { tenantBySlug } from "./lib/tenant";
 import { createUsernameAccount } from "./lib/usernameAccount";
 import { partnerKind } from "./schema";
+import { restaurantOf } from "./lib/ownRestaurant";
 
 /**
  * Sign-ins for the app store reviewers, one per role (docs/roadmap/play-store.md, P-5). They live in a town of their
@@ -61,7 +62,7 @@ async function sampleRecord(ctx: MutationCtx, role: ReviewRole, me: Doc<"profile
     });
     await ctx.db.insert("rooms", { tenantId, resortId, name: "Sample Room", nightlyRate: 150000, capacity: 2, units: 2, description: "Sample room for app review." });
   } else if (role === "restaurant") {
-    const old = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", profileId)).first();
+    const old = await restaurantOf(ctx, profileId);
     if (old) return;
     const restaurantId = await ctx.db.insert("restaurants", {
       tenantId, ownerId: profileId, name: "Sample Seafood Grill", description: "Sample listing for app review.", cuisine: "Seafood", address: "Sample address",
