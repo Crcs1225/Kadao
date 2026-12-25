@@ -15,7 +15,7 @@ import { useShareMyData } from '@/features/account/use-share-my-data';
 import { SafetyButton } from '@/features/safety/safety-button';
 import { useSession } from '@/lib/auth';
 import { errorMessage, pesoExact } from '@/lib/format';
-import { useLanguage } from '@/lib/i18n';
+import { useLanguage, useT } from '@/lib/i18n';
 import { forgetThisPhone } from '@/lib/push';
 import { useProfile } from '@/lib/session';
 
@@ -26,6 +26,7 @@ export function TouristProfileScreen() {
   const credit = useQuery(api.bookings.creditBalance, {});
   const { signOut } = useSession();
   const { lang, setLang } = useLanguage();
+  const t = useT();
   const notify = useNotify();
   const share = useShareMyData();
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -36,7 +37,7 @@ export function TouristProfileScreen() {
     try {
       await share();
     } catch (e) {
-      notify.error(`Could not prepare your data. ${errorMessage(e)}`);
+      notify.error(`${t('Could not prepare your data')}. ${errorMessage(e)}`);
     }
   }
 
@@ -55,11 +56,11 @@ export function TouristProfileScreen() {
   }
 
   return (
-    <LargeTitleScreen title="Profile" barRight={<SafetyButton />}>
+    <LargeTitleScreen title={t('Profile')} barRight={<SafetyButton />}>
       <MotionView entering={enterStep(0)} className="px-6 pt-2">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${profile?.name ?? 'Your'} profile. Edit details`}
+          accessibilityLabel={`${profile?.name ?? ''} ${t('Profile')}. ${t('Account details')}`.trim()}
           onPress={() => router.push('/my-details')}
           className="data-[active=true]:scale-[0.97]">
           <LinearGradient colors={[...gradients.ride]} start={diagonal.start} end={diagonal.end} style={{ borderRadius: 28, padding: 20 }}>
@@ -77,52 +78,52 @@ export function TouristProfileScreen() {
             <Box className="mt-5 flex-row items-center justify-between rounded-field bg-white/15 px-4 py-3">
               <Box>
                 <Text weight="semibold" className="text-xs uppercase tracking-wider text-white/75">
-                  Kadao credit
+                  {t('Kadao credit')}
                 </Text>
                 <Text weight="extrabold" className="text-2xl text-white">
                   {pesoExact(credit ?? 0)}
                 </Text>
               </Box>
               <Button
-                title="Wallet"
+                title={t('Wallet')}
                 variant="outline"
                 className="min-h-10 border-white/40 bg-white/10 px-4"
                 textClassName="text-sm text-white"
                 onPress={() => router.push('/tourist/wallet')}
               />
             </Box>
-            <Text className="mt-2 text-xs text-white/70">From cancelled bookings and promos. Used for booking fees.</Text>
+            <Text className="mt-2 text-xs text-white/70">{t('From cancelled bookings and promos. Used for booking fees.')}</Text>
           </LinearGradient>
         </Pressable>
       </MotionView>
 
       <Box className="mt-6 gap-6 px-6">
         <MotionView entering={enterStep(2)}>
-          <MenuGroup title="Travel">
-            <MenuRow Icon={ClipboardList} tone="accent" label="My trip plan" hint="Places you want to see" onPress={() => router.push('/tourist/plan')} />
-            <MenuRow Icon={Heart} tone="pink" label="Favorites" onPress={() => router.push('/tourist/favorites')} />
-            <MenuRow Icon={Compass} tone="primary" label="Travel interests" onPress={() => router.push('/tourist/interests')} />
-            <MenuRow Icon={Bell} tone="accent" label="Notifications" onPress={() => router.push('/tourist/updates')} />
-            <MenuRow Icon={MessageCircle} tone="primary" label="Messages" onPress={() => router.navigate('/tourist/inbox')} />
+          <MenuGroup title={t('Travel')}>
+            <MenuRow Icon={ClipboardList} tone="accent" label={t('My trip plan')} hint={t('Places you want to see')} onPress={() => router.push('/tourist/plan')} />
+            <MenuRow Icon={Heart} tone="pink" label={t('Favorites')} onPress={() => router.push('/tourist/favorites')} />
+            <MenuRow Icon={Compass} tone="primary" label={t('Travel interests')} onPress={() => router.push('/tourist/interests')} />
+            <MenuRow Icon={Bell} tone="accent" label={t('Notifications')} onPress={() => router.push('/tourist/updates')} />
+            <MenuRow Icon={MessageCircle} tone="primary" label={t('Messages')} onPress={() => router.navigate('/tourist/inbox')} />
           </MenuGroup>
         </MotionView>
         <MotionView entering={enterStep(3)}>
-          <MenuGroup title="Account">
+          <MenuGroup title={t('Account')}>
             <MenuRow
               Icon={UserRound}
               tone="primary"
-              label="Account details"
-              hint="Name, mobile and emergency contact"
+              label={t('Account details')}
+              hint={t('Name, mobile and emergency contact')}
               onPress={() => router.push('/my-details')}
             />
-            <MenuRow Icon={Handshake} tone="success" label="Work with Kadao" hint="Drive, guide or list your place" onPress={() => router.push('/request-access')} />
-            <MenuRow Icon={Wallet} tone="success" label="Wallet and cash-out" onPress={() => router.push('/tourist/wallet')} />
-            <MenuRow Icon={KeyRound} tone="warning" label="Change password" onPress={() => router.push('/change-password')} />
+            <MenuRow Icon={Handshake} tone="success" label={t('Work with Kadao')} hint={t('Drive, guide or list your place')} onPress={() => router.push('/request-access')} />
+            <MenuRow Icon={Wallet} tone="success" label={t('Wallet and cash-out')} onPress={() => router.push('/tourist/wallet')} />
+            <MenuRow Icon={KeyRound} tone="warning" label={t('Change password')} onPress={() => router.push('/change-password')} />
           </MenuGroup>
         </MotionView>
-        <RoleSwitch title="Switch role" />
+        <RoleSwitch title={t('Switch role')} />
         <MotionView entering={enterStep(4)}>
-          <MenuGroup title="Language">
+          <MenuGroup title={t('Language')}>
             <Box className="flex-row items-center gap-3 px-4 py-3">
               <Languages size={20} color={colors.muted} />
               <Chip label="English" selected={lang === 'en'} onPress={() => setLang('en')} />
@@ -131,18 +132,18 @@ export function TouristProfileScreen() {
           </MenuGroup>
         </MotionView>
         <MotionView entering={enterStep(4)}>
-          <MenuGroup title="Privacy and help">
-            <MenuRow Icon={FileText} label="Legal and privacy" onPress={() => router.push('/legal')} />
-            <MenuRow Icon={HelpCircle} label="Help & Support" onPress={() => router.push('/account-request')} />
-            <MenuRow Icon={Mail} label="Write to support" hint="support@kadao.app" onPress={() => void Linking.openURL('mailto:support@kadao.app').catch(() => notify.error('Write to support@kadao.app.'))} />
-            <MenuRow Icon={Download} label="Download my data" onPress={() => void shareMyData()} />
-            <MenuRow Icon={Trash2} danger label="Delete account" onPress={() => router.push('/delete-account')} />
+          <MenuGroup title={t('Privacy and help')}>
+            <MenuRow Icon={FileText} label={t('Legal and privacy')} onPress={() => router.push('/legal')} />
+            <MenuRow Icon={HelpCircle} label={t('Help & Support')} onPress={() => router.push('/account-request')} />
+            <MenuRow Icon={Mail} label={t('Write to support')} hint="support@kadao.app" onPress={() => void Linking.openURL('mailto:support@kadao.app').catch(() => notify.error(t('Write to support@kadao.app.')))} />
+            <MenuRow Icon={Download} label={t('Download my data')} onPress={() => void shareMyData()} />
+            <MenuRow Icon={Trash2} danger label={t('Delete account')} onPress={() => router.push('/delete-account')} />
           </MenuGroup>
         </MotionView>
 
         <MotionView entering={enterStep(5)}>
           <Button
-            title="Log out"
+            title={t('Log out')}
             variant="outline"
             icon={<LogOut size={18} color={colors.danger} />}
             textClassName="text-danger"
@@ -156,9 +157,9 @@ export function TouristProfileScreen() {
         open={confirmLogout}
         icon={<LogOut size={24} color={colors.danger} />}
         tone="danger"
-        title="Log out of Kadao?"
-        message="Your bookings stay saved. Sign in again any time."
-        confirmLabel="Log out"
+        title={t('Log out of Kadao?')}
+        message={t('Your bookings stay saved. Sign in again any time.')}
+        confirmLabel={t('Log out')}
         loading={leaving}
         onConfirm={() => void logOut()}
         onClose={() => setConfirmLogout(false)}

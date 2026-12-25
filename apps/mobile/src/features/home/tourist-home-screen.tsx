@@ -148,8 +148,8 @@ export function TouristHomeScreen() {
               <Avatar name={profile?.name ?? 'K'} photoUrl={details?.photoUrl} size={48} />
             </Pressable>
           </HStack>
-          {/* On its own line: beside the cart and the photo a name was cut. */}
-          <Text weight="extrabold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} className="mt-1 px-6 text-[26px] leading-9 tracking-tight">
+          {/* On its own lines: beside the cart and the photo a name was cut, and so it was on one line in Filipino. */}
+          <Text weight="extrabold" numberOfLines={2} className="mt-1 px-6 text-[26px] leading-9 tracking-tight">
             {t(greeting())}
             {firstName ? `, ${firstName}!` : '!'}
           </Text>
