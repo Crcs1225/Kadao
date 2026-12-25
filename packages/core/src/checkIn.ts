@@ -30,6 +30,13 @@ export function checkInFromQr(text: string): { kind: CheckInKind; token: string 
 export const needsCheckInScan = (serviceDate: string) => serviceDate >= CHECK_IN_QR_FROM;
 
 /**
+ * Whether a stay is closed by scanning the guest's QR. Walk-in guests have no QR, and neither has a guest who never paid
+ * the online deposit (`passable`): Kadao holds no money for them, so the place closes the stay with the button.
+ */
+export const stayNeedsScan = (s: { kadaoGuest: boolean; depositMissing: boolean; checkIn: string }) =>
+  s.kadaoGuest && !s.depositMissing && needsCheckInScan(s.checkIn);
+
+/**
  * Whether today is a day the tourist can be checked in: from the first day through the last (a stay's check-out day
  * included, for late arrivals who still come). Dates are tenant-local YYYY-MM-DD.
  */

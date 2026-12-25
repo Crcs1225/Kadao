@@ -130,6 +130,9 @@ export const NO_SHOW_GRACE_MS = 30 * 60 * 1000;
 
 /** The windows are tenant settings (restaurants.cookWindowMinutes, noShowGraceMinutes); the constants are their defaults. */
 export const canStartCooking = (visitAt: number, now: number, windowMs: number = COOK_WINDOW_MS) => now >= visitAt - windowMs;
+/** A pre-order whose payment is confirmed later than this before the visit is refunded: the restaurant has no time to answer it. */
+export const MIN_ANSWER_MS = 15 * 60 * 1000;
+export const timeToAnswerOrder = (visitAt: number, now: number) => visitAt - now >= MIN_ANSWER_MS;
 export const canRecordNoShow = (visitAt: number, now: number, graceMs: number = NO_SHOW_GRACE_MS) => now >= visitAt + graceMs;
 
 // ───────────────────────── refund claims (P2-14) ─────────────────────────

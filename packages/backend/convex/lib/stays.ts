@@ -1,4 +1,4 @@
-import { addDays, answerBy, customerMayCancel, dayRange } from "@kadao/core";
+import { addDays, answerBy, customerMayCancel, dayRange, partnerMayCancel, stayNeedsScan } from "@kadao/core";
 import { type FilterBuilder, type NamedTableInfo } from "convex/server";
 import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
@@ -104,8 +104,14 @@ export function bookingContact(phoneInput?: string, facebookInput?: string) {
 /** A place can still confirm on the check-in day itself, so that day's end is the latest. */
 export const stayAnswerBy = (askedAt: number, checkIn: string) => answerBy(askedAt, Date.parse(`${addDays(checkIn, 1)}T00:00:00+08:00`));
 
+/** The place asked for an online deposit and it was never paid. */
+export const depositMissing = (b: Doc<"resortBookings">) => b.stayQuote !== undefined && b.chargeId === undefined && !b.manualGuest;
+
+/** The stay is closed by scanning the guest's QR (core stayNeedsScan). */
+export const closedByScan = (b: Doc<"resortBookings">) => stayNeedsScan({ kadaoGuest: Boolean(b.touristId), depositMissing: depositMissing(b), checkIn: b.checkIn });
+
 /** What the cancellation rules (core cancellation.ts) need to know about a stay. */
-export const stayFacts = (b: Doc<"resortBookings">) => ({ status: b.status, checkIn: b.checkIn, completed: b.completedAt !== undefined, paid: b.chargeId !== undefined, pickupBooked: Boolean(b.pickupBookingId) });
+export const stayFacts = (b: Doc<"resortBookings">) => ({ status: b.status, checkIn: b.checkIn, completed: b.completedAt !== undefined, paid: b.chargeId !== undefined, depositMissing: depositMissing(b), pickupBooked: Boolean(b.pickupBookingId) });
 
 export async function presentStay(ctx: QueryCtx, b: Doc<"resortBookings">) {
   const resort = await ctx.db.get("resorts", b.resortId);
@@ -186,7 +192,7 @@ export async function ownResort(ctx: QueryCtx) {
 export async function presentOwnerStay(ctx: QueryCtx, stay: Doc<"resortBookings">) {
   const guest = stay.touristId ? await ctx.db.get("profiles", stay.touristId) : null;
   const pickup = stay.pickupBookingId ? await ctx.db.get("bookings", stay.pickupBookingId) : null;
-  return { ...(await presentStay(ctx, stay)), guestFirstName: stay.manualGuest?.name ?? guest?.name.split(" ")[0] ?? "Guest", guestName: stay.manualGuest?.name ?? guest?.name ?? "Guest", guestPhone: stay.contact?.phone ?? (stay.manualGuest?.phone || guest?.phone || null), guestFacebook: stay.contact?.facebook ?? null, isManual: !!stay.manualGuest, pickupStatus: pickup?.status ?? null };
+  return { ...(await presentStay(ctx, stay)), guestFirstName: stay.manualGuest?.name ?? guest?.name.split(" ")[0] ?? "Guest", guestName: stay.manualGuest?.name ?? guest?.name ?? "Guest", guestPhone: stay.contact?.phone ?? (stay.manualGuest?.phone || guest?.phone || null), guestFacebook: stay.contact?.facebook ?? null, isManual: !!stay.manualGuest, needsScan: closedByScan(stay), placeMayCancel: partnerMayCancel.stay(stayFacts(stay), localDate(Date.now())), pickupStatus: pickup?.status ?? null };
 }
 
 export async function findStayRoom(ctx: QueryCtx, { resortId, roomId }: { resortId: Id<"resorts">; roomId: Id<"rooms"> }) {

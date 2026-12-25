@@ -49,6 +49,12 @@ export const dataTableBody = "divide-y divide-line [&_td]:align-middle";
 export const ownerTableHead = "border-b border-line text-xs font-semibold text-muted";
 export const ownerTable = "w-full [&_td]:px-3 [&_td]:py-4 [&_th]:px-3 [&_th]:py-3";
 
+/**
+ * On a phone each row becomes a block with its column names, so nothing (above all the buttons in the last column) is
+ * hidden behind a sideways scroll. Add it to `className`.
+ */
+export const stackOnPhone = "max-sm:block max-sm:[&_thead]:hidden max-sm:[&_tbody]:block max-sm:[&_tr]:block max-sm:[&_tr]:py-3 max-sm:[&_td]:block max-sm:[&_td]:px-0 max-sm:[&_td]:py-1 max-sm:[&_td]:whitespace-normal max-sm:[&_td[data-label]]:before:mr-2 max-sm:[&_td[data-label]]:before:text-xs max-sm:[&_td[data-label]]:before:text-muted max-sm:[&_td[data-label]]:before:content-[attr(data-label)]";
+
 const NO_ROWS: never[] = [];
 
 /**
@@ -150,13 +156,13 @@ export function DataTable<Row extends RowData>({
         <TableBody className={bodyClassName}>
           {visible.map((row) => (
             <TableRow key={row.id} id={rowDomId?.(row.original)} className={cn("hover:bg-slate-50", rowClassName?.(row.original))}>
-              {row.getAllCells().map((cell) => {
+              {row.getAllCells().map((cell, column) => {
                 const meta = cell.column.columnDef.meta;
                 const className = cn(meta?.align === "right" && "text-right", meta?.className);
                 return meta?.rowHeader ? (
                   <TableHead key={cell.id} scope="row" className={cn("text-left", className)}>{draw(cell.column.columnDef.cell, cell.getContext())}</TableHead>
                 ) : (
-                  <TableCell key={cell.id} className={className}>{draw(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+                  <TableCell key={cell.id} className={className} data-label={typeof cell.column.columnDef.header === "string" && cell.column.id !== "action" && column > 0 ? cell.column.columnDef.header : undefined}>{draw(cell.column.columnDef.cell, cell.getContext())}</TableCell>
                 );
               })}
             </TableRow>

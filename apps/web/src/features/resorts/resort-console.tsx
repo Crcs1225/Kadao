@@ -33,10 +33,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Modal, type ModalHandle } from "@/components/ui/modal";
-import { DataTable, dataColumns, ownerTable, ownerTableHead } from "@/components/ui/data-table";
+import { DataTable, dataColumns, ownerTable, ownerTableHead, stackOnPhone } from "@/components/ui/data-table";
 import { cn } from "@/lib/cn";
 import { CheckInScanButton } from "@/features/check-in/check-in-scanner";
-import { needsCheckInScan } from "@kadao/core";
 
 export type ResortSection = "bookings" | "calendar" | "rooms" | "reviews" | "listing";
 
@@ -122,11 +121,11 @@ function BookingsPage({ d }: { d: Dashboard }) {
           {r.guestName ?? r.guestFirstName}{r.depositPaid && <span className="block text-xs font-normal text-success">Deposit paid</span>}
           {r.guestPhone && <a href={`tel:${r.guestPhone.replace(/[^+0-9]/g, "")}`} className="block text-xs font-normal text-primary">{r.guestPhone}</a>}
           {r.guestFacebook && <a href={r.guestFacebook} target="_blank" rel="noopener noreferrer" className="block text-xs font-normal text-primary underline">Facebook or Messenger</a>}
-          {!r.isManual ? <div className="mt-2 min-w-72 font-normal"><ChatToggle thread={{ kind: "stay", id: r._id }} label="Message" /></div> : null}
+          {!r.isManual ? <div className="mt-2 font-normal has-[[aria-expanded=true]]:min-w-72"><ChatToggle thread={{ kind: "stay", id: r._id }} label="Message" /></div> : null}
         </>
       ),
     }),
-    stayCol.accessor((r) => r.roomName ?? "Room", { id: "room", header: "Room" }),
+    stayCol.accessor((r) => r.roomName ?? "Room", { id: "room", header: "Room", meta: { className: "whitespace-normal" } }),
     stayCol.accessor("checkIn", { header: "Check-in", meta: { className: "whitespace-nowrap" }, cell: ({ getValue }) => dayText(getValue()) }),
     stayCol.accessor("checkOut", { header: "Check-out", meta: { className: "whitespace-nowrap" }, cell: ({ getValue }) => dayText(getValue()) }),
     stayCol.accessor((r) => stayWordsOf(r).label, {
@@ -134,11 +133,11 @@ function BookingsPage({ d }: { d: Dashboard }) {
       cell: ({ row: { original: r }, getValue }) => <Pill tone={stayWordsOf(r).tone}>{getValue()}</Pill>,
     }),
     stayCol.display({
-      id: "action", header: "Action",
+      id: "action", header: "Action", meta: { className: "whitespace-normal" },
       cell: ({ row: { original: r } }) => (
         <>
-          {r.completedAt !== null ? <span className="text-muted">—</span> : r.checkOut <= today && !r.isManual && needsCheckInScan(r.checkIn) && !(r.checkedInAt !== null && r.checkOut < today) ? <span className={`text-xs font-semibold ${r.checkedInAt !== null ? "text-primary" : "text-warning"}`}>{r.checkedInAt !== null ? "Checked in · scan the guest's QR at check-out" : "Not checked in · scan the guest's QR"}</span> : r.checkedInAt !== null && r.checkOut > today ? <Pill tone="success">Checked in</Pill> : r.checkOut <= today ? <Button type="button" disabled={pending !== null} variant="outline" onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>Mark completed</Button> : r.pickupBookingId ? <Pill tone="primary">{pickupWords(r.pickupStatus ?? "offering").label}</Pill> : r.isManual ? <span className="text-xs text-muted">Manual booking</span> : r.checkIn === today ? <Button type="button" disabled={pending !== null || pickup.busy !== null} variant="soft" onClick={() => void pickup.reviewPickup(r._id)}>{pickup.busy === r._id ? "Reviewing pick-up..." : "Request a pick-up"}</Button> : <span className="text-xs text-muted">Pick-up available on check-in day</span>}
-          {r.completedAt === null && r.checkIn >= today && !r.pickupBookingId ? <div className="mt-2 font-normal"><CancelWithReason label="Cancel stay" confirmLabel="Cancel this stay" note={r.depositPaid ? "The guest gets the deposit and Kadao's fee back in full." : "The dates open again."} onCancel={(reason) => cancelByPlace({ resortBookingId: r._id, reason })} /></div> : null}
+          {r.completedAt !== null ? <span className="text-muted">—</span> : r.checkOut <= today && r.needsScan && !(r.checkedInAt !== null && r.checkOut < today) ? <span className={`text-xs font-semibold ${r.checkedInAt !== null ? "text-primary" : "text-warning"}`}>{r.checkedInAt !== null ? "Checked in · scan the guest's QR at check-out" : "Not checked in · scan the guest's QR"}</span> : r.checkedInAt !== null && r.checkOut > today ? <Pill tone="success">Checked in</Pill> : r.checkOut <= today ? <Button type="button" disabled={pending !== null} variant="outline" onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>Mark completed</Button> : r.pickupBookingId ? <Pill tone="primary">{pickupWords(r.pickupStatus ?? "offering").label}</Pill> : r.isManual ? <span className="text-xs text-muted">Manual booking</span> : r.checkIn === today ? <Button type="button" disabled={pending !== null || pickup.busy !== null} variant="soft" onClick={() => void pickup.reviewPickup(r._id)}>{pickup.busy === r._id ? "Reviewing pick-up..." : "Request a pick-up"}</Button> : <span className="text-xs text-muted">Pick-up available on check-in day</span>}
+          {r.placeMayCancel && !r.pickupBookingId ? <div className="mt-2 font-normal"><CancelWithReason label="Cancel stay" confirmLabel="Cancel this stay" note={r.depositPaid ? "The guest gets the deposit and Kadao's fee back in full." : "The dates open again."} onCancel={(reason) => cancelByPlace({ resortBookingId: r._id, reason })} /></div> : null}
         </>
       ),
     }),
@@ -232,7 +231,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
             {confirmedPage.status === "LoadingFirstPage" ? <Loading label="Loading confirmed stays..." /> : visibleStays.length === 0 ? <p className="py-3 text-sm text-muted">No loaded stays match these filters.</p> : (
               <DataTable label="Confirmed stays" data={visibleStays} columns={stayColumns} getRowId={(r) => r._id} rowDomId={(r) => `booking-${r._id}`}
                 complete={confirmedPage.status === "Exhausted"} empty="No loaded stays match these filters." rowClassName={() => "scroll-mt-24"}
-                className={cn(ownerTable, "min-w-[760px]")} headClassName={ownerTableHead} bodyClassName="divide-y divide-line" />
+                className={cn(ownerTable, "[&_td]:px-2 [&_th]:px-2", stackOnPhone)} headClassName={ownerTableHead} bodyClassName="divide-y divide-line" />
             )}
             <LoadOlder status={confirmedPage.status} onLoad={() => confirmedPage.loadMore(15)} label="Show older stays" />
             <p className="mt-3 text-xs text-muted">A pick-up is a private ride from the terminal to your resort at Kadao&apos;s ride rates, offered to the next driver at once. The full price is charged to your resort; the guest and driver handle no cash.</p>

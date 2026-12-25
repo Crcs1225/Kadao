@@ -118,6 +118,7 @@ const ACTION_LABELS: Record<string, string> = {
   "stay.check_in": "Guest checked in",
   "stay.check_out": "Guest checked out",
   "stay.cancelled_by_place": "Stay cancelled by the place",
+  "stay.closed_unpaid": "Unpaid stay closed by the place",
   "stay.not_answered": "Stay request not answered",
   "stay.completed_by_admin": "Stay closed by an admin",
   "order.check_in": "Customer arrived for an order",

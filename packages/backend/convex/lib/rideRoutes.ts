@@ -40,15 +40,18 @@ export async function townCenter(ctx: QueryCtx, tenant: Doc<"tenants">) {
   return terminal?.location ?? (tenant.slug === "bolinao" ? bolinaoPoints[terminalPlace]! : null);
 }
 
+/** Of each kind. A place past this could not be chosen, and its price could not be worked out. */
+const MAX_PLACES = 1000;
+
 /** Places a ride can start or end. The town center (dispatch area) is listed once it exists. */
 export async function ridePlaces(ctx: QueryCtx, tenantId: Id<"tenants">): Promise<RidePlace[]> {
   const [terminal, destinations, resorts, restaurants, tenant, businesses] = await Promise.all([
     ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).first(),
-    ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenantId)).take(100),
-    ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).take(200),
-    ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "approved")).take(200),
+    ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenantId)).take(MAX_PLACES),
+    ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).take(MAX_PLACES),
+    ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "approved")).take(MAX_PLACES),
     ctx.db.get("tenants", tenantId),
-    ctx.db.query("rideCatalogPlaces").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).take(200),
+    ctx.db.query("rideCatalogPlaces").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).take(MAX_PLACES),
   ]);
   const pointFor = (id: string) => tenant?.slug === "bolinao" && Object.hasOwn(bolinaoPoints, id) ? bolinaoPoints[id] : undefined;
   return [

@@ -45,7 +45,8 @@ export const logSos = mutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const me = await requireProfile(ctx);
+    // Help comes first: a suspended account, or one still being set up, can always call for it.
+    const me = await requireProfile(ctx, { allowSuspended: true, allowPendingOnboarding: true });
     const { clientEventId } = args;
     if (clientEventId !== undefined) {
       if (clientEventId.length < 8 || clientEventId.length > 80) throw new ConvexError({ code: "invalid_event_id" });
@@ -98,14 +99,18 @@ export async function driverToReport(ctx: QueryCtx, booking: Doc<"bookings">, ca
   return events.find((e) => e.type === "driver_late")?.driverId ?? booking.driverId;
 }
 
+/** The tourist's reports on this trip, newest first: one of each kind (decided 2026-12-25), so a lost item never blocks a report about safety. */
+export const tripReports = (ctx: QueryCtx, booking: Doc<"bookings">) =>
+  ctx.db.query("reports").withIndex("by_bookingId_and_reporterId", (q) => q.eq("bookingId", booking._id).eq("reporterId", booking.touristId))
+    .order("desc").take(Object.keys(REPORT_CATEGORIES).length);
+
 async function reportableBooking(ctx: QueryCtx, bookingId: Id<"bookings">, category?: Category) {
   const me = await requirePermission(ctx, "booking:report");
   const booking = await ctx.db.get("bookings", bookingId);
   if (!booking || booking.touristId !== me._id || booking.tenantId !== me.tenantId) throw new ConvexError({ code: "booking_not_found" });
   const driverId = await driverToReport(ctx, booking, category);
   if (!driverId) throw new ConvexError({ code: "no_driver_to_report" });
-  const existing = await ctx.db.query("reports").withIndex("by_bookingId_and_reporterId", (q) => q.eq("bookingId", bookingId).eq("reporterId", me._id)).first();
-  if (existing) throw new ConvexError({ code: "already_reported" });
+  if (category !== undefined && (await tripReports(ctx, booking)).some((r) => r.category === category)) throw new ConvexError({ code: "already_reported" });
   return { me, booking, driverId };
 }
 
@@ -116,10 +121,10 @@ export const createReport = mutation({
 });
 
 export const reportUploadAccess = internalQuery({
-  args: { bookingId: v.id("bookings") },
+  args: { bookingId: v.id("bookings"), category },
   returns: v.null(),
-  handler: async (ctx, { bookingId }) => {
-    await reportableBooking(ctx, bookingId);
+  handler: async (ctx, args) => {
+    await reportableBooking(ctx, args.bookingId, args.category);
     return null;
   },
 });
@@ -129,7 +134,7 @@ export const submitReport = action({
   returns: reportResult,
   handler: async (ctx, { photo, ...args }): Promise<{ suspended: boolean }> => {
     if (args.text.trim().length > 1000) throw new ConvexError({ code: "report_too_long" });
-    if (photo) await ctx.runQuery(internal.safety.reportUploadAccess, { bookingId: args.bookingId });
+    if (photo) await ctx.runQuery(internal.safety.reportUploadAccess, { bookingId: args.bookingId, category: args.category });
     return await storePhotos(ctx, photo ? [photo] : [], { limit: 1, code: "invalid_photo" }, async ([photoId]): Promise<{ suspended: boolean }> =>
       await ctx.runMutation(internal.safety.commitReport, { ...args, photoId: photoId ?? null }));
   },

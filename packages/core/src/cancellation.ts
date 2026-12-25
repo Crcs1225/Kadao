@@ -72,7 +72,9 @@ export const customerMayCancel = {
 
 /** May the guide or place cancel it now (with a reason; the customer gets back everything paid online)? */
 export const partnerMayCancel = {
-  stay: (s: { status: string; checkIn: string; completed: boolean }, today: string) => s.status === "confirmed" && !s.completed && before(s.checkIn, today),
+  /** Until the check-in day ends; a stay whose deposit was never paid also later, so a guest who did not come does not keep the room. */
+  stay: (s: { status: string; checkIn: string; completed: boolean; depositMissing: boolean }, today: string) =>
+    s.status === "confirmed" && !s.completed && (s.depositMissing || before(s.checkIn, today)),
   order: (o: { status: string; paid: boolean }) => o.paid && ["confirmed", "preparing", "cooking", "ready", "out_for_delivery"].includes(o.status),
   event: (e: { status: string; completed: boolean }) => e.status === "accepted" && !e.completed,
   guide: (b: { status: string; startsAt: number; checkedInAt?: number }, now: number) => b.status === "accepted" && b.checkedInAt === undefined && b.startsAt > now,
