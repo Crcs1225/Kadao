@@ -44,7 +44,7 @@ async function verifyProduction() {
     assert.equal(payload.status, "ready");
   }
 
-  const publicPages = ["/", "/discover", "/resorts", "/restaurants", "/guides", "/sign-in", "/privacy", "/terms", "/robots.txt", "/sitemap.xml"];
+  const publicPages = ["/", "/discover", "/resorts", "/restaurants", "/guides", "/sign-in", "/privacy", "/terms", "/robots.txt", "/sitemap.xml", "/ads.txt"];
   const protectedPages = ["/dashboard", "/admin", "/accountant", "/dispatcher", "/driver", "/guide", "/lgu", "/resort", "/restaurant"];
   await Promise.all([
     ...publicPages.map(async (path) => {
