@@ -7,7 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { ModalGuard } from "@/components/ui/modal-guard";
 import { OfflineBanner } from "@/components/ui/offline-banner";
 import { PageLoading } from "@/components/ui/loading";
-import { ADSENSE_CLIENT } from "@/lib/ads";
+import { ADSENSE_CLIENT } from "@/lib/adsense";
 import { publicSiteUrl } from "@/lib/site-url";
 import { SourceCapture } from "@/lib/lead-tracking";
 

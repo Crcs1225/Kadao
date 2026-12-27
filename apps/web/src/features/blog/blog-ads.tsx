@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 
-import { ADSENSE_CLIENT, blogAdsOn, isBlogPath, useAdsChoice } from "@/lib/ads";
+import { blogAdsOn, isBlogPath, useAdsChoice } from "@/lib/ads";
+import { ADSENSE_CLIENT } from "@/lib/adsense";
 
 const SCRIPT_ID = "kadao-adsense";
 const adsLoaded = () => document.getElementById(SCRIPT_ID) !== null;

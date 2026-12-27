@@ -1,7 +1,6 @@
-import { useSyncExternalStore } from "react";
+"use client";
 
-/** Google AdSense account of Kadao. Public: it is also in public/ads.txt. */
-export const ADSENSE_CLIENT = "ca-pub-1374087219429516";
+import { useSyncExternalStore } from "react";
 
 const CONSENT = "kadao_ads_v1";
 const CHANGE = "kadao-ads-change";
