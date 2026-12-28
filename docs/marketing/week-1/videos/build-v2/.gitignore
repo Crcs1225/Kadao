@@ -1,0 +1,10 @@
+# Only what makes the films is kept here. The raw clips, photos, voices and renders (577 MB) stay on the laptop: this
+# repository is public, and stock clips may not be passed on as files. Where they come from is in ../captions.md.
+*
+!.gitignore
+!*.py
+!*.cjs
+!scripts.json
+!*/
+__pycache__/
+.hyperframes/
