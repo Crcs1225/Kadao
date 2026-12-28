@@ -67,6 +67,8 @@ Source of truth: `PERMISSIONS` in `packages/core/src/roles.ts`. Highlights:
 
 **Script CSP trade-off (recorded 2026-12-07).** The web app sends no `script-src` policy yet. A strict one needs a fresh nonce per request (made in `middleware.ts` and passed to Next, Clerk and Convex), and in Next.js a nonce makes every page render on each request: no static pages and no CDN caching, so pages are slower and hosting costs more. Until launch traffic shows what that costs, cross-site scripting is held off by: React escaping everything it renders, no `dangerouslySetInnerHTML` anywhere in `apps/web/src`, no third-party scripts besides Clerk, and the CSP directives above (no plugins, no framing, no `<base>` or form hijacking). Revisit before the public launch, or at once if a page ever needs to render HTML from users or a new third-party script is added.
 
+**Google ads on the blog (2026-12-28, owner's decision).** `adsbygoogle.js` is the one other third-party script. It loads only under `/blog`, only after the visitor allows ads, and only with `NEXT_PUBLIC_BLOG_ADS=true`. Leaving the blog is then a full page load (`apps/web/src/features/blog/blog-ads.tsx`), so the script never runs on sign-in, booking, payment or console pages. What remains: a signed-in visitor who allows ads reads the blog with Google's script on the same page as their session. Do not add ad code anywhere else.
+
 ## Data protection
 
 - TLS everywhere. Database encryption at rest (provider default).

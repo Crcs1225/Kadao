@@ -44,14 +44,17 @@ async function verifyProduction() {
     assert.equal(payload.status, "ready");
   }
 
-  const publicPages = ["/", "/discover", "/resorts", "/restaurants", "/guides", "/sign-in", "/privacy", "/terms", "/robots.txt", "/sitemap.xml"];
+  const publicPages = ["/", "/discover", "/resorts", "/restaurants", "/guides", "/sign-in", "/privacy", "/terms", "/robots.txt", "/sitemap.xml", "/ads.txt"];
   const protectedPages = ["/dashboard", "/admin", "/accountant", "/dispatcher", "/driver", "/guide", "/lgu", "/resort", "/restaurant"];
   await Promise.all([
     ...publicPages.map(async (path) => {
       const page = await request(path);
       assert.equal(page.status, 200, `Public route ${path}`);
       if (path === "/robots.txt") assert((await page.text()).includes(`Sitemap: ${new URL("/sitemap.xml", origin)}`));
-      else if (path === "/sitemap.xml") assert((await page.text()).includes(`<loc>${new URL("/", origin)}</loc>`));
+      else if (path === "/sitemap.xml") {
+        const pages = await page.text();
+        for (const listed of ["/", "/weekend-guide"]) assert(pages.includes(`<loc>${new URL(listed, origin)}</loc>`), `Sitemap lists ${listed}`);
+      }
       else await page.body?.cancel();
     }),
     ...protectedPages.map(async (path) => {
