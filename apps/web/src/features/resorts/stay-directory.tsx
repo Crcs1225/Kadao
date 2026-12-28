@@ -5,7 +5,8 @@ import { usePaginatedQuery } from "convex/react";
 import { rankResorts, STAY_KIND_LABEL, stayLook } from "@kadao/core";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import type { FunctionReturnType } from "convex/server";
+import { useEffect, useState } from "react";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
@@ -24,11 +25,22 @@ import { Input } from "@/components/ui/input";
 
 export const stayTypes = { resort: "Resort", hotel: "Hotel", transient: "Transient stay" } as const;
 
-export function StayDirectory({ publicPage = false }: { publicPage?: boolean }) {
+export type Stay = FunctionReturnType<typeof api.catalog.resortDirectory>["page"][number];
+
+const PAGE = 15;
+
+/** `initial`: the whole list as the server read it, shown until the live list is as long. */
+export function StayDirectory({ publicPage = false, initial }: { publicPage?: boolean; initial?: Stay[] | null }) {
   const tenantSlug = useCatalogTenant();
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState("all");
-  const { results: stays, status, loadMore } = usePaginatedQuery(api.catalog.resortDirectory, { tenantSlug, onDate: manilaToday() }, { initialNumItems: 15 });
+  const { results: live, status, loadMore } = usePaginatedQuery(api.catalog.resortDirectory, { tenantSlug, onDate: manilaToday() }, { initialNumItems: PAGE });
+  const wanted = initial?.length ?? 0;
+  useEffect(() => {
+    if (status === "CanLoadMore" && live.length < wanted) loadMore(PAGE);
+  }, [status, live.length, wanted, loadMore]);
+  const fromServer = initial?.length && status !== "Exhausted" && live.length < initial.length ? initial : null;
+  const stays = fromServer ?? live;
   const matching = rankResorts(stays).filter((stay) => (kind === "all" || stay.stayType === kind) &&
     `${stay.name} ${stay.description}`.toLowerCase().includes(search.trim().toLowerCase()));
 
@@ -48,7 +60,7 @@ export function StayDirectory({ publicPage = false }: { publicPage?: boolean }) 
           </SelectContent></Select>
         </label>
       </div>
-      {status === "LoadingFirstPage" ? <Loading label="Loading stays…" /> : matching.length === 0 ? <p>{status === "Exhausted" ? "No stays match your search." : "No matches in the stays loaded so far."}</p> : (
+      {status === "LoadingFirstPage" && !fromServer ? <Loading label="Loading stays…" /> : matching.length === 0 ? <p>{status === "Exhausted" || fromServer ? "No stays match your search." : "No matches in the stays loaded so far."}</p> : (
         <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {matching.map((stay) => {
             const cover = stay.cover ?? stayDemoMedia(stay.demoMedia)?.cover ?? null;
@@ -70,7 +82,7 @@ export function StayDirectory({ publicPage = false }: { publicPage?: boolean }) 
           })}
         </ul>
       )}
-      <LoadOlder status={status} onLoad={() => loadMore(15)} label="Show more stays" />
+      {fromServer ? null : <LoadOlder status={status} onLoad={() => loadMore(PAGE)} label="Show more stays" />}
     </div>
   );
 }

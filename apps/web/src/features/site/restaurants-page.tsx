@@ -8,8 +8,8 @@ import { useParams } from "next/navigation";
 
 import { useCart } from "@/features/restaurants/cart";
 import { METHOD_LABEL } from "@/features/restaurants/restaurant-directory";
-import { RestaurantDirectory } from "@/features/restaurants/restaurant-directory";
-import { cartLines, RestaurantMenu, RestaurantPhoto } from "@/features/restaurants/restaurant-menu";
+import { RestaurantDirectory, type Restaurant } from "@/features/restaurants/restaurant-directory";
+import { cartLines, RestaurantMenu, RestaurantPhoto, type RestaurantDetail } from "@/features/restaurants/restaurant-menu";
 import { pesoExact } from "@/lib/format";
 
 import { Band, PageHero, TENANT } from "./site-parts";
@@ -24,23 +24,24 @@ import { btn } from "@/components/ui/button-styles";
 import { cn } from "@/lib/cn";
 
 /** Public restaurant directory (P2-12): search, filter by service and how you get the meal. */
-export function RestaurantsPage() {
+export function RestaurantsPage({ initial }: { initial: Restaurant[] | null }) {
   return (
     <>
       <PageHero eyebrow="Restaurants in Bolinao" title="Pre-order your meal" accent="before you go.">
         Browse local restaurants and their menus with prices. Pre-order for dine-in, pickup or delivery, or ask about an event place for your group.
       </PageHero>
       <Band title="Restaurants on Kadao" intro="Every restaurant here was checked by the Kadao admin. Prices are set by each restaurant.">
-        <RestaurantDirectory basePath="/restaurants" />
+        <RestaurantDirectory basePath="/restaurants" initial={initial} />
       </Band>
     </>
   );
 }
 
 /** One restaurant: menu with a cart. Checkout continues in the tourist dashboard (sign-in keeps the cart). */
-export function RestaurantMenuPage() {
+export function RestaurantMenuPage({ initial }: { initial: RestaurantDetail | null }) {
   const { restaurantId } = useParams<{ restaurantId: string }>();
-  const r = useQuery(api.restaurants.get, { tenantSlug: TENANT, restaurantId });
+  const live = useQuery(api.restaurants.get, { tenantSlug: TENANT, restaurantId });
+  const r = live === undefined ? initial ?? undefined : live;
   const { qty } = useCart();
   useListingView("restaurant", restaurantId);
 

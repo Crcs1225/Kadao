@@ -19,7 +19,7 @@ import { Loading } from "@/components/ui/loading";
 import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { Choice, Choices } from "@/components/ui/choices";
 
-type Restaurant = FunctionReturnType<typeof api.restaurants.list>["page"][number];
+export type Restaurant = FunctionReturnType<typeof api.restaurants.list>["page"][number];
 type Method = Restaurant["methods"][number];
 
 export const METHOD_LABEL: Record<Method, string> = { dine_in: "Dine-in", pickup: "Pickup", delivery: "Delivery" };
@@ -37,8 +37,11 @@ const PAGE = 12;
 const range = (r: NonNullable<Restaurant["priceRange"]>) => (r.min === r.max ? pesoExact(r.min) : `${pesoExact(r.min)} – ${pesoExact(r.max)}`);
 
 
-/** Restaurants of the town with search and filters. Shared by the public site and the tourist dashboard. */
-export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "/dashboard/restaurants" }) {
+/**
+ * Restaurants of the town with search and filters. Shared by the public site and the tourist dashboard.
+ * `initial`: the whole list as the server read it, shown until the live list is as long.
+ */
+export function RestaurantDirectory({ basePath, initial }: { basePath: "/restaurants" | "/dashboard/restaurants"; initial?: Restaurant[] | null }) {
   const tenantSlug = useCatalogTenant();
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
@@ -49,15 +52,19 @@ export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "
     const id = setTimeout(() => setSearch(q.trim()), 300);
     return () => clearTimeout(id);
   }, [q]);
-  const { results, status, loadMore } = usePaginatedQuery(api.restaurants.list,
+  const unfiltered = !search && service === "all" && method === "any";
+  const wanted = Math.max(PAGE, unfiltered && initial ? initial.length : 0);
+  const { results: live, status, loadMore } = usePaginatedQuery(api.restaurants.list,
     { tenantSlug, q: search, service, method: service === "event" ? "any" : method }, { initialNumItems: PAGE });
   // Filters apply after paging, so a page can come back short: keep loading until a screenful shows.
   useEffect(() => {
-    if (status === "CanLoadMore" && results.length < PAGE) loadMore(PAGE);
-  }, [status, results.length, loadMore]);
+    if (status === "CanLoadMore" && live.length < wanted) loadMore(PAGE);
+  }, [status, live.length, wanted, loadMore]);
+  const fromServer = unfiltered && initial?.length && status !== "Exhausted" && live.length < initial.length ? initial : null;
+  const results = fromServer ?? live;
   const shown = useMemo(() => [...results]
     .sort((a, b) => Number(b.methods.length > 0) - Number(a.methods.length > 0) || a.name.localeCompare(b.name)), [results]);
-  const restaurants = status === "LoadingFirstPage" ? undefined : results;
+  const restaurants = status === "LoadingFirstPage" && !fromServer ? undefined : results;
 
   return (
     <div className="min-w-0 space-y-5">
@@ -89,7 +96,7 @@ export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "
 
       {restaurants === undefined ? <Loading label="Loading restaurants…" /> : (
         <>
-          <p className="text-sm text-muted" aria-live="polite">{shown.length} {shown.length === 1 ? "restaurant" : "restaurants"}{status === "Exhausted" ? "" : " so far"}</p>
+          <p className="text-sm text-muted" aria-live="polite">{shown.length} {shown.length === 1 ? "restaurant" : "restaurants"}{status === "Exhausted" || fromServer ? "" : " so far"}</p>
           {shown.length === 0 && status === "Exhausted" ? (
             <div className="rounded-[2rem] border border-dashed border-line bg-white p-8 text-center">
               <p className="font-bold text-ink">No restaurant matches.</p>
@@ -126,7 +133,7 @@ export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "
               ))}
             </ul>
           )}
-          <LoadOlder status={status} onLoad={() => loadMore(PAGE)} label="Show more restaurants" />
+          {fromServer ? null : <LoadOlder status={status} onLoad={() => loadMore(PAGE)} label="Show more restaurants" />}
         </>
       )}
     </div>
