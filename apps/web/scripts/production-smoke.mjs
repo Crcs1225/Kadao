@@ -51,7 +51,10 @@ async function verifyProduction() {
       const page = await request(path);
       assert.equal(page.status, 200, `Public route ${path}`);
       if (path === "/robots.txt") assert((await page.text()).includes(`Sitemap: ${new URL("/sitemap.xml", origin)}`));
-      else if (path === "/sitemap.xml") assert((await page.text()).includes(`<loc>${new URL("/", origin)}</loc>`));
+      else if (path === "/sitemap.xml") {
+        const pages = await page.text();
+        for (const listed of ["/", "/weekend-guide"]) assert(pages.includes(`<loc>${new URL(listed, origin)}</loc>`), `Sitemap lists ${listed}`);
+      }
       else await page.body?.cancel();
     }),
     ...protectedPages.map(async (path) => {
