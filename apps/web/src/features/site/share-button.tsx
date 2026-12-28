@@ -59,18 +59,22 @@ export function ShareButton({ kind, listingId, name, className = "" }: { kind: K
       <DropdownMenuTrigger asChild>
         <Button type="button" variant="outline" size="sm" className={className} aria-live="polite">{face}</Button>
       </DropdownMenuTrigger>
-      {/* Its content is only drawn while open, so the page address is known. */}
       <DropdownMenuContent align="start" className="grid w-72 grid-cols-2 rounded-2xl p-2">
-        {shareApps({ phone, image: false }).map((app) => {
-          const href = shareAppUrl(app, { url: link(app), title });
-          return (
-            <DropdownMenuItem key={app} asChild className={item}>
-              <a href={href} {...shareTarget(href)}><ShareIcon app={app} />{SHARE_APP_LABEL[app]}</a>
-            </DropdownMenuItem>
-          );
-        })}
+        <ShareAppItems phone={phone} title={title} link={link} />
         <DropdownMenuItem className={item} onSelect={() => void copy()}><Link2 size={20} aria-hidden />Copy link</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+/** Its own component, so it runs only while the menu is open: the server also draws this page, and has no page address. */
+function ShareAppItems({ phone, title, link }: { phone: boolean; title: string; link: (medium: ShareMedium) => string }) {
+  return shareApps({ phone, image: false }).map((app) => {
+    const href = shareAppUrl(app, { url: link(app), title });
+    return (
+      <DropdownMenuItem key={app} asChild className={item}>
+        <a href={href} {...shareTarget(href)}><ShareIcon app={app} />{SHARE_APP_LABEL[app]}</a>
+      </DropdownMenuItem>
+    );
+  });
 }

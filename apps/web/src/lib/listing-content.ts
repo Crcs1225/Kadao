@@ -3,6 +3,7 @@ import "server-only";
 import { api } from "@kadao/backend/api";
 import { fetchQuery } from "convex/nextjs";
 import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 
 import { manilaToday } from "@/lib/format";
 import { plausibleId } from "@/lib/listing-seo";
@@ -54,7 +55,16 @@ async function cachedStay(resortId: string, onDate: string) {
   return await fetchQuery(api.resorts.get, { resortId, onDate });
 }
 
-export const restaurantsContent = () => safely(cachedRestaurants, "restaurant list");
-export const staysContent = () => safely(() => cachedStays(manilaToday()), "stay list");
-export const restaurantContent = async (id: string) => (plausibleId(id) ? await safely(() => cachedRestaurant(id), "restaurant page") : null);
-export const stayContent = async (id: string) => (plausibleId(id) ? await safely(() => cachedStay(id, manilaToday()), "stay page") : null);
+/**
+ * Read when a visitor asks, not during the build: today's date is part of the answer, and a build without the backend
+ * would keep "nothing" in the page. These pages render per visit anyway (AuthBoundary), and the answers are cached.
+ */
+async function onVisit<T>(load: () => Promise<T>, what: string) {
+  await connection();
+  return await safely(load, what);
+}
+
+export const restaurantsContent = () => onVisit(cachedRestaurants, "restaurant list");
+export const staysContent = () => onVisit(() => cachedStays(manilaToday()), "stay list");
+export const restaurantContent = async (id: string) => (plausibleId(id) ? await onVisit(() => cachedRestaurant(id), "restaurant page") : null);
+export const stayContent = async (id: string) => (plausibleId(id) ? await onVisit(() => cachedStay(id, manilaToday()), "stay page") : null);

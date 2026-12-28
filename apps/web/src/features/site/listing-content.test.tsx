@@ -7,6 +7,7 @@ import { RestaurantDirectory, type Restaurant } from "@/features/restaurants/res
 import { StayDirectory, type Stay } from "@/features/resorts/stay-directory";
 
 import { PublicCatalogGate } from "./public-catalog-gate";
+import { ShareButton } from "./share-button";
 
 type Paged = { results: unknown[]; status: "LoadingFirstPage" | "CanLoadMore" | "Exhausted"; loadMore: (n: number) => void };
 const convex = vi.hoisted(() => ({ status: undefined as unknown, paged: {} as unknown }));
@@ -70,4 +71,13 @@ it("closes the page when the live status says the service is closed", () => {
   render(<PublicCatalogGate service="stays" hasContent><StayDirectory publicPage initial={many(2, stay)} /></PublicCatalogGate>);
   expect(screen.queryByText("Beach House 1")).toBeNull();
   expect(screen.getByText(/coming soon/)).toBeTruthy();
+});
+
+it("draws the share button on the server, where there is no page address", () => {
+  vi.stubGlobal("window", undefined);
+  try {
+    expect(renderToString(<ShareButton kind="resort" listingId="stay1" name="Beach House" />)).toContain("Share");
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
