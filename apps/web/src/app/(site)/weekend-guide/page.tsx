@@ -4,7 +4,7 @@ import Image from "next/image";
 import { WeekendGuideForm } from "@/features/site/weekend-guide-form";
 
 export const metadata: Metadata = {
-  title: "Free Bolinao Weekend Guide · Kadao",
+  title: "Free 2-day Bolinao itinerary and budget · Kadao",
   description: "Get a free two-day Bolinao itinerary with beach and town stops, a sample budget, and local booking links.",
   alternates: { canonical: "/weekend-guide" },
 };

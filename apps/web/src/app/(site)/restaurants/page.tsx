@@ -6,8 +6,8 @@ import { RestaurantsPage } from "@/features/site/restaurants-page";
 export const instant = false;
 
 export const metadata: Metadata = { alternates: { canonical: "/restaurants" },
-  title: "Restaurants · Kadao",
-  description: "Restaurants in Bolinao with their menus and prices.",
+  title: "Bolinao restaurants: where to eat · Kadao",
+  description: "Where to eat in Bolinao, Pangasinan: local restaurants, cafes and grills, with menus and prices where the restaurant shares them.",
 };
 
 export default function Page() {
