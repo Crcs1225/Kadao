@@ -5,6 +5,7 @@ import { isBlogSlug } from "@kadao/core";
 import { fetchQuery } from "convex/nextjs";
 import { cacheLife } from "next/cache";
 
+import { safely } from "@/lib/server-data";
 import { TENANT } from "@/lib/tenant";
 
 /**
@@ -28,17 +29,6 @@ async function cachedSitemap() {
   "use cache";
   cacheLife("hours");
   return await fetchQuery(api.blog.sitemap, { tenantSlug: TENANT });
-}
-
-/** Null when the backend cannot be reached: the page says so instead of failing. */
-async function safely<T>(load: () => Promise<T>, what: string): Promise<T | null> {
-  if (!process.env.NEXT_PUBLIC_CONVEX_URL) return null;
-  try {
-    return await load();
-  } catch (error) {
-    console.error(`${what} unavailable`, error);
-    return null;
-  }
 }
 
 export type BlogList = Awaited<ReturnType<typeof cachedList>>;

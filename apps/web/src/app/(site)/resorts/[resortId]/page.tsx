@@ -1,9 +1,11 @@
 import { PublicCatalogGate } from "@/features/site/public-catalog-gate";
+import { PageLoading } from "@/components/ui/loading";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { StayDetail } from "@/features/resorts/stay-detail";
 import { ListingJsonLd } from "@/features/site/listing-json-ld";
+import { stayContent } from "@/lib/listing-content";
 import { listingMetadata } from "@/lib/listing-seo";
 
 export const instant = false;
@@ -14,9 +16,14 @@ export async function generateMetadata({ params }: PageProps<"/resorts/[resortId
   return listingMetadata("resort", (await params).resortId, FALLBACK);
 }
 
+async function Listing({ id }: { id: Promise<string> }) {
+  const initial = await stayContent(await id);
+  return <PublicCatalogGate service="stays" hasContent={!!initial}><StayDetail initial={initial} /></PublicCatalogGate>;
+}
+
 export default function Page({ params }: PageProps<"/resorts/[resortId]">) {
   return <>
     <Suspense fallback={null}><ListingJsonLd kind="resort" id={params.then((p) => p.resortId)} /></Suspense>
-    <PublicCatalogGate service="stays"><StayDetail /></PublicCatalogGate>
+    <Suspense fallback={<PageLoading />}><Listing id={params.then((p) => p.resortId)} /></Suspense>
   </>;
 }

@@ -16,7 +16,7 @@ const PATH: Record<ListingKind, string> = { resort: "/resorts", restaurant: "/re
 const STAY_LABEL = { resort: "Resort", hotel: "Hotel", transient: "Transient house" } as const;
 
 /** A Convex id from the URL: anything else never reaches the backend. */
-const plausibleId = (id: string) => /^[a-z0-9]{10,64}$/.test(id);
+export const plausibleId = (id: string) => /^[a-z0-9]{10,64}$/.test(id);
 
 /** Cached for an hour. Throws when the backend cannot answer, so a failure is never cached. */
 async function cachedListing(kind: ListingKind, id: string) {

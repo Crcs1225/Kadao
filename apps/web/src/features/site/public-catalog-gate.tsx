@@ -36,14 +36,18 @@ type CatalogGateProps = {
   fallback?: ReactNode;
   service?: LaunchService;
   accountTenant?: boolean;
+  /** The children already hold what the server read: show them while the live status loads. */
+  hasContent?: boolean;
 };
 
 const CatalogTenant = createContext<string>(TENANT);
 export const useCatalogTenant = () => useContext(CatalogTenant);
 
-function CatalogAvailability({ children, tenantSlug = TENANT, needsPricing, needsSettings, fallback, service }: CatalogGateProps) {
+function CatalogAvailability({ children, tenantSlug = TENANT, needsPricing, needsSettings, fallback, service, hasContent }: CatalogGateProps) {
   const status = useQuery(api.catalog.launchStatus, { tenantSlug });
-  if (!status) return <Loading className="p-8" label="Loading availability" />;
+  // The same place in the tree before and after the status arrives, so nothing on the page starts over.
+  const content = <CatalogTenant.Provider value={tenantSlug}>{children}</CatalogTenant.Provider>;
+  if (!status) return hasContent ? content : <Loading className="p-8" label="Loading availability" />;
   if (service && status.services?.[service] === false) {
     return <section role="status" className="mx-auto my-8 w-full max-w-3xl rounded-card border border-line bg-white p-6 sm:p-8">
       <h1 className="text-2xl font-bold text-ink">{SERVICE_LABELS[service]} are coming soon</h1>
@@ -52,7 +56,7 @@ function CatalogAvailability({ children, tenantSlug = TENANT, needsPricing, need
   }
   if (!status.tenantReady || ((needsPricing || needsSettings) && !status.settingsReady) ||
       (needsPricing && !status.faresReady)) return fallback ?? <CatalogMessage />;
-  return <CatalogTenant.Provider value={tenantSlug}>{children}</CatalogTenant.Provider>;
+  return content;
 }
 
 function AccountCatalogAvailability(props: CatalogGateProps) {

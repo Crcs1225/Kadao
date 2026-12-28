@@ -55,6 +55,10 @@ async function verifyProduction() {
         const pages = await page.text();
         for (const listed of ["/", "/weekend-guide"]) assert(pages.includes(`<loc>${new URL(listed, origin)}</loc>`), `Sitemap lists ${listed}`);
       }
+      else if (path === "/resorts" || path === "/restaurants") {
+        // Search engines need the listings in the page itself, not only after its scripts ran.
+        assert(new RegExp(`href="${path}/[a-z0-9]{10,}"`).test(await page.text()), `${path} is sent with its listings`);
+      }
       else await page.body?.cancel();
     }),
     ...protectedPages.map(async (path) => {
