@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BOOKING_SERVICES, CANCELLATION, RETENTION_DAYS } from "@kadao/core";
+import { AdsSettings } from "./ads-settings";
 import { AnalyticsSettings } from "./analytics-settings";
 
 /**
@@ -145,6 +146,7 @@ export function PrivacyPage() {
           <li><strong>Asking to work with Kadao:</strong> your name, mobile number, email, business name and message, used only to contact you. Deleted {RETENTION_DAYS.closedAccessRequests} days after we close the request.</li>
           <li><strong>Visit counts on the website (optional):</strong> if you allow it, we count listing views, contact taps and shared-link visits using a random browser ID and the referring site or campaign tags. Visit records are deleted after {RETENTION_DAYS.listingLeads} days.</li>
           <li><strong>Visit counts in the app:</strong> the app counts when you open a resort or restaurant or tap one of its contact links, so we can show a business how many people found it on Kadao. It uses a random ID kept on your phone. We do not save your name or account with these counts, and we do not use them for ads. Visit records are deleted after {RETENTION_DAYS.listingLeads} days.</li>
+          <li><strong>Ads on our blog (optional):</strong> only if you allow it, our blog pages load Google AdSense. Google and its ad partners may then use cookies, your IP address and the blog page you are reading to show and measure ads. Other Kadao pages, bookings and payments have no ads, and we never give Google your account or booking details for ads. Read <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">how Google uses data from sites that show its ads</a>.</li>
           <li><strong>Weekend Guide clicks:</strong> kept as daily totals for about a month.</li>
           <li><strong>Bolinao Weekend Guide:</strong> we use the email you provide to send the guide. If you allow analytics, we also record the referring site or campaign tags with your request. We keep your request for {RETENTION_DAYS.weekendGuide} days after we send the guide. If you separately confirm email updates, we keep your subscription for up to {RETENTION_DAYS.weekendGuideUpdates} days. The email preferences link lets you remove your address.</li>
           <li><strong>Check against bots:</strong> when you sign in or send a form, Cloudflare Turnstile may look at technical details of your browser or phone, such as its IP address, to tell people from bots. Kadao receives only whether the check passed.</li>
@@ -167,6 +169,7 @@ export function PrivacyPage() {
           <li>A booking chat is seen only by you and the other side of that booking. Kadao staff read it only if one of you reports it, and each look is logged.</li>
           <li>Businesses using Kadao Business see your contact details only for their own bookings, and for promotions only if you agree.</li>
           <li>Kadao staff see account details to help you and to keep the platform safe. Every look at hidden data in our admin tools is logged.</li>
+          <li>Google and its ad partners, on our blog only and only if you allow ads there. They use the data under their own policies.</li>
           <li>Service providers who run Kadao for us (hosting, sign-in, the check against bots, payments, email, an SMS provider that receives your mobile number and the text of a ride update if you do not use the app, and Expo and Google or Apple for phone alerts) process data for Kadao, not to sell it. Some of them keep or process data outside the Philippines.</li>
         </ul>
       </> },
@@ -217,10 +220,11 @@ export function DeleteAccountHelpPage() {
 
 export function CookiesPage() {
   return (
-    <LegalPage title="Cookies and storage" intro="Kadao uses browser storage for sign-in, site features and optional visit analytics. This page is about the website. The privacy policy explains what the app counts." sections={[
+    <LegalPage title="Cookies and storage" intro="Kadao uses browser storage for sign-in, site features, optional visit analytics and optional ads on our blog. This page is about the website. The privacy policy explains what the app counts." sections={[
       { id: "needed", title: "Needed to work", body: <ul><li><strong>Sign-in cookies</strong> keep you signed in securely. Without them you cannot use your account.</li><li><strong>Cloudflare Turnstile</strong> may run when you sign in or send a form, to keep bots out. It may keep a short-lived cookie or similar storage for that check. It is not used for ads.</li></ul> },
       { id: "device", title: "Stored on your device", body: <ul><li><strong>Restaurant cart:</strong> the cart is kept in this browser so it survives signing in. Clearing site data empties it.</li><li><strong>Optional analytics:</strong> if you allow it, Kadao uses a random browser ID, the referring site or campaign tags, and markers that prevent duplicate counts. The ID and attribution expire after 30 days. We use the data to count listing views, contact taps, and guide clicks. We may attach the attribution to a guide request you submit.</li><li><strong>Analytics preference:</strong> we remember your choice in this browser until you change it or clear site data.</li></ul> },
-      { id: "control", title: "Your choices", body: <><p>Declining analytics stops optional tracking and clears its data from this browser. You can also clear cookies and site data in your browser settings. Blocking sign-in cookies signs you out.</p><AnalyticsSettings /></> },
+      { id: "ads", title: "Ads on our blog", body: <><p>Our blog may show ads from Google AdSense, only if you allow them. Google and its partners then use cookies and similar storage to show ads, limit how often you see one, and measure them. The ads may be based on your visits to this and other websites. No other part of Kadao loads ads. We remember your choice in this browser until you change it or clear site data.</p><p>You can turn off personalized ads in <a href="https://myadcenter.google.com" target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">Google My Ad Center</a>, and read <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">how Google uses data from sites that show its ads</a>.</p></> },
+      { id: "control", title: "Your choices", body: <><p>Declining analytics stops optional tracking and clears its data from this browser. You can also clear cookies and site data in your browser settings. Blocking sign-in cookies signs you out.</p><AnalyticsSettings /><AdsSettings /></> },
     ]} />
   );
 }

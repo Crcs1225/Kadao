@@ -16,6 +16,8 @@
   NEXT_PUBLIC_CONVEX_URL = "https://warmhearted-peacock-20.convex.cloud"
   NEXT_PUBLIC_SITE_URL = "https://kadao.app"
   NEXT_PUBLIC_DEMO_LOGINS = "false"
+  # Google ads on the blog. Turn on only after AdSense says the site is "Ready": docs/marketing/blog-ads.md.
+  NEXT_PUBLIC_BLOG_ADS = "false"
   # Clerk embeds its publishable key in the browser bundle.
   SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
 
