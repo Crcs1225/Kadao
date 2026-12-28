@@ -32,7 +32,10 @@ import { ListingInquiryForm } from "@/features/site/listing-inquiry-form";
 import { ShareButton } from "@/features/site/share-button";
 import { useListingView } from "@/lib/lead-tracking";
 
-export function StayDetail() {
+export type StayView = FunctionReturnType<typeof api.resorts.get>;
+
+/** `initial`: the stay as the server read it, shown until the live answer arrives. */
+export function StayDetail({ initial }: { initial?: StayView }) {
   const { resortId } = useParams<{ resortId: string }>();
   // The same page serves the public site (/resorts/<id>) and the tourist dashboard (/dashboard/stays/<id>).
   const allStays = usePathname().startsWith("/dashboard") ? "/dashboard/stays" : "/resorts";
@@ -40,7 +43,8 @@ export function StayDetail() {
   const queries = useMemo(() => ({
     stay: { query: api.resorts.get, args: { resortId, onDate } },
   }), [resortId, onDate]);
-  const { stay: result } = useQueries(queries) as { stay: FunctionReturnType<typeof api.resorts.get> | Error | undefined };
+  const { stay: live } = useQueries(queries) as { stay: StayView | Error | undefined };
+  const result = live === undefined ? initial ?? undefined : live;
   const [roomId, setRoom] = useState<Id<"rooms">>();
   const [promoId, setPromoId] = useState<string | null>(null);
   const [dates, setDates] = useState<StayDates>({ checkIn: "", checkOut: "" });
